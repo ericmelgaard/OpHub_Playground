@@ -3,6 +3,9 @@ import { Tag, Tv, Database, Package, Layers, Tags, Activity, Plus } from 'lucide
 import { Navigation } from './components/Navigation';
 import { MenuFilters } from './components/MenuFilters';
 import { RetailLabelList } from './components/RetailLabelList';
+import { RetailLabelFilters } from './components/RetailLabelFilters';
+import { RetailLabelFacts, matchesRetailFilters, matchesRetailSearch } from './lib/retailLabelFilter';
+import { useLabelSyncStates } from './lib/labelSync';
 import { ensureCurrentAndNextWeek, ensureRequestedWeek } from './services/menuDataLoader';
 import { onSourceMenuChange } from './services/sourceMenu';
 import { ProductWeekPicker, ProductWeek } from './components/ProductWeekPicker';
@@ -37,7 +40,7 @@ import { CustomizeQuickActionsModal } from './components/CustomizeQuickActionsMo
 import { GroupsPage } from './components/GroupsPage';
 import { ScrollToTopButton } from './components/ScrollToTopButton';
 import { LocationChangeOverlay } from './components/LocationChangeOverlay';
-import { Theme, MenuItem, Device, FilterConfig, DeviceWeekSchedule, ProductValues, PlacedVariant, ProductVariant, VariantField } from './types';
+import { Theme, MenuItem, Device, FilterConfig, DeviceWeekSchedule, ProductValues, PlacedVariant, ProductVariant, VariantField, DeviceGroup } from './types';
 import { api, type ProductInput } from './services/api';
 import { demoSecondaryDomains } from './services/mockData';
 import { useNfc } from './hooks/useNfc';
@@ -953,6 +956,39 @@ function App() {
 
   const nfc = useNfc();
 
+  // Retail Labels: groups (where each label is) and live sync state feed the filters
+  const [retailGroups, setRetailGroups] = useState<DeviceGroup[]>([]);
+  useEffect(() => {
+    if (selectedQuickAction !== 'retail-labels') return;
+    api.getDeviceGroups().then(setRetailGroups).catch(err => console.warn('Groups not loaded', err));
+  }, [selectedQuickAction]);
+  const retailSyncStates = useLabelSyncStates(retailLabels.map(l => l.id));
+  const retailFacts = useMemo(() => {
+    const groupIds = new Map<string, string[]>();
+    for (const g of retailGroups) {
+      for (const m of g.members ?? []) groupIds.set(m.deviceId, [...(groupIds.get(m.deviceId) ?? []), g.id]);
+    }
+    return new Map<string, RetailLabelFacts>(retailLabels.map((l, i) => [
+      l.id, { groupIds: groupIds.get(l.id) ?? [], sync: retailSyncStates[i] },
+    ]));
+  }, [retailLabels, retailGroups, retailSyncStates]);
+  const shownRetailLabels = useMemo(() => retailLabels.filter(l =>
+    matchesRetailSearch(l, searchValue)
+    && matchesRetailFilters(l, retailFacts.get(l.id) ?? { groupIds: [] }, activeFilters)),
+  [retailLabels, retailFacts, searchValue, activeFilters]);
+  const retailGroupNames = useCallback((label: Device) => {
+    const ids = retailFacts.get(label.id)?.groupIds ?? [];
+    return ids.map(id => retailGroups.find(g => g.id === id)?.name).filter(Boolean) as string[];
+  }, [retailFacts, retailGroups]);
+
+  // A scanned tag on Retail Labels narrows the list to that label
+  const handleRetailScan = useCallback((query: string): boolean => {
+    const label = retailLabels.find(d => matchesDevice(d, query));
+    if (!label) return false;
+    setSearchValue(label.name);
+    return true;
+  }, [retailLabels]);
+
   const handleScanLookup = useCallback((query: string): boolean => {
     const q = query.trim().toLowerCase();
     if (!q) return false;
@@ -984,26 +1020,29 @@ function App() {
       return;
     }
     {
-      const found = handleScanLookup(nfc.lastReading.text);
+      const found = selectedQuickAction === 'retail-labels'
+        ? handleRetailScan(nfc.lastReading.text)
+        : handleScanLookup(nfc.lastReading.text);
       if (found) {
         nfc.stopScan();
       }
       nfc.clearReading();
     }
-  }, [nfc.lastReading, handleScanLookup, nfc, showLabelPicker]);
+  }, [nfc.lastReading, handleScanLookup, handleRetailScan, selectedQuickAction, nfc, showLabelPicker]);
 
   useEffect(() => {
-    if (nfc.scanning && devices.length > 0) {
+    const demoLabels = selectedQuickAction === 'retail-labels' ? retailLabels : devices;
+    if (nfc.scanning && demoLabels.length > 0) {
       const hasRealNfc = typeof window !== 'undefined' && 'NDEFReader' in window;
       if (!hasRealNfc) {
         const demoTimer = setTimeout(() => {
-          const demoDevice = devices[0];
+          const demoDevice = demoLabels[0];
           nfc.simulateReading(demoDevice.id);
         }, 3500);
         return () => clearTimeout(demoTimer);
       }
     }
-  }, [nfc.scanning, devices, nfc]);
+  }, [nfc.scanning, devices, retailLabels, selectedQuickAction, nfc]);
 
   const handleFiltersChange = useCallback((filters: FilterConfig[]) => {
     setActiveFilters(filters);
@@ -1365,8 +1404,9 @@ function App() {
                 onToggleFilterSidebar={() => setIsFilterSidebarOpen(!isFilterSidebarOpen)}
                 isFilterSidebarOpen={isFilterSidebarOpen}
                 menuItems={menuItems}
-                onScanLookup={selectedQuickAction === 'smart-labels' ? handleScanLookup : undefined}
-                nfcSupported={selectedQuickAction === 'smart-labels'}
+                onScanLookup={selectedQuickAction === 'smart-labels' ? handleScanLookup
+                  : selectedQuickAction === 'retail-labels' ? handleRetailScan : undefined}
+                nfcSupported={selectedQuickAction === 'smart-labels' || selectedQuickAction === 'retail-labels'}
                 nfcScanning={nfc.scanning}
                 onNfcStart={nfc.startScan}
                 onNfcStop={nfc.stopScan}
@@ -1399,6 +1439,19 @@ function App() {
                     labelDaysByMrn={productLabelDays}
                     usageWeekLabel={formatWeekRange(getWeekStartString(selectedCycleWeek))}
                     weekOffset={selectedCycleWeek}
+                  />
+                )}
+
+                {selectedQuickAction === 'retail-labels' && (
+                  <RetailLabelFilters
+                    isOpen={isFilterSidebarOpen}
+                    onClose={() => setIsFilterSidebarOpen(false)}
+                    activeFilters={activeFilters}
+                    onFiltersChange={handleFiltersChange}
+                    labels={retailLabels}
+                    facts={retailFacts}
+                    groups={retailGroups}
+                    filteredCount={shownRetailLabels.length}
                   />
                 )}
 
@@ -1526,11 +1579,13 @@ function App() {
                     <RetailLabelList
                       loading={loadingDevices}
                       error={deviceError}
-                      labels={retailLabels}
-                      searchValue={searchValue}
+                      total={retailLabels.length}
+                      labels={shownRetailLabels}
+                      groupNames={retailGroupNames}
+                      filtered={activeFilters.length > 0}
                     />
                   ) : selectedQuickAction === 'groups' ? (
-                    <GroupsPage devices={devices} />
+                    <GroupsPage devices={[...devices, ...retailLabels]} />
                   ) : (
                     <div className="text-center py-20">
                       <h3 className="text-xl font-semibold text-gray-700 dark:text-gray-400 mb-2">

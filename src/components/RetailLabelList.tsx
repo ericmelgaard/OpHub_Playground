@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { Device, LabelSize } from '../types';
+import { Device } from '../types';
 import { Badge } from '@/components/ui/badge';
-import { Tag, Wifi, WifiOff, Package } from 'lucide-react';
+import { Tag, Wifi, WifiOff, Package, Layers } from 'lucide-react';
 import { SyncStatus } from './SyncStatus';
 import { deviceName } from '../lib/deviceName';
 import { batteryOf } from '../lib/battery';
+import { SIZE_LABELS } from '../lib/retailLabelFilter';
 
 // Retail labels: each label and the product it shows. No pages, dayparts or weeks; a label that
 // needs scheduling is a Smart Label (the label's type). How many products a label holds comes from
@@ -13,13 +14,13 @@ import { batteryOf } from '../lib/battery';
 interface RetailLabelListProps {
   loading: boolean;
   error: string | null;
+  // Every retail label here, and the ones left after search and filters
+  total: number;
   labels: Device[];
-  searchValue: string;
+  // Group names for each label (groups are where a label is)
+  groupNames: (label: Device) => string[];
+  filtered: boolean;
 }
-
-const labelSizeLabels: Record<LabelSize, string> = {
-  '2-inch': '2"', '3-inch': '3"', '4-inch': '4"', '7-inch': '7"', '11-inch': '11"',
-};
 
 // One shared column template for the header and rows
 const COLUMNS = 'lg:grid-cols-[2fr_2fr_200px_2fr]';
@@ -30,19 +31,10 @@ const getWifiColor = (strength: number) => {
   return 'text-red-500';
 };
 
-function matches(label: Device, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return deviceName(label).toLowerCase().includes(q)
-    || label.name.toLowerCase().includes(q)
-    || label.location.toLowerCase().includes(q)
-    || label.assignedItems.some(i => i.name.toLowerCase().includes(q));
-}
-
-export function RetailLabelList({ loading, error, labels, searchValue }: RetailLabelListProps) {
+export function RetailLabelList({ loading, error, total, labels, groupNames, filtered }: RetailLabelListProps) {
   const shown = useMemo(
-    () => labels.filter(l => matches(l, searchValue)).sort((a, b) => deviceName(a).localeCompare(deviceName(b))),
-    [labels, searchValue],
+    () => [...labels].sort((a, b) => deviceName(a).localeCompare(deviceName(b))),
+    [labels],
   );
 
   if (loading) {
@@ -55,23 +47,23 @@ export function RetailLabelList({ loading, error, labels, searchValue }: RetailL
   return (
     <div className="space-y-3" data-guide="retail-labels">
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        {shown.length === labels.length ? `${labels.length} labels` : `Showing ${shown.length} of ${labels.length} labels`}
+        {shown.length === total ? `${total} ${total === 1 ? 'label' : 'labels'}` : `Showing ${shown.length} of ${total} labels`}
       </p>
 
       {shown.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400 py-10 text-center">
-          {labels.length === 0 ? 'No retail labels at this location.' : 'No labels match your search.'}
+          {total === 0 ? 'No retail labels at this location.' : filtered ? 'No labels match your search and filters.' : 'No labels match your search.'}
         </p>
       ) : (
         <div>
           <div className={`hidden lg:grid ${COLUMNS} gap-3 px-4 pb-2 mb-2 border-b border-gray-200 dark:border-gray-700 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400`}>
             <span>Label</span>
-            <span>Location</span>
+            <span>Group</span>
             <span>Status</span>
             <span>Product</span>
           </div>
           <div className="space-y-1">
-            {shown.map(label => <RetailLabelRow key={label.id} label={label} />)}
+            {shown.map(label => <RetailLabelRow key={label.id} label={label} groups={groupNames(label)} />)}
           </div>
         </div>
       )}
@@ -79,7 +71,9 @@ export function RetailLabelList({ loading, error, labels, searchValue }: RetailL
   );
 }
 
-function RetailLabelRow({ label }: { label: Device }) {
+const groupText = (groups: string[]) => groups.length > 1 ? `${groups[0]} +${groups.length - 1}` : groups[0];
+
+function RetailLabelRow({ label, groups }: { label: Device; groups: string[] }) {
   const battery = batteryOf(label);
   const BattIcon = battery.icon;
   const product = label.assignedItems[0];
@@ -96,15 +90,23 @@ function RetailLabelRow({ label }: { label: Device }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-gray-900 dark:text-white truncate" title={label.name}>{deviceName(label)}</span>
-            <Badge variant="outline" className="text-[10px] py-0 px-1.5 flex-shrink-0">{labelSizeLabels[label.labelSize]}</Badge>
+            <Badge variant="outline" className="text-[10px] py-0 px-1.5 flex-shrink-0">{SIZE_LABELS[label.labelSize]}</Badge>
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400 truncate lg:hidden">{label.location}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 truncate lg:hidden">{groups.length ? groupText(groups) : 'No group'}</p>
           <div className="mt-1 lg:hidden"><SyncStatus deviceId={label.id} compact /></div>
         </div>
       </div>
 
-      {/* Location (desktop) */}
-      <span className="hidden lg:block text-sm text-gray-600 dark:text-gray-400 truncate">{label.location}</span>
+      {/* Group (desktop) */}
+      {groups.length ? (
+        <span className="hidden lg:flex items-center gap-1.5 min-w-0 text-sm text-gray-600 dark:text-gray-400">
+          <Layers className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
+          <span className="truncate">{groups[0]}</span>
+          {groups.length > 1 && <span className="text-xs text-gray-400 flex-shrink-0">+{groups.length - 1}</span>}
+        </span>
+      ) : (
+        <span className="hidden lg:block text-sm text-gray-400 dark:text-gray-500">No group</span>
+      )}
 
       {/* Status */}
       <div className="hidden lg:flex flex-col items-start gap-1">

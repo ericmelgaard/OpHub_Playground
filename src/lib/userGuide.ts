@@ -40,7 +40,7 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     id: '2026-11-28-retail-labels',
     date: '2026-11-28',
     title: 'Retail Labels',
-    text: 'Labels that just show a product, with no dayparts or schedule, now have their own list: Retail Labels, where Webview Kiosks was. Each row shows the label, its status and its product. Labels that change by daypart or week stay in Smart Labels.',
+    text: 'Labels that just show a product, with no dayparts or schedule, now have their own list: Retail Labels, where Webview Kiosks was. Each row shows the label, its group, its status and its product. Use Filters to narrow by group, sync status or product, or tap Scan and hold your phone to a label to find it. Labels that change by daypart or week stay in Smart Labels.',
     section: 'labels',
     showMe: { open: 'retail-labels', target: 'retail-labels', note: 'Each retail label and the product it shows.' },
   },

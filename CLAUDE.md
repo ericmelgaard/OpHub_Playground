@@ -241,8 +241,17 @@ Reference: `src/components/RetailLabelList.tsx`; sources and templates in `src/l
 - **A label is smart or retail** (`Device.labelType`, unset = smart). It's a label setting, set from
   an attribute on import and changeable later (not built yet). Smart Labels lists smart labels only.
 - **Retail Labels** is its own quick action (where Webview Kiosks was): one compact-row list of
-  labels, each with its status and the product it shows. No pages, dayparts, weeks or grid view.
-  Retail may still schedule a few labels: those become smart labels.
+  labels, each with its group, status and the product it shows. No pages, dayparts, weeks or grid
+  view. Retail may still schedule a few labels: those become smart labels.
+- **Where a label is = its groups** (Groups page, `device_group_members`), not the device's
+  location text. The Group column shows the first group and `+N`; "No group" when it has none.
+- **Filters** (`src/components/RetailLabelFilters.tsx`, rules in `src/lib/retailLabelFilter.ts`):
+  the standard Filters panel with Group, Sync status, Product (open), Connection, Battery and Label
+  size (collapsed), choices and counts built from the labels. Each filter is a plain list of picked
+  values, so the same choices can go to a server query when a view needs paging; a store's labels
+  are all loaded and filtered in the browser today.
+- **Scan (NFC)** is on in the search box ("…or Scan a label's tag"); a scanned tag narrows the
+  list to that label.
 - **How many products a retail label holds** comes from its label template in AIMS (not connected
   yet). Until then the demo retail labels have none and show "No product"; rows don't open anything.
 - **Sources use a product template** (`ProductSource.template`): the shape of their products. The

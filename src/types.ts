@@ -359,7 +359,9 @@ export interface DeviceScheduleItem {
 
 export type ScheduledState = 'auto' | 'on' | 'hidden';
 
-export type FilterType = 'daypart' | 'station' | 'menu_item_name' | 'menu_item_mrn' | 'date' | 'week' | 'placement' | 'usage';
+export type FilterType = 'daypart' | 'station' | 'menu_item_name' | 'menu_item_mrn' | 'date' | 'week' | 'placement' | 'usage'
+  // Retail Labels (src/lib/retailLabelFilter.ts)
+  | 'group' | 'sync' | 'product' | 'connection' | 'battery' | 'label_size';
 
 export interface DateRange {
   start: string;

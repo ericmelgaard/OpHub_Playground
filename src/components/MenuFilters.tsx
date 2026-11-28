@@ -59,7 +59,7 @@ export function MenuFilters({
   };
 
   const showDeviceFilters = selectedQuickAction === 'smart-labels' || selectedQuickAction === 'groups';
-  const showFilterToggle = selectedQuickAction === 'products' || selectedQuickAction === 'smart-labels';
+  const showFilterToggle = selectedQuickAction === 'products' || selectedQuickAction === 'smart-labels' || selectedQuickAction === 'retail-labels';
 
   const totalActiveCount = activeFilters.length;
 
@@ -102,7 +102,7 @@ export function MenuFilters({
         <div className={`relative flex-1 order-2 transition-all ${nfcSupported && nfcScanning ? 'nfc-listening-ring' : ''}`}>
           <Input
             type="text"
-            placeholder={selectedQuickAction === 'smart-labels' ? "Search by product name, tag ID, or location..." : selectedQuickAction === 'retail-labels' ? "Search by label, device ID, location, or product..." : showDeviceFilters ? "Search displays..." : "Search menu items..."}
+            placeholder={selectedQuickAction === 'smart-labels' ? "Search by product name, tag ID, or location..." : selectedQuickAction === 'retail-labels' ? "Search labels or products, or Scan a label's tag" : showDeviceFilters ? "Search displays..." : "Search menu items..."}
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
             onKeyDown={(e) => {
