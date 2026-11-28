@@ -36,7 +36,7 @@ import { plainText } from '../lib/richText';
 import { LabelName } from './RichText';
 import { useOpenDays } from '../lib/siteSettings';
 import { VariantChooser } from './VariantChooser';
-import { choiceHint, pickVariant, sizeOf, variantLabel, variantStatus } from '../lib/variants';
+import { choiceHint, pickVariant, placedVariantOf, sizeOf, variantLabel, variantStatus, variantValues } from '../lib/variants';
 import type { PlacedVariant } from '../types';
 
 interface DeviceSettingsModalProps {
@@ -438,7 +438,7 @@ export function DeviceSettingsModal({
   // even when it isn't on the day picked; others show only the source's days
   const availableDays = (item: MenuItem) => currentPage && assignedIds.has(item.id)
     ? <DayPills item={currentPage.assignedItems.find(i => i.id === item.id) ?? item} daypart={currentPage.daypart} overrides={itemDisplayToggles[currentPage.id]?.[item.id]} />
-    : <DayPills item={item} daypart={browseDp ?? ""} onLabel={false} />;
+    : <DayPills item={browseAs(item)} daypart={browseDp ?? ""} onLabel={false} />;
   const pageAutoFill = currentPage ? autoFill[currentPage.id] : undefined;
   // Station filtering is off while the page auto-fills from stations
   const effectiveStationFilter = pageAutoFill ? null : stationFilter;
@@ -457,6 +457,21 @@ export function DeviceSettingsModal({
   const browseDp: string | null = browseDaypart ?? pageBrowseDp;
   // Adding from another daypart links the item to it (follows its days)
   const browseFollow = browseDp && browseDp !== activeDaypart ? browseDp : undefined;
+  // With the Station filter on, a product is browsed as what it is at that station in the daypart
+  // browsed (its variant there): that station's days, name and price, not the product's across
+  // every station. The same pick adding makes (pickVariant), so what's listed is what's added.
+  const browseAs = (item: MenuItem): MenuItem => {
+    if (!browseDp || !effectiveStationFilter || isCustomItem(item)) return item;
+    const pick = pickVariant(item, browseDp, false, filterStationKeys);
+    return pick.kind === 'inferred' ? { ...item, variant: pick.variant } : item;
+  };
+  // Station and price shown in Available Items: the browsed station's when the filter settles it
+  const browseShown = (item: MenuItem) => {
+    const v = placedVariantOf(browseAs(item));
+    return v
+      ? { station: v.station, price: variantValues(item, v).price.value }
+      : { station: item.mealStation, price: item.price };
+  };
   // Product offered on the selected day (any day this week in Every day) in a daypart ('' = any).
   // Custom products have no days of their own: they're available wherever their dayparts allow,
   // and adding one turns it On for the day being edited
@@ -467,7 +482,8 @@ export function DeviceSettingsModal({
       return dp === '' || (dp === 'All Day' || dp === 'Custom' ? itemDayparts(item).includes(dp) : servesDaypart(item, dp));
     }
     if ((dp === 'All Day' || dp === 'Custom') && !itemDayparts(item).includes(dp)) return false;
-    const asFollowed = dp ? { ...item, followsDaypart: dp } : item;
+    const base = dp && dp === browseDp ? browseAs(item) : item;
+    const asFollowed = dp ? { ...base, followsDaypart: dp } : base;
     return dayNum === null ? offeredDays(asFollowed, dp).length > 0 : isBaseOffered(asFollowed, dp, dayNum);
   };
   const offeredHere = (item: MenuItem) => !!browseDp && offeredIn(item, browseDp);
@@ -1045,7 +1061,7 @@ export function DeviceSettingsModal({
                                     <div className="flex-1 min-w-0">
                                       <p className="text-xs font-medium truncate text-gray-900 dark:text-white">{item.name}{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</p>
                                       <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mb-0.5">
-                                        <span className="flex-shrink-0">{item.mealStation}</span>
+                                        <span className="flex-shrink-0">{browseShown(item).station}</span>
                                         {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, !!browseFollow, filterStationKeys) && (
                                           <span className="flex-shrink-0 text-gray-500 dark:text-gray-400">· {choiceHint(item, browseDp, !!browseFollow, filterStationKeys)}</span>
                                         )}
@@ -1063,7 +1079,7 @@ export function DeviceSettingsModal({
                                       )}
                                       {availableDays(item)}
                                     </div>
-                                    <span className="text-xs font-semibold flex-shrink-0 text-gray-700 dark:text-gray-300 ml-2">${item.price}</span>
+                                    <span className="text-xs font-semibold flex-shrink-0 text-gray-700 dark:text-gray-300 ml-2">${browseShown(item).price}</span>
                                     {onInlineAddItems && (
                                       // Tap to add, for touch; dragging still works
                                       <button
@@ -1127,7 +1143,7 @@ export function DeviceSettingsModal({
                               <div className="flex-1 min-w-0">
                                 <p className="text-xs font-medium truncate text-gray-700 dark:text-gray-300">{item.name}</p>
                                 <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mb-0.5">
-                                  <span className="flex-shrink-0">{item.mealStation}</span>
+                                  <span className="flex-shrink-0">{onPageIds.has(item.id) ? item.mealStation : browseShown(item).station}</span>
                                   {onPageIds.has(item.id) && <span className="flex-shrink-0 text-sky-600 dark:text-sky-400">On this page</span>}
                                 </div>
                                 {availableDays(item)}
