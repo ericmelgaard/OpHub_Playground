@@ -27,7 +27,7 @@ import { LabelAnchor } from './LabelAnchor';
 import { ProductDayStrip } from './ProductDays';
 import { getShownItems, isBaseOffered, isOfferedOnDay, isOfferedEveryDay, isCustomItem, offeredDays, toggleFor, labelName, labelPrice, labelPortion, followsSource, followsLabel, localDaypartSource, LabelDayOverrides, ItemDayOverrides } from '../lib/labelDisplay';
 import { daypartColor } from '../lib/daypartColors';
-import { AutoFillPage, autoFillCandidates, inStations, servesDaypart, stationKey, stationOptions } from '../lib/stations';
+import { AutoFillPage, autoFillCandidates, inStations, itemStations, servesDaypart, stationKey, stationOptions } from '../lib/stations';
 import { StationFilter, AutoFillPicker, DaypartFilter, type DaypartOption } from './StationPicker';
 import { itemDayparts } from '../lib/productValues';
 import { productDayparts } from '../lib/stations';
@@ -440,9 +440,11 @@ export function DeviceSettingsModal({
     ? <DayPills item={currentPage.assignedItems.find(i => i.id === item.id) ?? item} daypart={currentPage.daypart} overrides={itemDisplayToggles[currentPage.id]?.[item.id]} />
     : <DayPills item={browseAs(item)} daypart={browseDp ?? ""} onLabel={false} />;
   const pageAutoFill = currentPage ? autoFill[currentPage.id] : undefined;
-  // Station filtering is off while the page auto-fills from stations
-  const effectiveStationFilter = pageAutoFill ? null : stationFilter;
-  const filterStationKeys = new Set(effectiveStationFilter ? [effectiveStationFilter] : []);
+  // Station filtering is off while the page auto-fills from stations, and while the station picked
+  // doesn't serve the daypart browsed (switching to one it doesn't serve shows every station, and
+  // the chip says so; it comes back when you switch to a daypart it serves)
+  const stationServesBrowsed = (dp: string | null) => !stationFilter || !dp
+    || menuItems.some(i => itemStations(i, dp).some(n => stationKey(n) === stationFilter));
 
   // The dayparts Available Items can list: the source's (and custom products' own), plus the
   // page's daypart while custom products are offered there (a Dinner page with no Dinner source)
@@ -455,6 +457,8 @@ export function DeviceSettingsModal({
   // It opens on the page's daypart when there is one to list; otherwise nothing is picked.
   const pageBrowseDp = activeDaypart && browseDayparts.includes(activeDaypart) ? activeDaypart : null;
   const browseDp: string | null = browseDaypart ?? pageBrowseDp;
+  const effectiveStationFilter = pageAutoFill || !stationServesBrowsed(browseDp) ? null : stationFilter;
+  const filterStationKeys = new Set(effectiveStationFilter ? [effectiveStationFilter] : []);
   // Adding from another daypart links the item to it (follows its days)
   const browseFollow = browseDp && browseDp !== activeDaypart ? browseDp : undefined;
   // With the Station filter on, a product is browsed as what it is at that station in the daypart
