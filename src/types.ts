@@ -71,7 +71,12 @@ export interface Device {
   pages: DevicePage[];
   assignedItems: MenuItem[];
   placementId?: string;
+  // Smart labels have pages, dayparts and weeks; retail labels just show their product(s).
+  // A label setting (set on import, can be changed). Unset = smart.
+  labelType?: LabelType;
 }
+
+export type LabelType = 'smart' | 'retail';
 
 export interface MenuItem {
   id: number;

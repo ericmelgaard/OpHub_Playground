@@ -102,7 +102,7 @@ export function MenuFilters({
         <div className={`relative flex-1 order-2 transition-all ${nfcSupported && nfcScanning ? 'nfc-listening-ring' : ''}`}>
           <Input
             type="text"
-            placeholder={selectedQuickAction === 'smart-labels' ? "Search by product name, tag ID, or location..." : showDeviceFilters ? "Search displays..." : "Search menu items..."}
+            placeholder={selectedQuickAction === 'smart-labels' ? "Search by product name, tag ID, or location..." : selectedQuickAction === 'retail-labels' ? "Search by label, device ID, location, or product..." : showDeviceFilters ? "Search displays..." : "Search menu items..."}
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
             onKeyDown={(e) => {
@@ -187,6 +187,8 @@ export function MenuFilters({
               )}
             </Button>
           )}
+          {/* Retail labels are a list only */}
+          {selectedQuickAction !== 'retail-labels' && (
           <Button
             variant="secondary"
             size="icon"
@@ -200,6 +202,7 @@ export function MenuFilters({
               <LayoutGrid className="h-5 w-5" />
             )}
           </Button>
+          )}
         </div>
       </div>
     </div>

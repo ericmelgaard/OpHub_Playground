@@ -13,7 +13,7 @@ export interface GuideUpdate {
 
 // "Show me": the screen to open and the spot (data-guide="…") to point at, with a one-line note
 export interface GuideShowMe {
-  open: 'site-settings' | 'smart-labels' | 'products' | 'label' | 'product';
+  open: 'site-settings' | 'smart-labels' | 'retail-labels' | 'products' | 'label' | 'product';
   target: string;
   note: string;
 }
@@ -36,6 +36,14 @@ export interface GuideSection {
 }
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
+  {
+    id: '2026-11-28-retail-labels',
+    date: '2026-11-28',
+    title: 'Retail Labels',
+    text: 'Labels that just show a product, with no dayparts or schedule, now have their own list: Retail Labels, where Webview Kiosks was. Each row shows the label, its status and its product. Labels that change by daypart or week stay in Smart Labels.',
+    section: 'labels',
+    showMe: { open: 'retail-labels', target: 'retail-labels', note: 'Each retail label and the product it shows.' },
+  },
   {
     id: '2026-11-26-picked-day',
     date: '2026-11-26',
@@ -192,6 +200,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Full labels', text: 'Each page holds a set number of items. When it\'s full, the extra items wait and show "Waiting · label is full".' },
       { term: 'Closed days', text: 'Days you\'re closed (Site settings → Business days) aren\'t flagged for empty spots. On the label page their day looks dimmed and says "Closed", but you can still pick it and add items.' },
       { term: 'Name a label', text: 'Open the label, tap the gear, and type a name like "Grill Station - 1". Leave it blank to use the device ID. Search and Scan find a label by either one.' },
+      { term: 'Retail labels', text: 'Some labels just show a product, with no dayparts or schedule. They\'re listed in Retail Labels, with the product each one shows. Smart Labels holds the labels that change by daypart or week.' },
     ],
   },
   {

@@ -3,7 +3,7 @@ import { PenLine } from 'lucide-react';
 import { QuickActionCard } from './QuickActionCard';
 import { Device, MenuItem } from '../types';
 
-export type QuickActionType = 'smart-labels' | 'products' | 'groups' | 'signage' | 'webview' | 'activity';
+export type QuickActionType = 'smart-labels' | 'products' | 'groups' | 'signage' | 'retail-labels' | 'activity';
 
 export interface QuickActionConfig {
   id: QuickActionType;
@@ -20,6 +20,7 @@ interface QuickActionBarProps {
   selectedAction: QuickActionType;
   onActionSelect: (action: QuickActionType) => void;
   devices: Device[];
+  retailLabels: Device[];
   menuItems: MenuItem[];
   onCustomize: () => void;
   actionConfigs?: QuickActionConfig[];
@@ -29,6 +30,7 @@ export function QuickActionBar({
   selectedAction,
   onActionSelect,
   devices,
+  retailLabels,
   menuItems,
   onCustomize,
   actionConfigs
@@ -44,8 +46,10 @@ export function QuickActionBar({
         return { count: 9, subtitle: '4 online' };
       case 'products':
         return { count: menuItems.length, subtitle: `${menuItems.length} active` };
-      case 'webview':
-        return { count: 0, subtitle: '0 online' };
+      case 'retail-labels': {
+        const online = retailLabels.filter(d => d.status.wifiStrength > 0).length;
+        return { count: retailLabels.length, subtitle: `${online} online` };
+      }
       case 'smart-labels':
         return { count: totalDevicesCount, subtitle: `${onlineDevicesCount} online` };
       case 'activity':

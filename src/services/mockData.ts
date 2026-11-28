@@ -311,6 +311,29 @@ export const mockDevices: Device[] = [
     assignedItems: [breakfastItems[5], lunchItems[1]],
     pages: makeDaypartPages('device-13', 1, [breakfastItems[5]], [lunchItems[1]], [dinnerItems[5]], []),
   },
+  // Retail labels: no pages or schedule, and no products yet (how many a label holds comes from
+  // its AIMS label template, which isn't connected)
+  ...([
+    ['101', 'ESL-MKT-101', 'Main Campus - Campus Market - Aisle 1', '2-inch', 4, 90, synced(6)],
+    ['102', 'ESL-MKT-102', 'Main Campus - Campus Market - Aisle 1', '2-inch', 4, 88, synced(6)],
+    ['103', 'ESL-MKT-103', 'Main Campus - Campus Market - Aisle 2', '2-inch', 3, 71, synced(9)],
+    ['104', 'ESL-MKT-104', 'Main Campus - Campus Market - Aisle 2', '2-inch', 3, 64, syncing(20)],
+    ['105', 'ESL-MKT-105', 'Main Campus - Campus Market - Cooler', '3-inch', 2, 33, synced(14)],
+    ['106', 'ESL-MKT-106', 'Main Campus - Campus Market - Cooler', '3-inch', 1, 12, failed(95, 'Label did not acknowledge update (weak signal)')],
+    ['107', 'ESL-MKT-107', 'Main Campus - Campus Market - Snacks', '2-inch', 4, 97, synced(3)],
+    ['108', 'ESL-MKT-108', 'Main Campus - Campus Market - Snacks', '2-inch', 4, 95, synced(3)],
+    ['109', 'ESL-GFT-109', 'Regional Hospital - Gift Shop - Front', '2-inch', 3, 80, synced(30)],
+    ['110', 'ESL-GFT-110', 'Regional Hospital - Gift Shop - Front', '3-inch', 0, 4, synced(600)],
+  ] as const).map(([n, name, location, labelSize, wifiStrength, batteryLevel, sync]): Device => ({
+    id: `device-${n}`,
+    name,
+    location,
+    labelSize,
+    labelType: 'retail',
+    status: { wifiStrength, batteryLevel, currentPage: '', forcedPage: null, lastUpdated: new Date().toISOString(), sync },
+    assignedItems: [],
+    pages: [],
+  })),
 ];
 
 export const mockLabelPreviewItems = allMockItems;

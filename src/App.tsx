@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { Tag, Tv, Database, Package, Layers, Globe, Activity, Plus } from 'lucide-react';
+import { Tag, Tv, Database, Package, Layers, Tags, Activity, Plus } from 'lucide-react';
 import { Navigation } from './components/Navigation';
 import { MenuFilters } from './components/MenuFilters';
+import { RetailLabelList } from './components/RetailLabelList';
 import { ensureCurrentAndNextWeek, ensureRequestedWeek } from './services/menuDataLoader';
 import { onSourceMenuChange } from './services/sourceMenu';
 import { ProductWeekPicker, ProductWeek } from './components/ProductWeekPicker';
@@ -103,6 +104,8 @@ function App() {
   const [searchValue, setSearchValue] = useState('');
   const [selectedQuickAction, setSelectedQuickAction] = useState<QuickActionType>(() => {
     const saved = localStorage.getItem('selectedQuickAction');
+    // Webview Kiosks became Retail Labels
+    if (saved === 'webview') return 'retail-labels';
     return (saved as QuickActionType) || 'products';
   });
 
@@ -129,6 +132,7 @@ function App() {
   // Device state. Labels keep a copy of each product from when it was added; `devices`
   // swaps in the current product so renames and display names show on every label.
   const [storedDevices, setDevices] = useState<Device[]>([]);
+  const [retailLabels, setRetailLabels] = useState<Device[]>([]);
   const devices = useMemo(() => withCurrentProducts(storedDevices, menuItems), [storedDevices, menuItems]);
   const [loadingDevices, setLoadingDevices] = useState(false);
   const [deviceError, setDeviceError] = useState<string | null>(null);
@@ -247,10 +251,10 @@ function App() {
       order: 2
     },
     {
-      id: 'webview',
-      name: 'Webview Kiosks',
-      description: 'Webview kiosk count',
-      icon: Globe,
+      id: 'retail-labels',
+      name: 'Retail Labels',
+      description: 'Labels that show a product, with no schedule',
+      icon: Tags,
       bgColor: 'rgb(139, 92, 246)',
       iconColor: 'text-violet-500',
       visible: true,
@@ -282,7 +286,8 @@ function App() {
     const saved = localStorage.getItem('quickActionConfigs');
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
+        // Webview Kiosks became Retail Labels (same place in the bar)
+        const parsed = JSON.parse(saved).map((p: any) => p.id === 'webview' ? { ...p, id: 'retail-labels' } : p);
         const defaults = getDefaultQuickActionConfigs();
         return defaults.map(def => {
           const savedConfig = parsed.find((p: any) => p.id === def.id);
@@ -355,8 +360,9 @@ function App() {
       setLoadingDevices(true);
       setDeviceError(null);
       try {
-        const deviceData = await api.getDevices();
+        const [deviceData, retailData] = await Promise.all([api.getDevices(), api.getRetailLabels()]);
         setDevices(deviceData);
+        setRetailLabels(retailData);
       } catch (err) {
         console.error('Error loading devices:', err);
         setDeviceError('Failed to load devices');
@@ -656,8 +662,8 @@ function App() {
     undefined;
 
   useEffect(() => {
-    initLabelSync(devices);
-  }, [devices]);
+    initLabelSync([...devices, ...retailLabels]);
+  }, [devices, retailLabels]);
 
   // Label page edits wait as pending changes (per label and week being edited) and are
   // written when applied. Changes that reach today's label are sent right away;
@@ -1026,7 +1032,8 @@ function App() {
   // Switching pages can ask about pending changes first, so the rest waits for the page.
   const [pendingShowMe, setPendingShowMe] = useState<GuideShowMe | null>(null);
   const showMePage = (open: GuideShowMe['open']): QuickActionType =>
-    open === 'products' || open === 'product' ? 'products' : 'smart-labels';
+    open === 'products' || open === 'product' ? 'products'
+      : open === 'retail-labels' ? 'retail-labels' : 'smart-labels';
   const handleShowMe = useCallback((showMe: GuideShowMe) => {
     setProductSheetItem(null);
     setShowSiteSettings(false);
@@ -1304,6 +1311,7 @@ function App() {
               selectedAction={selectedQuickAction}
               onActionSelect={handleQuickActionSelect}
               devices={devices}
+              retailLabels={retailLabels}
               menuItems={menuItems}
               onCustomize={handleCustomize}
               actionConfigs={quickActionConfigs}
@@ -1317,7 +1325,7 @@ function App() {
                      selectedQuickAction === 'products' ? 'Products' :
                      selectedQuickAction === 'groups' ? 'Groups' :
                      selectedQuickAction === 'signage' ? 'Signage' :
-                     selectedQuickAction === 'webview' ? 'Webview Kiosks' :
+                     selectedQuickAction === 'retail-labels' ? 'Retail Labels' :
                      selectedQuickAction === 'activity' ? 'Activity' : 'Displays'}
                   </h2>
                   {selectedQuickAction === 'products' && (
@@ -1514,6 +1522,13 @@ function App() {
                         selectedCycleWeek={selectedCycleWeek}
                       />
                     </div>
+                  ) : selectedQuickAction === 'retail-labels' ? (
+                    <RetailLabelList
+                      loading={loadingDevices}
+                      error={deviceError}
+                      labels={retailLabels}
+                      searchValue={searchValue}
+                    />
                   ) : selectedQuickAction === 'groups' ? (
                     <GroupsPage devices={devices} />
                   ) : (

@@ -236,6 +236,22 @@ the only choice when adding. Custom products have no variants.
   `user` / `inferred` / `review`). A product is on a page once (a second variant of it isn't
   supported yet).
 
+### Retail labels (started 2026-11-28)
+Reference: `src/components/RetailLabelList.tsx`; sources and templates in `src/lib/sources.ts`.
+- **A label is smart or retail** (`Device.labelType`, unset = smart). It's a label setting, set from
+  an attribute on import and changeable later (not built yet). Smart Labels lists smart labels only.
+- **Retail Labels** is its own quick action (where Webview Kiosks was): one compact-row list of
+  labels, each with its status and the product it shows. No pages, dayparts, weeks or grid view.
+  Retail may still schedule a few labels: those become smart labels.
+- **How many products a retail label holds** comes from its label template in AIMS (not connected
+  yet). Until then the demo retail labels have none and show "No product"; rows don't open anything.
+- **Sources use a product template** (`ProductSource.template`): the shape of their products. The
+  template works behind the scenes; screens name the source, never the template. Webtrition and
+  Shift: Venue (ID: PLU) both use Food Service - Nutritional for now. A product created while a
+  source is picked uses that source's template and looks like its products, just not linked.
+- **Next (direction, not decided):** the source name at the top of Products becomes a single-select
+  source picker, and Refresh products shows only for sources that have it (Webtrition).
+
 ### Last opened → sky ring (approved 2026-11-15)
 Reference: `lastOpened` in `src/components/SmartLabelGrid.tsx` / `SmartLabelList.tsx` (labels, and
 the label picker from Products) and `src/components/MenuItem.tsx` (products). Any card or row that opens a page or sheet marks the one

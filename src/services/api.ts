@@ -81,6 +81,14 @@ async function insertScheduleRows(rows: Record<string, unknown>[]): Promise<void
 }
 
 // Optional columns on a schedule item row
+// Names people gave their labels, laid over the devices (missing table = no names yet)
+async function loadDeviceNames(): Promise<void> {
+  const { data, error } = await supabase.from('device_names').select('device_id, name');
+  if (error) console.warn('Label names not loaded:', error.message);
+  const names = new Map((data ?? []).map((r: { device_id: string; name: string }) => [r.device_id, r.name]));
+  mockDevices.forEach(d => { d.displayName = names.get(d.id) ?? null; });
+}
+
 const optionalColumns = (i: { followsDaypart?: string | null; variant?: PlacedVariant | null; state?: ScheduledState }) => ({
   ...(i.followsDaypart ? { follows_daypart: i.followsDaypart } : {}),
   ...(i.variant ? { variant: i.variant } : {}),
@@ -594,14 +602,18 @@ export const api = {
   },
 
   // Devices
+  // Smart labels (pages, dayparts, weeks)
   getDevices: async (): Promise<Device[]> => {
     await mockDelay();
-    // Names people gave their labels, laid over the devices (missing table = no names yet)
-    const { data, error } = await supabase.from('device_names').select('device_id, name');
-    if (error) console.warn('Label names not loaded:', error.message);
-    const names = new Map((data ?? []).map((r: { device_id: string; name: string }) => [r.device_id, r.name]));
-    mockDevices.forEach(d => { d.displayName = names.get(d.id) ?? null; });
-    return clone(mockDevices);
+    await loadDeviceNames();
+    return clone(mockDevices.filter(d => d.labelType !== 'retail'));
+  },
+
+  // Retail labels (each shows its product; no schedule)
+  getRetailLabels: async (): Promise<Device[]> => {
+    await mockDelay();
+    await loadDeviceNames();
+    return clone(mockDevices.filter(d => d.labelType === 'retail'));
   },
 
   // Blank clears the name, so the label goes back to showing its device ID
