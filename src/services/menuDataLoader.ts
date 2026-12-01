@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { getWeekStartDate, getWeekEndDate, localDate } from '../lib/weekSchedule';
 import { DEFAULT_SOURCE_SYSTEM } from '../lib/sources';
 import { cleanupSourceCache, getSourceWeek, warmSourceWeeks } from './sourceMenu';
+import { ensureDemoMenuData } from './demoMenuData';
 
 const EDGE_FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/populate-menu-data`;
 const ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -31,8 +32,16 @@ async function callEdgeFunction(body: Record<string, unknown>): Promise<any> {
   return res.json();
 }
 
+// A week counts as loaded when it has source rows on a weekday (Mon–Fri). A few leftover weekend
+// rows (from loads before weeks started on Sunday) don't count, or the week would never load.
 async function weekHasData(weekOffset: number): Promise<boolean> {
-  const { start, end } = getWeekDateRange(weekOffset);
+  const weekStart = getWeekStartDate(weekOffset);
+  const monday = new Date(weekStart);
+  monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7));
+  const friday = new Date(monday);
+  friday.setDate(friday.getDate() + 4);
+  const start = localDate(monday);
+  const end = localDate(friday);
   const { count, error } = await supabase
     .from('menu_items')
     .select('id', { count: 'exact', head: true })
@@ -112,6 +121,8 @@ export async function ensureCurrentAndNextWeek(): Promise<void> {
     ensureWeekData(0),
     ensureWeekData(1),
   ]);
+  // Demo cases for sizes and stations (src/services/demoMenuData.ts), before products load
+  await ensureDemoMenuData();
   // This browser's copy: this week and next kept warm (src/services/sourceMenu.ts)
   warmSourceWeeks().catch(() => {});
   // Retention, stored copy and browser copy together (spec §10.1)
