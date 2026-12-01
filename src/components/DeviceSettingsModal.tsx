@@ -1074,9 +1074,6 @@ export function DeviceSettingsModal({
                                             · follows {localDaypartSource(item, browseDp)!.join(', ')}
                                           </span>
                                         )}
-                                        {item.isGrouped && item.occurrenceCount && (
-                                          <span className="text-sky-500 font-medium flex-shrink-0">{item.occurrenceCount}x</span>
-                                        )}
                                       </div>
                                       {onPageIds.has(item.id) && (
                                         <p className="text-[10px] text-sky-600 dark:text-sky-400 mb-0.5">On this page · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>
