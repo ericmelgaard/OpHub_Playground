@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-01-select-several',
+    date: '2026-12-01',
+    title: 'Add a product to several labels at once',
+    text: 'From a product, tap Add to label, then Select several. Pick the labels (a Filters group helps, like every fruit stand), check what happens on each, choose where it goes on the page, and Save. Labels without a page for that daypart say so and can\'t be picked.',
+    section: 'items',
+  },
+  {
     id: '2026-11-28-retail-labels',
     date: '2026-11-28',
     title: 'Retail Labels',
@@ -213,6 +220,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Pick the station', text: 'Some products are served at more than one station. When it isn\'t clear which you mean, adding asks you to pick, and the + shows a small arrow first. Items that still need a choice show "Choose station". Each size of a product (cup, bowl) is its own product.' },
       { term: 'Can\'t find it?', text: 'If your search matches items in other dayparts, "2 more in Breakfast" shows under the list. Tap it to switch.' },
       { term: 'Order', text: 'Drag items to set their order. When the label is full, the items at the top show first.' },
+      { term: 'Several labels at once', text: 'On Products, tap Add to label on a product, then Select several. Each label says whether it can take the product for the daypart and day you picked. Select the labels, tap Add, choose At the end, At the top or Clear the page first, and Save. Labels with other changes not saved yet keep them pending.' },
       { term: 'Remove', text: 'Removing an item takes it off that page for the whole week.' },
     ],
   },

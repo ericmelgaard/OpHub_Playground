@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, Tag, AlertTriangle } from 'lucide-react';
+import { X, Tag, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Device, DeviceWeekSchedule, FilterConfig, MenuItem, Placement } from '../types';
 import { orderedDayparts } from './DaypartSelector';
 import { DayPicker, DaypartPicker } from './WeekScheduleBar';
@@ -11,6 +12,12 @@ import { MenuFilters } from './MenuFilters';
 import { productDayparts } from '../lib/stations';
 import { matchesDevice } from '../lib/deviceName';
 import { ShownOnDay } from '../lib/scheduleCoverage';
+import { filterLabels } from '../lib/labelFilter';
+import { deviceName } from '../lib/deviceName';
+import { DAY_NAMES } from '../lib/availability';
+import { usePendingStore } from '../lib/pendingChanges';
+import { BatchFit, BatchPlacement, batchFit, canTake } from '../lib/batchAdd';
+import { BatchConfirmPanel, BatchLabelList, BatchSelectBar } from './BatchAdd';
 
 interface LabelPickerSheetProps {
   item: MenuItem | null;
@@ -42,6 +49,8 @@ interface LabelPickerSheetProps {
   lastOpenedId?: string | null;
   // Whether an item shows on a day (list view's week strip)
   shownOnDay?: ShownOnDay;
+  // Select several: saves the product to the chosen labels in one go (see BatchAdd.tsx)
+  onSaveToLabels?: (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement) => Promise<void>;
 }
 
 // Product-first entry into the Smart Labels flow: pick a label from the same
@@ -49,6 +58,7 @@ interface LabelPickerSheetProps {
 export function LabelPickerSheet({
   item, devices, placements, loading, error, initialDaypart, weekStart, weekLabel, day, onDayChange, onPick, onClose,
   nfcScanning = false, onNfcStart, onNfcStop, scannedTag, onScanHandled, weekSchedules, viewMode, onViewModeChange, lastOpenedId, shownOnDay,
+  onSaveToLabels,
 }: LabelPickerSheetProps) {
   const dayparts = orderedDayparts(devices);
   // Start on the product's first daypart that labels have; products for all dayparts keep the current one
@@ -66,12 +76,64 @@ export function LabelPickerSheet({
   // A scanned tag that matched no label
   const [unknownTag, setUnknownTag] = useState<string | null>(null);
 
+  // Select several: pick labels, check, then save the product to all of them
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [placement, setPlacement] = useState<BatchPlacement>('end');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const days = day === 'every-day' ? [0, 1, 2, 3, 4, 5, 6] : [day];
+  const shownLabels = useMemo(() => filterLabels(devices, search, placementIds), [devices, search, placementIds]);
+  // Each label checked against the picked daypart and days before anyone selects it
+  const fits = useMemo(() => {
+    const out = new Map<string, BatchFit>();
+    if (!item) return out;
+    for (const d of devices) out.set(d.id, batchFit(d, weekSchedules.find(s => s.deviceId === d.id), daypart, item.mrn, days));
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [devices, weekSchedules, daypart, item?.mrn, day]);
+  const fitsLabel = (id: string) => { const f = fits.get(id); return !!f && canTake(f); };
+  // A label that stops fitting (another daypart or day picked) drops out of the selection
+  const chosen = devices.filter(d => selected.has(d.id) && fitsLabel(d.id));
+  const selectable = shownLabels.filter(d => fitsLabel(d.id));
+  const blocked = shownLabels.length - selectable.length;
+  const toggle = (id: string) => setSelected(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const { changes: pendingChanges } = usePendingStore();
+  const otherPending = chosen.filter(d => pendingChanges.some(c => c.deviceId === d.id)).map(deviceName);
+  const notAdded = {
+    noPage: shownLabels.filter(d => fits.get(d.id)?.kind === 'no-page').length,
+    already: shownLabels.filter(d => fits.get(d.id)?.kind === 'already').length,
+  };
+  const dayText = day === 'every-day' ? 'Every day' : DAY_NAMES[day];
+  const weekText = weekLabel === 'This Week' ? 'this week' : weekLabel === 'Next Week' ? 'next week' : weekLabel;
+  const leaveSelecting = () => { setSelecting(false); setSelected(new Set()); setConfirming(false); setSaveError(null); };
+  const saveBatch = async () => {
+    if (!onSaveToLabels || chosen.length === 0) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSaveToLabels(chosen, fits, daypart, placement);
+      leaveSelecting();
+      setPlacement('end');
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : 'Some labels didn\'t save. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // A tag (scanned, or typed + Enter) picks its label, on the daypart chosen here
   const pickByTag = (raw: string): boolean => {
     const device = devices.find(d => matchesDevice(d, raw));
     if (device) {
       setUnknownTag(null);
-      onPick(device, daypart);
+      if (selecting) { if (fitsLabel(device.id)) toggle(device.id); }
+      else onPick(device, daypart);
       return true;
     }
     return false;
@@ -89,6 +151,8 @@ export function LabelPickerSheet({
       setDaypart(startDaypart);
       setSearch('');
       setUnknownTag(null);
+      leaveSelecting();
+      setPlacement('end');
     }
     // Reset only when a different product opens the picker
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,6 +162,19 @@ export function LabelPickerSheet({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-gray-50 dark:bg-gray-900 refresh-sheet-in" role="dialog" aria-modal="true" aria-label="Choose a label">
+      {selecting ? (
+        <BatchSelectBar
+          count={chosen.length}
+          selectable={selectable.length}
+          blocked={blocked}
+          summary={`${item.name} · ${daypart} · ${dayText}`}
+          daypart={daypart}
+          onSelectAll={() => setSelected(prev => new Set([...prev, ...selectable.map(d => d.id)]))}
+          onClear={() => setSelected(new Set())}
+          onLeave={leaveSelecting}
+          onNext={() => setConfirming(true)}
+        />
+      ) : (
       <div className="flex items-center gap-3 px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
         <button
           onClick={onClose}
@@ -115,7 +192,14 @@ export function LabelPickerSheet({
             <span className="flex-shrink-0">· {weekLabel === 'This Week' ? 'This week' : weekLabel}, {formatWeekRange(weekStart)}</span>
           </p>
         </div>
+        {onSaveToLabels && (
+          <Button variant="outline" className="h-11 gap-2" onClick={() => setSelecting(true)} data-guide="select-several">
+            <CheckCircle2 className="h-5 w-5" />
+            <span className="hidden sm:inline">Select several</span>
+          </Button>
+        )}
       </div>
+      )}
 
       {/* Same toolbar, Filters panel and grid / list as Smart Labels (no Schedule: the week is Products') */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
@@ -155,7 +239,15 @@ export function LabelPickerSheet({
               <DayPicker value={day} onChange={onDayChange} weekStart={weekStart} />
               <DaypartPicker value={daypart} onChange={setDaypart} dayparts={dayparts} />
             </div>
-            {viewMode === 'list' ? (
+            {selecting ? (
+              <BatchLabelList
+                labels={shownLabels}
+                fits={fits}
+                selected={selected}
+                onToggle={toggle}
+                daypart={daypart}
+              />
+            ) : viewMode === 'list' ? (
               <SmartLabelList
                 loading={loading}
                 error={error}
@@ -185,6 +277,23 @@ export function LabelPickerSheet({
           </div>
         </div>
       </div>
+      {confirming && (
+        <BatchConfirmPanel
+          productName={item.name}
+          daypart={daypart}
+          scope={`${dayText} · ${weekText}`}
+          chosen={chosen}
+          fits={fits}
+          notAdded={notAdded}
+          otherPending={otherPending}
+          placement={placement}
+          onPlacement={setPlacement}
+          saving={saving}
+          error={saveError}
+          onBack={() => setConfirming(false)}
+          onSave={saveBatch}
+        />
+      )}
     </div>
   );
 }

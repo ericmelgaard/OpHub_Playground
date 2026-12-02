@@ -1135,6 +1135,26 @@ export const api = {
     return true;
   },
 
+  // Takes an item off a page on some days only (its rows for those days); other days stay as they are
+  removeScheduleItemOnDays: async (
+    target: ScheduleTarget,
+    deviceId: string,
+    daypart: string,
+    mrn: string,
+    days: number[],
+  ): Promise<void> => {
+    const rowId = await ensureScheduleRow(deviceId, target);
+    if (!rowId) throw new Error("Couldn't find this label's schedule");
+    const { error } = await supabase
+      .from('device_schedule_items')
+      .delete()
+      .eq('schedule_id', rowId)
+      .eq('daypart', daypart)
+      .eq('menu_item_mrn', mrn)
+      .in('day_of_week', days);
+    if (error) throw new Error(error.message);
+  },
+
   // Before the first edit to a week that has no schedule of its own (it shows the Default Week or
   // a recurring one), copy what it shows into it, so the edit doesn't leave the week empty.
   ensureWeekCopy: async (weekStart: string, deviceId: string, shown: DeviceWeekSchedule | undefined): Promise<void> => {

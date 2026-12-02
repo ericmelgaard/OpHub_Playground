@@ -261,6 +261,25 @@ Reference: `src/components/RetailLabelList.tsx`; sources and templates in `src/l
 - **Next (direction, not decided):** the source name at the top of Products becomes a single-select
   source picker, and Refresh products shows only for sources that have it (Webtrition).
 
+### Adding to several labels (branch `multi-label-add`, 2026-12-01; pending approval)
+Reference: `src/components/BatchAdd.tsx`, rules in `src/lib/batchAdd.ts`, wired in `LabelPickerSheet.tsx`
+and `handleSaveToLabels` in `App.tsx`. Design: claude.ai artifact "Add to several labels".
+- **Select several** in the label picker (Products → Add to label) switches to select mode: the header
+  becomes a sky selection bar ("24 selected · Apple · Lunch · Every day", Select all N, Clear, "3 can't
+  take it", **Add to N labels** at the top right). Rows are whole-row tap targets (52px) with a check
+  circle; no checkboxes. Tapping a row in normal mode still opens that label. A scanned tag toggles it.
+- **Every label is checked before anyone selects it** against the picker's daypart and day
+  (`batchFit()`): a page for that daypart; its **only page** (any daypart; the item then follows the
+  picked daypart's days); **No {daypart} page** or **Already on {daypart}** (dashed, can't be picked,
+  skipped by Select all). A full page can be picked and says "it will wait". Never skipped silently.
+- **Check before adding** is a right-side panel (`md:w-[520px]`) with **Back** and **Save {n}** in
+  its header: counts per outcome, "Not added to N shown", and **Where it goes on each page**: At the
+  end (default, like any add) / At the top (reorders the page; the last item waits on full pages) /
+  Clear the page first (red count of items removed; only the picked days).
+- **It saves from that step**, not through pending changes: the check panel is the review. Only this
+  product is saved; other pending edits on those labels stay pending (amber note). Then each label
+  syncs and a "Saved Apple to 24 labels" notice shows (`showSaveNotice()`).
+
 ### Last opened → sky ring (approved 2026-11-15)
 Reference: `lastOpened` in `src/components/SmartLabelGrid.tsx` / `SmartLabelList.tsx` (labels, and
 the label picker from Products) and `src/components/MenuItem.tsx` (products). Any card or row that opens a page or sheet marks the one

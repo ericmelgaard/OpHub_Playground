@@ -177,6 +177,12 @@ export async function applyPendingChanges(deviceIds?: string[]) {
   });
 }
 
+// A short confirmation in the same spot as the apply notice, for saves made outside pending
+// changes (adding one product to several labels saves from its own check step)
+export function showSaveNotice(text: string) {
+  set({ notice: { text, at: Date.now() } });
+}
+
 export function openPendingSheet(sheet: PendingSheet | null) {
   set({ sheet });
 }
