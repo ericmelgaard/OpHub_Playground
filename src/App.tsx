@@ -22,13 +22,14 @@ import { projectScheduleOntoDevice, scheduleDayToggles } from './lib/deviceWeekP
 import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/scheduleCoverage';
 import { initLabelSync, recordLabelChange, sendNow } from './lib/labelSync';
 import { BatchFit, BatchPlacement, canTake, pageMrns } from './lib/batchAdd';
+import type { BatchResult } from './components/BatchAdd';
 import { useProductRefresh, ProductRefreshButton, ProductRefreshSheet, RefreshAge } from './components/ProductRefresh';
 import { orderedDayparts } from './components/DaypartSelector';
 import { SmartLabelFilters } from './components/SmartLabelFilters';
 import { Sidebar } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
 import { DeviceFirstWorkflow, LabelNav, LocalChange } from './workflows/DeviceFirstWorkflow';
-import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, showSaveNotice, usePendingSummary, PendingChange } from './lib/pendingChanges';
+import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange } from './lib/pendingChanges';
 import { isOfferedOnDay, isCustomItem, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
 import { valuesOf, localDiff } from './lib/productValues';
 import { PendingChangesBar, PendingChangesSheet } from './components/PendingChanges';
@@ -1154,13 +1155,15 @@ function App() {
   // Select several in the label picker: the product goes on each chosen label for the picked
   // daypart and days of the Products week, then each label syncs. Saved here, not as pending
   // changes: the picker's check step is the review.
-  const handleSaveToLabels = useCallback(async (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement) => {
+  const handleSaveToLabels = useCallback(async (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement): Promise<BatchResult> => {
     const item = selectedItem;
-    if (!item) return;
+    const live = selectedCycleWeek === 0;
+    if (!item) return { saved: [], failed: labels, live };
     const weekStart = productWeekContext.weekStart;
     const target = { isDefault: false, weekStart };
     const days = labelDay === 'every-day' ? [0, 1, 2, 3, 4, 5, 6] : [labelDay];
-    const failed: string[] = [];
+    const saved: Device[] = [];
+    const failed: Device[] = [];
     for (const device of labels) {
       const fit = fits.get(device.id);
       if (!fit || !canTake(fit)) continue;
@@ -1183,21 +1186,17 @@ function App() {
           const order = pageMrns(shown, fit.daypart, [0, 1, 2, 3, 4, 5, 6]);
           await api.reorderScheduleItems(target, device.id, fit.daypart, [item.mrn, ...order.filter(m => m !== item.mrn)]);
         }
-        if (selectedCycleWeek === 0) { recordLabelChange(device.id); sendNow(device.id); }
+        if (live) { recordLabelChange(device.id); sendNow(device.id); }
+        saved.push(device);
       } catch (e) {
         console.error('Adding to label failed', device.id, e);
-        failed.push(deviceName(device));
+        failed.push(device);
       }
     }
     setLabelsVersion(v => v + 1);
     setLastPickedLabelId(null);
-    const saved = labels.length - failed.length;
-    if (failed.length) {
-      showSaveNotice(`Saved ${item.name} to ${saved} · ${failed.length} could not be saved`);
-      throw new Error(`These didn't save: ${failed.join(', ')}. Try again.`);
-    }
-    setShowLabelPicker(false);
-    showSaveNotice(`Saved ${item.name} to ${saved} ${saved === 1 ? 'label' : 'labels'}`);
+    // The picker shows each label's result; its notice comes when that's closed
+    return { saved, failed, live };
   }, [selectedItem, productWeekContext, labelDay, productWeekSchedules, selectedCycleWeek]);
 
   // Weeks after next are planned in Schedule, opened on the week after next

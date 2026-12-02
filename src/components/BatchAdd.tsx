@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
-import { Check, Clock, X } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { AlertCircle, Check, Clock, RotateCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SaveButton } from './SaveButton';
+import { sendNow, useLabelSyncStates } from '../lib/labelSync';
 import { Device } from '../types';
 import { deviceName } from '../lib/deviceName';
 import { daypartColor } from '../lib/daypartColors';
@@ -124,8 +126,56 @@ const PLACEMENTS: { value: BatchPlacement; title: string; note: string }[] = [
   { value: 'clear', title: 'Clear the page first', note: '' },
 ];
 
+// The right-side panel both steps use: header (title, daypart · scope, actions, close) and a body.
+// Tapping off it or Esc closes it, like the product sheet; there's no Back.
+function BatchPanel({ label, title, daypart, scope, actions, busy, onClose, children }: {
+  label: string;
+  title: string;
+  daypart: string;
+  scope: string;
+  actions?: ReactNode;
+  busy: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, busy]);
+
+  return (
+    <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={label}>
+      <div className="absolute inset-0 bg-black/40" onClick={busy ? undefined : onClose} />
+      <div className="relative w-full md:w-[520px] h-full bg-white dark:bg-gray-900 shadow-xl flex flex-col product-sheet-in">
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700 safe-area-top">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white truncate">{title}</h2>
+            <p className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+              <span className={`h-2 w-2 rounded-full ${daypartColor(daypart).solid}`} />
+              {daypart} · {scope}
+            </p>
+          </div>
+          {actions}
+          <button
+            onClick={onClose}
+            disabled={busy}
+            aria-label="Close"
+            className="h-11 w-11 -mr-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Check before adding: what happens on each label, where it goes on the page, then Save
-export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, notAdded, otherPending, placement, onPlacement, saving, error, onBack, onSave }: {
+export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, notAdded, otherPending, placement, onPlacement, saving, error, onClose, onDiscard, onSave }: {
   productName: string;
   daypart: string;
   // "Every day · this week"
@@ -140,15 +190,11 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
   onPlacement: (p: BatchPlacement) => void;
   saving: boolean;
   error: string | null;
-  onBack: () => void;
+  onClose: () => void;
+  // Discard changes: clears the selection
+  onDiscard: () => void;
   onSave: () => void;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !saving) onBack(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBack, saving]);
-
   const fitsOf = chosen.map(d => fits.get(d.id)).filter((f): f is Extract<BatchFit, { kind: 'page' | 'only-page' }> => !!f && canTake(f));
   const onPage = fitsOf.filter(f => f.kind === 'page').length;
   const onlyPage = fitsOf.filter(f => f.kind === 'only-page');
@@ -163,25 +209,15 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
   const n = chosen.length;
 
   return (
-    <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={`Add ${productName} to ${n} labels`}>
-      <div className="absolute inset-0 bg-black/40" onClick={saving ? undefined : onBack} />
-      <div className="relative w-full md:w-[520px] h-full bg-white dark:bg-gray-900 shadow-xl flex flex-col product-sheet-in">
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700 safe-area-top">
-          <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white truncate">Add {productName} to {n} {n === 1 ? 'label' : 'labels'}?</h2>
-            <p className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-              <span className={`h-2 w-2 rounded-full ${daypartColor(daypart).solid}`} />
-              {daypart} · {scope}
-            </p>
-          </div>
-          <Button variant="outline" className="h-11" onClick={onBack} disabled={saving}>Back</Button>
-          <Button className="h-11 px-4 gap-2" onClick={onSave} disabled={saving || n === 0}>
-            {saving ? 'Saving…' : 'Save'}
-            {!saving && <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-white/25 text-xs font-semibold">{n}</span>}
-          </Button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+    <BatchPanel
+      label={`Add ${productName} to ${n} labels`}
+      title={`Add ${productName} to ${n} ${n === 1 ? 'label' : 'labels'}?`}
+      daypart={daypart}
+      scope={scope}
+      busy={saving}
+      onClose={onClose}
+      actions={<SaveButton count={n} noun="label" saving={saving} onSave={onSave} onDiscard={onDiscard} />}
+    >
           {error && (
             <div role="alert" className="px-3 py-2 rounded-lg border text-sm bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800">{error}</div>
           )}
@@ -256,10 +292,120 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
               Save here saves {productName} only; those stay pending.
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </BatchPanel>
   );
+}
+
+export interface BatchResult {
+  // The labels it was saved to, and the ones it couldn't be saved to
+  saved: Device[];
+  failed: Device[];
+  // Saved for this week, so the labels sync now and their sync status is shown. A later week
+  // has nothing to send yet: each label just reads Saved.
+  live: boolean;
+}
+
+// After Save the same panel shows how each label is doing. Close it any time; syncing carries on.
+export function BatchResultPanel({ productName, daypart, scope, result, retrying, onRetrySave, onClose }: {
+  productName: string;
+  daypart: string;
+  scope: string;
+  result: BatchResult;
+  retrying: boolean;
+  // Save again to the labels it couldn't be saved to
+  onRetrySave: () => void;
+  onClose: () => void;
+}) {
+  const { saved, failed, live } = result;
+  const states = useLabelSyncStates(saved.map(d => d.id));
+  const synced = states.filter(s => s === 'synced').length;
+  const syncing = states.filter(s => s === 'syncing').length;
+  const syncFailed = states.filter(s => s === 'failed').length;
+  const n = saved.length;
+  // Sync failures first, then the ones still syncing
+  const rank = (i: number) => (states[i] === 'failed' ? 0 : states[i] === 'syncing' ? 1 : 2);
+  const rows = live
+    ? saved.map((d, i) => ({ d, i })).sort((a, b) => rank(a.i) - rank(b.i)).map(r => r.d)
+    : saved;
+
+  return (
+    <BatchPanel
+      label={`${productName} on ${n} labels`}
+      title={`${productName} on ${n} ${n === 1 ? 'label' : 'labels'}`}
+      daypart={daypart}
+      scope={scope}
+      busy={retrying}
+      onClose={onClose}
+    >
+      {failed.length > 0 && (
+        <div role="alert" className="flex items-center gap-3 px-3 py-2.5 rounded-lg border text-sm bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800">
+          <AlertCircle className="h-4 w-4 flex-shrink-0" />
+          <span className="flex-1 min-w-0">
+            Not saved to {failed.length === 1 ? deviceName(failed[0]) : `${failed.length} labels`}
+            {failed.length > 1 && <span className="block text-xs truncate">{failed.map(deviceName).join(', ')}</span>}
+          </span>
+          <Button variant="outline" size="sm" className="h-9 gap-1.5 flex-shrink-0" onClick={onRetrySave} disabled={retrying}>
+            <RotateCw className={`h-4 w-4 ${retrying ? 'animate-spin' : ''}`} />
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {n > 0 && (live ? (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 flex-wrap min-h-[32px]">
+            {synced > 0 && <SyncCount tone="synced" label={`${synced} synced`} />}
+            {syncing > 0 && <SyncCount tone="syncing" label={`${syncing} syncing`} />}
+            {syncFailed > 0 && <SyncCount tone="failed" label={`${syncFailed} sync failed`} />}
+            {syncFailed > 0 && (
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-8 ml-auto gap-1.5"
+                onClick={() => saved.forEach((d, i) => { if (states[i] === 'failed') sendNow(d.id); })}
+              >
+                <RotateCw className="h-4 w-4" />
+                Retry failed
+              </Button>
+            )}
+          </div>
+          <div className="h-1 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden" aria-hidden>
+            <div className="h-full bg-sky-500 transition-all duration-300" style={{ width: `${(synced / n) * 100}%` }} />
+          </div>
+        </div>
+      ) : (
+        <SummaryRow tone="done" label={`Saved to ${n} ${n === 1 ? 'label' : 'labels'}`} count={n} />
+      ))}
+
+      <div className="space-y-1">
+        {rows.map(d => (
+          <div key={d.id} className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-gray-100 dark:border-gray-700/50">
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">{deviceName(d)}</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">{d.location}</span>
+            </span>
+            {live ? (
+              <SyncStatus deviceId={d.id} compact showActions />
+            ) : (
+              <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <Check className="h-3.5 w-3.5" />
+                Saved
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    </BatchPanel>
+  );
+}
+
+function SyncCount({ tone, label }: { tone: 'synced' | 'syncing' | 'failed'; label: string }) {
+  const styles = {
+    synced: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+    syncing: 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+    failed: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+  }[tone];
+  return <span className={`px-2.5 py-1 rounded-full border text-xs font-medium tabular-nums ${styles}`}>{label}</span>;
 }
 
 function SummaryRow({ tone, label, count }: { tone: 'done' | 'neutral' | 'wait'; label: string; count: number }) {

@@ -15,9 +15,9 @@ import { ShownOnDay } from '../lib/scheduleCoverage';
 import { filterLabels } from '../lib/labelFilter';
 import { deviceName } from '../lib/deviceName';
 import { DAY_NAMES } from '../lib/availability';
-import { usePendingStore } from '../lib/pendingChanges';
+import { showSaveNotice, usePendingStore } from '../lib/pendingChanges';
 import { BatchFit, BatchPlacement, batchFit, canTake } from '../lib/batchAdd';
-import { BatchConfirmPanel, BatchLabelList, BatchSelectBar } from './BatchAdd';
+import { BatchConfirmPanel, BatchLabelList, BatchResult, BatchResultPanel, BatchSelectBar } from './BatchAdd';
 
 interface LabelPickerSheetProps {
   item: MenuItem | null;
@@ -50,7 +50,7 @@ interface LabelPickerSheetProps {
   // Whether an item shows on a day (list view's week strip)
   shownOnDay?: ShownOnDay;
   // Select several: saves the product to the chosen labels in one go (see BatchAdd.tsx)
-  onSaveToLabels?: (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement) => Promise<void>;
+  onSaveToLabels?: (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement) => Promise<BatchResult>;
 }
 
 // Product-first entry into the Smart Labels flow: pick a label from the same
@@ -83,6 +83,10 @@ export function LabelPickerSheet({
   const [placement, setPlacement] = useState<BatchPlacement>('end');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // After Save: the labels it went to (kept as they were chosen; they no longer "fit" once it's on them)
+  const [result, setResult] = useState<BatchResult | null>(null);
+  // The daypart and fits it was saved with, for Try again
+  const [savedWith, setSavedWith] = useState<{ daypart: string; fits: Map<string, BatchFit> } | null>(null);
   const days = day === 'every-day' ? [0, 1, 2, 3, 4, 5, 6] : [day];
   const shownLabels = useMemo(() => filterLabels(devices, search, placementIds), [devices, search, placementIds]);
   // Each label checked against the picked daypart and days before anyone selects it
@@ -111,20 +115,43 @@ export function LabelPickerSheet({
   };
   const dayText = day === 'every-day' ? 'Every day' : DAY_NAMES[day];
   const weekText = weekLabel === 'This Week' ? 'this week' : weekLabel === 'Next Week' ? 'next week' : weekLabel;
-  const leaveSelecting = () => { setSelecting(false); setSelected(new Set()); setConfirming(false); setSaveError(null); };
+  const leaveSelecting = () => { setSelecting(false); setSelected(new Set()); setConfirming(false); setSaveError(null); setResult(null); setSavedWith(null); };
   const saveBatch = async () => {
     if (!onSaveToLabels || chosen.length === 0) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await onSaveToLabels(chosen, fits, daypart, placement);
-      leaveSelecting();
-      setPlacement('end');
+      const r = await onSaveToLabels(chosen, fits, daypart, placement);
+      setSavedWith({ daypart, fits });
+      setResult(r);
+      setConfirming(false);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Some labels didn\'t save. Try again.');
     } finally {
       setSaving(false);
     }
+  };
+  // Try again: only the labels it couldn't be saved to
+  const retrySave = async () => {
+    if (!onSaveToLabels || !result || !savedWith || result.failed.length === 0) return;
+    setSaving(true);
+    try {
+      const r = await onSaveToLabels(result.failed, savedWith.fits, savedWith.daypart, placement);
+      setResult({ saved: [...result.saved, ...r.saved], failed: r.failed, live: result.live });
+    } finally {
+      setSaving(false);
+    }
+  };
+  // Closing the results: back to Products, with the usual notice
+  const closeResult = () => {
+    if (result && result.saved.length > 0) {
+      const n = result.saved.length;
+      showSaveNotice(`Saved ${item?.name ?? ''} to ${n} ${n === 1 ? 'label' : 'labels'}`
+        + (result.failed.length ? ` · ${result.failed.length} could not be saved` : ''));
+    }
+    leaveSelecting();
+    setPlacement('end');
+    onClose();
   };
 
   // A tag (scanned, or typed + Enter) picks its label, on the daypart chosen here
@@ -290,8 +317,20 @@ export function LabelPickerSheet({
           onPlacement={setPlacement}
           saving={saving}
           error={saveError}
-          onBack={() => setConfirming(false)}
+          onClose={() => setConfirming(false)}
+          onDiscard={() => { setSelected(new Set()); setConfirming(false); }}
           onSave={saveBatch}
+        />
+      )}
+      {result && savedWith && (
+        <BatchResultPanel
+          productName={item.name}
+          daypart={savedWith.daypart}
+          scope={`${dayText} · ${weekText}`}
+          result={result}
+          retrying={saving}
+          onRetrySave={retrySave}
+          onClose={closeResult}
         />
       )}
     </div>

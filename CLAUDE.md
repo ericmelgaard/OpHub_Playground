@@ -272,13 +272,19 @@ and `handleSaveToLabels` in `App.tsx`. Design: claude.ai artifact "Add to severa
   (`batchFit()`): a page for that daypart; its **only page** (any daypart; the item then follows the
   picked daypart's days); **No {daypart} page** or **Already on {daypart}** (dashed, can't be picked,
   skipped by Select all). A full page can be picked and says "it will wait". Never skipped silently.
-- **Check before adding** is a right-side panel (`md:w-[520px]`) with **Back** and **Save {n}** in
-  its header: counts per outcome, "Not added to N shown", and **Where it goes on each page**: At the
-  end (default, like any add) / At the top (reorders the page; the last item waits on full pages) /
-  Clear the page first (red count of items removed; only the picked days).
+- **Check before adding** is a right-side panel (`md:w-[520px]`) with the standard `SaveButton`
+  (count = labels, `noun="label"`; Discard changes clears the selection) and a close `X` in its
+  header; no Back (tap off it or Esc, like the product sheet). It shows counts per outcome, "Not
+  added to N shown", and **Where it goes on each page**: At the end (default, like any add) / At the
+  top (reorders the page; the last item waits on full pages) / Clear the page first (red count of
+  items removed; only the picked days).
 - **It saves from that step**, not through pending changes: the check panel is the review. Only this
-  product is saved; other pending edits on those labels stay pending (amber note). Then each label
-  syncs and a "Saved Apple to 24 labels" notice shows (`showSaveNotice()`).
+  product is saved; other pending edits on those labels stay pending (amber note).
+- **After Save the panel shows the results** ("Apple on 24 labels"): labels it couldn't be saved to
+  in a red note with **Try again**; for this week, counts ("18 synced · 5 syncing · 1 sync failed")
+  with a `sky-500` progress bar, **Retry failed**, and one row per label with its `SyncStatus`
+  (failed first). A later week has nothing to send yet, so each row just reads **Saved**. Close any
+  time (syncing carries on); closing goes back to Products with a "Saved Apple to 24 labels" notice.
 
 ### Last opened → sky ring (approved 2026-11-15)
 Reference: `lastOpened` in `src/components/SmartLabelGrid.tsx` / `SmartLabelList.tsx` (labels, and
