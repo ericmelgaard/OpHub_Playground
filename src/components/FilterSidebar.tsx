@@ -10,12 +10,14 @@ import {
   Hash,
   Type,
   Tag,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { levelIconColor } from '@/lib/levelColors';
 import { DAY_ABBR } from '../lib/availability';
 import { getWeekStartDate, WEEK_ORDER } from '../lib/weekSchedule';
+import { OFF_MENU_DAYS, onLabelsNotServed } from '../lib/productsWeek';
 import { FilterConfig, FilterType, MenuItem, Placement } from '../types';
 
 interface FilterSidebarProps {
@@ -34,16 +36,26 @@ interface FilterSidebarProps {
   usageWeekLabel?: string;
   // The Products week (0 = this week); the Day chips show its dates
   weekOffset?: number;
+  // Products: tags from the last refresh (product id → new / updated); turns on Last refresh
+  refreshTags?: Map<number, 'new' | 'updated'>;
 }
 
 // Signage options (On signage, In use) join when signage exists
 const USAGE_OPTIONS = [
   { value: 'labels', label: 'On labels' },
   { value: 'unused', label: 'Not in use' },
+  // On labels that week, but the source isn't serving it that week (lib/productsWeek.ts)
+  { value: 'not_served', label: 'On labels, not on the menu' },
+] as const;
+
+const REFRESH_OPTIONS = [
+  { value: 'new', label: 'New' },
+  { value: 'updated', label: 'Updated' },
 ] as const;
 
 interface SectionState {
   usage: boolean;
+  refresh: boolean;
   daypart: boolean;
   station: boolean;
   menu_item_name: boolean;
@@ -62,9 +74,11 @@ export function FilterSidebar({
   labelDaysByMrn,
   usageWeekLabel,
   weekOffset = 0,
+  refreshTags,
 }: FilterSidebarProps) {
   const [expandedSections, setExpandedSections] = useState<SectionState>({
     usage: true,
+    refresh: true,
     daypart: true,
     station: true,
     menu_item_name: false,
@@ -103,8 +117,19 @@ export function FilterSidebar({
 
   const usageCounts = useMemo(() => {
     const onLabels = menuItems.filter(i => (labelDaysByMrn?.get(i.mrn)?.size ?? 0) > 0).length;
-    return { labels: onLabels, unused: menuItems.length - onLabels } as Record<string, number>;
-  }, [menuItems, labelDaysByMrn]);
+    const notServed = menuItems.filter(i => onLabelsNotServed(i, weekOffset, labelDaysByMrn?.get(i.mrn))).length;
+    return { labels: onLabels, unused: menuItems.length - onLabels, not_served: notServed } as Record<string, number>;
+  }, [menuItems, labelDaysByMrn, weekOffset]);
+
+  const refreshCounts = useMemo(() => {
+    const counts: Record<string, number> = { new: 0, updated: 0 };
+    for (const i of menuItems) {
+      const tag = refreshTags?.get(i.id);
+      if (tag) counts[tag]++;
+    }
+    return counts;
+  }, [menuItems, refreshTags]);
+  const hasRefreshTags = refreshCounts.new + refreshCounts.updated > 0;
 
   const getFilterValues = (type: FilterType): string[] => {
     const filter = activeFilters.find(f => f.type === type);
@@ -346,6 +371,14 @@ export function FilterSidebar({
                     label = `Name: ${filter.selectedValues[0]}`;
                   } else if (filter.type === 'menu_item_mrn') {
                     label = `ID: ${filter.selectedValues[0]}`;
+                  } else if (filter.type === 'menu_status') {
+                    label = filter.selectedValues.includes('archive_soon')
+                      ? 'Archiving soon'
+                      : `Not on the menu ${OFF_MENU_DAYS}+ days`;
+                  } else if (filter.type === 'refresh') {
+                    label = filter.selectedValues
+                      .map(v => REFRESH_OPTIONS.find(o => o.value === v)?.label ?? v)
+                      .join(' or ');
                   } else if (filter.type === 'date') {
                     label = filter.selectedValues.length === 1
                       ? dayLabel(filter.selectedValues[0])
@@ -402,6 +435,45 @@ export function FilterSidebar({
                     {hasActiveFilter('usage') && (
                       <button
                         onClick={() => clearSection('usage')}
+                        className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 mt-1 px-2"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Last refresh: New / Updated tags, while there are any */}
+            {(hasRefreshTags || hasActiveFilter('refresh')) && (
+              <div className="border-b border-gray-100 dark:border-gray-800">
+                <SectionHeader
+                  title="Last refresh"
+                  icon={RefreshCw}
+                  sectionKey="refresh"
+                  hasActive={hasActiveFilter('refresh')}
+                />
+                {expandedSections.refresh && (
+                  <div className="pb-3 px-1 space-y-1">
+                    {REFRESH_OPTIONS.map(option => (
+                      <label
+                        key={option.value}
+                        className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={getFilterValues('refresh').includes(option.value)}
+                          onChange={(e) => updateCheckboxFilter('refresh', option.value, e.target.checked)}
+                          className="rounded border-gray-300 dark:border-gray-600 text-sky-500 focus:ring-sky-500 h-3.5 w-3.5"
+                        />
+                        <span className="flex-1 text-sm text-gray-700 dark:text-gray-300">{option.label}</span>
+                        <span className="text-xs tabular-nums text-gray-400 dark:text-gray-500">{refreshCounts[option.value]}</span>
+                      </label>
+                    ))}
+                    {hasActiveFilter('refresh') && (
+                      <button
+                        onClick={() => clearSection('refresh')}
                         className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 mt-1 px-2"
                       >
                         Clear

@@ -3,6 +3,7 @@ import { applyLocalValues } from '../lib/productValues';
 import { mockDevices, mockPlacements } from './mockData';
 import { supabase } from '../lib/supabase';
 import { SiteSettings, withDefaults } from '../lib/siteSettings';
+import { applyDemoRetention } from './demoMenuData';
 
 export class NoContentError extends Error {
   constructor(message: string = 'No content available') {
@@ -395,6 +396,12 @@ export const api = {
     // ago shouldn't make it available that day forever
     const cutoff = new Date(Date.now() - AVAILABILITY_RECENT_WEEKS * 7 * 86_400_000).toISOString().slice(0, 10);
     const hasAnyAvailability = new Set<string>(avResult.map((av: any) => av.mrn));
+    // The last date the source served each source MRN (any day or meal period), for retention
+    // (src/lib/productsWeek.ts); all rows, not just recent ones
+    const lastSeenByMrn = new Map<string, string>();
+    avResult.forEach((av: any) => {
+      if (av.last_seen_date && av.last_seen_date > (lastSeenByMrn.get(av.mrn) ?? '')) lastSeenByMrn.set(av.mrn, av.last_seen_date);
+    });
     const availabilityByMrn = new Map<string, any[]>();
     avResult.forEach((av: any) => {
       if (av.last_seen_date && av.last_seen_date < cutoff && !String(av.mrn).startsWith('CUSTOM-')) return;
@@ -504,13 +511,17 @@ export const api = {
         size: item.portion || undefined,
         sizes: (item.family_size ?? 1) > 1 ? sizesByMrn.get(sourceMrn) : undefined,
         dates: item.dates || [],
+        lastSeen: custom ? undefined : [lastSeenByMrn.get(sourceMrn) ?? '', ...(item.dates || [])]
+          .reduce((a: string, b: string) => (b > a ? b : a), '') || undefined,
         mealPeriods: isGrouped || custom ? mealPeriodNames : undefined,
         mealStations: isGrouped ? stationNames : undefined,
         occurrenceCount: item.occurrence_count || 1,
       };
     });
     // Linked products: local values over the source's (custom products are edited in place)
-    return items.map(i => (String(i.mrn).startsWith('CUSTOM-') ? i : applyLocalValues(i, localValues.get(i.mrn))));
+    const products = items.map(i => (String(i.mrn).startsWith('CUSTOM-') ? i : applyLocalValues(i, localValues.get(i.mrn))));
+    // Demo only: a few products made "no longer on the menu" (src/services/demoMenuData.ts)
+    return applyDemoRetention(products);
   },
 
   // Saves the local values of a product linked to a source: only the fields that differ from

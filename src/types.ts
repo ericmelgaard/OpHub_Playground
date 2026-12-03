@@ -126,6 +126,9 @@ export interface MenuItem {
   // the page's own (a Brunch item on the Breakfast page). Unset = the page's daypart.
   followsDaypart?: string | null;
   dates?: string[];
+  // The last date the source served it (YYYY-MM-DD); source products only. Drives retention
+  // (Not on the menu after 28 days, archived after 90; src/lib/productsWeek.ts)
+  lastSeen?: string;
   activeMealPeriods?: string[];
   availabilityData?: {
     dayOfWeek: number;
@@ -360,6 +363,11 @@ export interface DeviceScheduleItem {
 export type ScheduledState = 'auto' | 'on' | 'hidden';
 
 export type FilterType = 'daypart' | 'station' | 'menu_item_name' | 'menu_item_mrn' | 'date' | 'week' | 'placement' | 'usage'
+  // Products: 'off_menu' = not served for 28+ days, 'archive_soon' = also archived within 14 days
+  // (retention, src/lib/productsWeek.ts); reaches past the week
+  | 'menu_status'
+  // Products: tag from the last refresh, 'new' / 'updated'
+  | 'refresh'
   // Retail Labels (src/lib/retailLabelFilter.ts)
   | 'group' | 'sync' | 'product' | 'connection' | 'battery' | 'label_size';
 

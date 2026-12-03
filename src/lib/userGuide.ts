@@ -37,6 +37,14 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-03-products-summary',
+    date: '2026-12-03',
+    title: 'Products opens on the week',
+    text: 'Products now opens on a summary of the week you picked: how many products it has by usage, daypart and station. Tap any of them to see those products, search, or tap Show all for the whole week. If something on a label today isn\'t on today\'s menu, an amber note at the top says so. The bottom line explains when products that stop being served are archived.',
+    section: 'products',
+    showMe: { open: 'products', target: 'products-summary', note: 'Tap a daypart, station or usage to see those products.' },
+  },
+  {
     id: '2026-12-01-select-several',
     date: '2026-12-01',
     title: 'Add a product to several labels at once',
@@ -292,9 +300,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     icon: 'products',
     figure: 'products',
     entries: [
+      { term: 'The week', text: 'Products shows the week you picked (This week or Next week): what the menu serves that week, what\'s on labels that week, and custom products. It opens on a summary; tap a daypart, station or usage, search, or tap Show all to see products. Search also finds products not on that week\'s menu, listed after the rest.' },
+      { term: 'On labels, not on the menu', text: 'Products on a label on a day the menu isn\'t serving them that day. The summary shows today\'s; Usage in Filters finds them for the week (or the days picked in Day).' },
+      { term: 'Not on the menu and archiving', text: 'Products the menu hasn\'t served for 28 days are listed as not on the menu. After 90 days they\'re archived: they leave the list but keep their edits, and come back if the menu serves them again. A year after archiving they\'re deleted. Products on labels are never archived. Archiving soon, at the bottom of the summary, counts the ones archived in the next two weeks: tap it to review them.' },
       { term: 'IDs', text: 'Every product has its own ID. Products that come from a source also show the source ID next to a link icon.' },
       { term: 'Day letters', text: 'An outline means the source offers it that day. A blue fill means it\'s on a label that day in the week you picked.' },
-      { term: 'Usage filter', text: 'In Filters, Usage finds products that are on labels or not in use.' },
+      { term: 'Usage filter', text: 'In Filters, Usage finds products that are on labels, not in use, or on labels but not on the menu.' },
+      { term: 'New and updated', text: 'After Refresh products, Last refresh in the summary and in Filters counts the products the refresh added (New) or changed (Updated). Tap one to see them.' },
       { term: 'Custom products', text: 'Create and edit them from the product sheet.' },
       { term: 'Editing products from a source', text: 'Tap Edit in the product sheet. Your changes are kept here and the source isn\'t changed. Changed fields are marked "Local"; tap "Use source" to go back to the source\'s value.' },
       { term: 'Dayparts', text: 'Tick each daypart a custom product is offered at ("All" ticks every one). That decides where it appears in Available Items.' },

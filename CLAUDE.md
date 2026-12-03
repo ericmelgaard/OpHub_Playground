@@ -99,6 +99,40 @@ items uses one flat list of compact rows, not cards or grouped sections.
 - **Under `lg`:** keep the name, the key value (price), and the actions; fold the rest into a
   `text-xs` gray second line under the name.
 
+### Big lists → open on a summary (branch `docs/product-data-delivery`, 2026-12-03; pending approval)
+Reference: `src/components/ProductsWeekSummary.tsx`, rules in `src/lib/productsWeek.ts`, wired in
+`MenuItems.tsx`. Design: `docs/PRODUCT_DATA_DELIVERY.md` §10. Nobody scrolls hundreds of products;
+people filter, then pick from a few.
+- **Products is scoped to the picked week** (This week / Next week): what the source serves that week,
+  what labels use that week, and custom products (`inProductsWeek()`). The Filters panel's choices,
+  counts and "Showing X of Y" use that set.
+- **It opens on a summary, not a list (chip strip, picked 2026-12-03):** one `rounded-lg` card with
+  dividers, top to bottom:
+  - the week's count and date range, **Show all N** (outline `Button`);
+  - an amber alert when products on labels **today** aren't on **today's** menu ("2 products on labels
+    today (Thursday) aren't on today's menu · Review"; on Next week: any day that week). Review applies
+    Usage "On labels, not on the menu" + the Day filter for today. Hidden when there are none;
+  - rows labeled Usage / Daypart / Station of **count chips** (`h-9`, the soft sky look of the Filters
+    panel's active filter chips; daypart dot from `daypartColor()`); a chip applies its filter, so it
+    turns into that filter's chip. Top 8 stations by count, then "+N more in Filters" (opens the panel).
+    A **Last refresh** row (New / Updated, the refresh tags) shows while the last refresh tagged any
+    of the week's products; it filters with the panel's **Last refresh** section (filter `refresh`).
+    The demo tags 3 New and 12 Updated on load (`demoRefreshTags()`, browser only);
+  - the **retention policy** in one gray line with an `Archive` icon, always shown (28 days → Not on
+    the menu, 90 → archived, a year later deleted; never while on labels). When there are products not
+    on the menu: a count chip (filter `menu_status` `off_menu`, which reaches past the week) and an amber
+    **Archiving soon (N) · Review** when some archive in the next 14 days (filter `menu_status`
+    `archive_soon`). No dates: what matters is that they're close, not the day.
+- **"On labels, not on the menu" is per day:** a label uses it on a day the source doesn't serve it
+  that day (`onLabelsNotServed()`); with the Day filter set, only those days count.
+- Searching or filtering shows the list; clearing everything returns to the summary, not the list.
+- **Search** matches name, display name and IDs (not descriptions). It also reaches products not in
+  the week, listed after the week's matches under "Not on this week's menu · N". Filters alone stay in
+  the week.
+- **Progressive rendering:** 100 rows or cards, then 100 more as the end scrolls into view
+  ("Showing 100 of 244 · scroll for more, or use Filters to narrow"); always far enough to reach the
+  last opened product. No virtual-scrolling library.
+
 ### User guide → `BookOpen` in the top nav (approved 2026-11-14)
 Reference: `src/components/UserGuideSheet.tsx`, content in `src/lib/userGuide.ts`.
 - Written for store and menu staff: short how-to text in plain words, using the terms on screen.
@@ -261,7 +295,7 @@ Reference: `src/components/RetailLabelList.tsx`; sources and templates in `src/l
 - **Next (direction, not decided):** the source name at the top of Products becomes a single-select
   source picker, and Refresh products shows only for sources that have it (Webtrition).
 
-### Adding to several labels (branch `multi-label-add`, 2026-12-01; pending approval)
+### Adding to several labels (2026-12-01; merged 2026-12-03)
 Reference: `src/components/BatchAdd.tsx`, rules in `src/lib/batchAdd.ts`, wired in `LabelPickerSheet.tsx`
 and `handleSaveToLabels` in `App.tsx`. Design: claude.ai artifact "Add to several labels".
 - **Select several** in the label picker (Products → Add to label) switches to select mode: the header

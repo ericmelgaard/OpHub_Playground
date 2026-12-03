@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Tag, Tv, Database, Package, Layers, Tags, Activity, Plus } from 'lucide-react';
 import { Navigation } from './components/Navigation';
 import { MenuFilters } from './components/MenuFilters';
@@ -14,6 +14,7 @@ import { SmartLabelGrid } from './components/SmartLabelGrid';
 import { SmartLabelList } from './components/SmartLabelList';
 import { WeekScheduleBar, DayPicker, DaypartPicker, getWeekStartString } from './components/WeekScheduleBar';
 import { resolveWeekSchedules, getScheduleSource, ScheduleSource, formatWeekRange, formatEditingDay, labelUseByMrn, getWeekState } from './lib/weekSchedule';
+import { inProductsWeek } from './lib/productsWeek';
 
 // Products offers this week and next week (both loaded from the source at startup)
 const PRODUCT_WEEKS = 2;
@@ -44,6 +45,7 @@ import { ScrollToTopButton } from './components/ScrollToTopButton';
 import { LocationChangeOverlay } from './components/LocationChangeOverlay';
 import { Theme, MenuItem, Device, FilterConfig, DeviceWeekSchedule, ProductValues, PlacedVariant, ProductVariant, VariantField, DeviceGroup } from './types';
 import { api, type ProductInput } from './services/api';
+import { demoRefreshTags } from './services/demoMenuData';
 import { demoSecondaryDomains } from './services/mockData';
 import { useNfc } from './hooks/useNfc';
 import { deviceName, matchesDevice } from './lib/deviceName';
@@ -500,6 +502,12 @@ function App() {
   const productLabelDays = useMemo(
     () => new Map([...productLabelUse].map(([mrn, use]) => [mrn, use.days])),
     [productLabelUse],
+  );
+  // Products is scoped to the picked week: what the source serves that week, what labels use that
+  // week, and custom products (src/lib/productsWeek.ts). Search still reaches every product.
+  const productWeekItems = useMemo(
+    () => menuItems.filter(i => inProductsWeek(i, selectedCycleWeek, productLabelDays.get(i.mrn))),
+    [menuItems, selectedCycleWeek, productLabelDays],
   );
 
   // The schedules actually shown for the current selection (override -> recurring -> default)
@@ -1118,6 +1126,13 @@ function App() {
       ...report.changed.map(c => [c.item.id, 'updated'] as const),
     ]));
   });
+  // Demo: tag a few of the week's products as if a refresh just ran (until a real refresh)
+  const demoTagsSet = useRef(false);
+  useEffect(() => {
+    if (demoTagsSet.current || productWeekItems.length === 0) return;
+    demoTagsSet.current = true;
+    setRefreshTags(prev => (prev.size > 0 ? prev : demoRefreshTags(productWeekItems)));
+  }, [productWeekItems]);
 
   const handleShowRefreshedProduct = useCallback((item: MenuItem) => {
     productRefresh.closeSheet();
@@ -1482,12 +1497,14 @@ function App() {
                     onClose={() => setIsFilterSidebarOpen(false)}
                     activeFilters={activeFilters}
                     onFiltersChange={handleFiltersChange}
-                    menuItems={menuItems}
+                    menuItems={productWeekItems}
                     filteredCount={filteredItemCount}
-                    totalCount={menuItems.length}
+                    // Reviewing products no longer on the menu reaches past the week
+                    totalCount={activeFilters.some(f => f.type === 'menu_status') ? menuItems.length : productWeekItems.length}
                     labelDaysByMrn={productLabelDays}
                     usageWeekLabel={formatWeekRange(getWeekStartString(selectedCycleWeek))}
                     weekOffset={selectedCycleWeek}
+                    refreshTags={refreshTags}
                   />
                 )}
 
@@ -1606,6 +1623,10 @@ function App() {
                         loading={loading}
                         error={error}
                         menuItems={menuItems}
+                        weekItems={productWeekItems}
+                        weekLabel={formatWeekRange(getWeekStartString(selectedCycleWeek))}
+                        onFiltersChange={handleFiltersChange}
+                        onOpenFilters={() => setIsFilterSidebarOpen(true)}
                         viewMode={viewMode}
                         setSelectedItem={(item) => {
                           setSelectedItem(item);

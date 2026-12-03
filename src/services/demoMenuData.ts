@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { getWeekStartDate, getWeekEndDate, localDate } from '../lib/weekSchedule';
+import type { MenuItem } from '../types';
 
 // Demo cases for products served in several sizes and at several stations (the "Products and
 // variants" rules in CLAUDE.md, menu platform spec §6 / §15.6). Webtrition sends some real ones
@@ -74,6 +75,56 @@ const asSourceItem = (r: any) => ({
   sourceName: r.source_name,
   sortOrder: r.sort_order,
 });
+
+// ---- Demo: products no longer on the menu (retention, src/lib/productsWeek.ts) ---------------
+// The stored copy only keeps this week and next (cleanup drops past days, and direct-insert takes
+// dates a week back at most), so no product is ever 28+ days unseen here. In the browser only, a
+// few products the source serves next week but not this week are shown as last served 30–85 days
+// ago: they drop out of the weeks and show under "Not on the menu" in the Products summary, three
+// of them due to archive within 14 days. Nothing is written. Remove this when products keep their
+// last-seen date in storage (docs/PRODUCT_DATA_DELIVERY.md §13 step 4).
+const DEMO_RETENTION = true;
+const DEMO_DAYS_AGO = [30, 45, 60, 78, 82, 85];
+
+export function applyDemoRetention(items: MenuItem[]): MenuItem[] {
+  if (!DEMO_RETENTION) return items;
+  const thisWeek = { from: localDate(getWeekStartDate(0)), to: localDate(getWeekEndDate(getWeekStartDate(0))) };
+  const picks = items
+    .filter(i => !i.mrn.startsWith('CUSTOM-') && i.dates?.length
+      && !i.dates.some(d => d >= thisWeek.from && d <= thisWeek.to))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, DEMO_DAYS_AGO.length);
+  const daysAgo = new Map(picks.map((p, n) => [p.id, DEMO_DAYS_AGO[n]]));
+  return items.map(i => {
+    const ago = daysAgo.get(i.id);
+    if (ago === undefined) return i;
+    const seen = new Date();
+    seen.setDate(seen.getDate() - ago);
+    return { ...i, dates: [], activeDays: [], availabilityData: [], daysByDaypart: {}, lastSeen: localDate(seen) };
+  });
+}
+
+// ---- Demo: the last refresh's New / Updated tags ------------------------------------------------
+// Tags only come from tapping Refresh products (simulated, in memory), so on a fresh load there are
+// none. In the browser only, a few of the week's products are tagged New and Updated, as if a
+// refresh just ran, so the summary and the Last refresh filter have something to show. Replaced
+// by a real refresh. Remove this when products carry their first-seen and updated dates
+// (docs/PRODUCT_DATA_DELIVERY.md §3).
+const DEMO_REFRESH = true;
+const DEMO_NEW = 3;
+const DEMO_UPDATED = 12;
+
+export function demoRefreshTags(weekItems: MenuItem[]): Map<number, 'new' | 'updated'> {
+  if (!DEMO_REFRESH) return new Map();
+  // Spread through the list by name so it isn't one letter of the alphabet
+  const source = weekItems.filter(i => !i.mrn.startsWith('CUSTOM-')).sort((a, b) => a.name.localeCompare(b.name));
+  const want = DEMO_NEW + DEMO_UPDATED;
+  if (source.length < want) return new Map();
+  const step = Math.floor(source.length / want);
+  // Every 5th pick (from the 3rd) is New: 3 of 15
+  return new Map(Array.from({ length: want }, (_, n) =>
+    [source[n * step].id, n % 5 === 2 && n < DEMO_NEW * 5 ? 'new' : 'updated'] as const));
+}
 
 let seeded = false;
 
