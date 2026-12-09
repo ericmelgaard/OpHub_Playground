@@ -281,8 +281,8 @@ export function LocationSelectionModal({
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">
-              Select Location
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+              Select location
             </h2>
             {loading && (
               <Loader2 className="h-5 w-5 animate-spin text-gray-400" />

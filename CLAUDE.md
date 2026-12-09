@@ -51,6 +51,22 @@ Reference: `src/components/Navigation.tsx` and `src/components/Sidebar.tsx`; Stu
   (opens the full location selector), then grouped links with the sky selected style
   (`bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300`), then a footer.
 
+### Location navigation → quick switch + full window (shared with Studio, 2026-12-09)
+Two tools, the same in both apps. Change both together. Studio: `shell/LocationSwitcher.tsx`
+and `shell/LocationNavigator.tsx`; here: the dropdown in `Navigation.tsx` and
+`LocationSelectionModal.tsx`.
+- **Quick switch** (the location name ▾ in the header): "Go to <parent>" (`ArrowUp`, sky) at the
+  top, then a "Filter locations..." box that narrows the list as you type and clears on close,
+  then the locations one step down (or the sibling stores at a store). Current one highlighted.
+- **Full window** (the header's `Map` button or the side panel's location card), titled "Select
+  location" (`text-xl font-semibold`): "Return to WAND" (`Home`, brand); a breadcrumb
+  (WAND › concept › company) that changes what you browse, never where you are; a search scoped
+  to that view with matches grouped Concepts / Companies / Stores (first 50 each, match
+  highlighted); concept and company cards with a count, a chevron to expand and a **Go** button;
+  stores go on click. It opens scoped to the current location (at a company or store: that
+  company's stores only), with the current location highlighted.
+- Every level shows its level icon and color (see Location levels).
+
 ### Filters → side panel
 Reference: `src/components/FilterSidebar.tsx` (Products page), opened from the toolbar in
 `src/components/MenuFilters.tsx`. Every list or grid that needs filtering uses this pattern.
@@ -604,7 +620,7 @@ Never use inline `style={{ color }}` or arbitrary values like `bg-[rgb(...)]` fo
 ## Shape, type, spacing
 - Corners: `rounded-lg` by default; `rounded-full` for pills, dots, avatars, toggles;
   `rounded-xl` only for large sheets/cards.
-- Type: system font (no web fonts). Sizes `text-xs`, `text-sm` (default), `text-lg` for headings;
+- Type: system font (no web fonts, no custom `fontFamily`), the same as Studio. Sizes `text-xs`, `text-sm` (default), `text-lg` for headings;
   `text-xl`/`2xl` only for page titles. `font-medium` / `font-semibold` for emphasis.
 - Tiny labels (`text-[10px]`/`[11px]`) are fine for dense chips and counters only.
 - Use Tailwind spacing steps; no arbitrary pixel values unless matching an existing pattern.
