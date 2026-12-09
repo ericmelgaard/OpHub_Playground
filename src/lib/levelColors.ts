@@ -12,6 +12,15 @@ const LEVEL_ICON_COLORS: Record<LocationLevel, string> = {
   placement: 'text-lime-600 dark:text-lime-400',
 };
 
-export function levelIconColor(level: LocationLevel): string {
-  return LEVEL_ICON_COLORS[level];
+// On the navy header bar (light and dark mode): the lighter shades, same as Studio's
+// LEVEL_ICON_COLOR.onDark.
+const LEVEL_ICON_COLORS_ON_DARK: Record<LocationLevel, string> = {
+  concept: 'text-gray-400',
+  company: 'text-brand',
+  store: 'text-brand-magenta-light',
+  placement: 'text-lime-400',
+};
+
+export function levelIconColor(level: LocationLevel, tone: 'default' | 'onDark' = 'default'): string {
+  return (tone === 'onDark' ? LEVEL_ICON_COLORS_ON_DARK : LEVEL_ICON_COLORS)[level];
 }

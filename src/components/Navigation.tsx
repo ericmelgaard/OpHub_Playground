@@ -347,7 +347,7 @@ export function Navigation({
                       {isWandLevel ? (
                         <img src={`${import.meta.env.BASE_URL}wand-level.webp`} alt="WAND" className="h-5 w-5 flex-shrink-0 object-contain" />
                       ) : (
-                        <CurrentIcon className={`h-5 w-5 flex-shrink-0 ${levelIconColor(currentLevel)}`} />
+                        <CurrentIcon className={`h-5 w-5 flex-shrink-0 ${levelIconColor(currentLevel, 'onDark')}`} />
                       )}
                       {getCurrentLabel()}
                       <ChevronDown className="h-4 w-4" />
