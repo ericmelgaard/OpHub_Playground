@@ -348,6 +348,12 @@ export function Navigation({
                 <Menu className="h-5 w-5 text-gray-300 dark:text-gray-400" />
               </Button>
 
+              {/* App name (style guide: App frame), hidden on phones to leave room for the location */}
+              <div className="hidden flex-shrink-0 items-center gap-2 pl-1 sm:flex">
+                <span className="text-base font-semibold text-white">OpHub</span>
+                <span aria-hidden="true" className="ml-1 h-6 w-px bg-white/20" />
+              </div>
+
               <div className="flex min-w-0 items-center gap-1">
                 <div className="relative" ref={storeDropdownRef}>
                   <div className="flex items-center gap-1">

@@ -42,7 +42,8 @@ Reuse these instead of inventing new layouts. Each one has a reference implement
 Reference: `src/components/Navigation.tsx` and `src/components/Sidebar.tsx`; Studio's
 `AppShell.tsx` / `NavDrawer.tsx` follow the same layout. Change both apps together.
 - **Header bar:** `h-16`, `bg-brand-navy dark:bg-gray-950`, no border, no logo. Left: menu (`Menu`),
-  then the level icon + location name ▾ (quick switch, "Go to <parent>" at the top), then
+  then the app name (white `text-base font-semibold`: "OpHub", or "Studio" + the Beta tag) and a
+  thin divider (`h-6 w-px bg-white/20`), hidden under `sm`, then the level icon + location name ▾ (quick switch, "Go to <parent>" at the top), then
   "All locations" (`Map`, `h-5 w-5 text-brand`). Right: the app's own buttons (`h-5 w-5`,
   `text-gray-300 dark:text-gray-400`), then one trailing menu: a gear here (Appearance, Site
   settings), the avatar in Studio. Hovers `hover:bg-white/10 dark:hover:bg-gray-900`.
