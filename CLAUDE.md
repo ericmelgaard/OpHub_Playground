@@ -38,6 +38,19 @@ Tiptap v2 for rich text (approved 2026-11-04). Do not add other UI kits, icon se
 ## Layout patterns
 Reuse these instead of inventing new layouts. Each one has a reference implementation to copy.
 
+### App frame → header bar + side panel (shared with Studio, 2026-12-09)
+Reference: `src/components/Navigation.tsx` and `src/components/Sidebar.tsx`; Studio's
+`AppShell.tsx` / `NavDrawer.tsx` follow the same layout. Change both apps together.
+- **Header bar:** `h-16`, `bg-brand-navy dark:bg-gray-950`, no border, no logo. Left: menu (`Menu`),
+  then the level icon + location name ▾ (quick switch, "Go to <parent>" at the top), then
+  "All locations" (`Map`, `h-5 w-5 text-brand`). Right: the app's own buttons (`h-5 w-5`,
+  `text-gray-300 dark:text-gray-400`), then one trailing menu: a gear here (Appearance, Site
+  settings), the avatar in Studio. Hovers `hover:bg-white/10 dark:hover:bg-gray-900`.
+- **Side panel:** `w-80` from the left over a `bg-black/40` backdrop. Header row `h-16`: WAND mark
+  + app name (`text-brand-navy dark:text-white`) + close `X`. Then the current location card
+  (opens the full location selector), then grouped links with the sky selected style
+  (`bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300`), then a footer.
+
 ### Filters → side panel
 Reference: `src/components/FilterSidebar.tsx` (Products page), opened from the toolbar in
 `src/components/MenuFilters.tsx`. Every list or grid that needs filtering uses this pattern.
@@ -184,7 +197,7 @@ Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and 
 
 ### Site settings (approved 2026-11-17)
 Reference: `src/components/SiteSettingsPage.tsx`, settings in `src/lib/siteSettings.ts`.
-- Opened from the side panel's **Site settings** (the only settings entry). Full screen, back
+- Opened from **Site settings** in the side panel's footer or the header's gear menu. Full screen, back
   arrow + "Site settings" title, `SaveButton` in the header; one card per setting.
 - Stored per site in `site_settings` (jsonb). Add a setting to `SiteSettings` with a default in
   `DEFAULT_SITE_SETTINGS` — no migration. Read it anywhere with `useSiteSettings()`; the site is
@@ -569,8 +582,10 @@ Color the icon only, never the name or row. Always get colors from `levelIconCol
 
 - When the row is selected, drop the level color and let the selected style win.
 - Don't use `MapPin` for a store, or `Store` for a placement.
-- `MapPin` (on `brand`, no level color) also means "location" in general: the full location
-  selector button in `Navigation.tsx` and the location change overlay.
+- `MapPin` means placement / station only. "All locations" (the full location selector button
+  in `Navigation.tsx`) and the location change overlay use `Map`, on `brand` with no level color,
+  the same as Studio.
+- WAND (the top level) shows the WAND mark (`public/wand-level.webp`), not a Lucide icon.
 - `brand-magenta` and `lime` are reserved for this — don't use them elsewhere (beyond the
   categorical palettes below). Never use magenta (or a magenta tint) on a button.
 

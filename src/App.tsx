@@ -27,7 +27,7 @@ import type { BatchResult } from './components/BatchAdd';
 import { useProductRefresh, ProductRefreshButton, ProductRefreshSheet, RefreshAge } from './components/ProductRefresh';
 import { orderedDayparts } from './components/DaypartSelector';
 import { SmartLabelFilters } from './components/SmartLabelFilters';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, type NavLevel } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
 import { DeviceFirstWorkflow, LabelNav, LocalChange } from './workflows/DeviceFirstWorkflow';
 import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange } from './lib/pendingChanges';
@@ -95,6 +95,8 @@ function App() {
   // Navigation state
   const [notifications, setNotifications] = useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  // Full location selector: header map button and the side panel's location card
+  const [showLocationModal, setShowLocationModal] = useState(false);
   // Site settings (side panel → Site settings)
   const [showSiteSettings, setShowSiteSettings] = useState(false);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
@@ -316,6 +318,13 @@ function App() {
   const [concepts, setConcepts] = useState<any[]>([]);
   const [companies, setCompanies] = useState<any[]>([]);
   const [stores, setStores] = useState<any[]>([]);
+  // Current location for the side panel's location card (same rules as the header)
+  const navLevel: NavLevel = selectedStore ? 'store' : selectedCompany ? 'company' : selectedConcept ? 'concept' : 'wand';
+  const navName =
+    (navLevel === 'store' && stores.find((s) => s.id === selectedStore)?.name) ||
+    (navLevel === 'company' && companies.find((c) => c.id === selectedCompany)?.name) ||
+    (navLevel === 'concept' && concepts.find((c) => c.id === selectedConcept)?.name) ||
+    'WAND';
   const [placements, setPlacements] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [locationChangeTrigger, setLocationChangeTrigger] = useState(0);
@@ -1312,6 +1321,9 @@ function App() {
           theme={theme}
           setTheme={setTheme}
           onMenuClick={() => setIsSidebarOpen(true)}
+          onOpenSettings={() => setShowSiteSettings(true)}
+          locationModalOpen={showLocationModal}
+          onLocationModalChange={setShowLocationModal}
           concepts={concepts}
           companies={companies}
           stores={stores}
@@ -1406,6 +1418,9 @@ function App() {
           quickActionConfigs={quickActionConfigs}
           selectedQuickAction={selectedQuickAction}
           onActionSelect={handleQuickActionSelect}
+          locationName={navName}
+          locationLevel={navLevel}
+          onChangeLocation={() => setShowLocationModal(true)}
         />
 
         <div className="w-full mx-auto">

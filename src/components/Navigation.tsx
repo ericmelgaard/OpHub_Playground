@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Bell, BookOpen, Sun, Moon, Laptop, Menu, CheckCircle, Wand2, MapPin, ChevronDown, Home, Loader2, Building2, Building, Store as StoreIcon } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { ArrowUp, Bell, BookOpen, Sun, Moon, Laptop, Menu, CheckCircle, Wand2, Map as MapIcon, ChevronDown, Loader2, Building2, Building, Settings, Store as StoreIcon } from 'lucide-react';
 import { Theme } from '../types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,6 +19,11 @@ interface NavigationProps {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   onMenuClick: () => void;
+  // Gear menu → Site settings
+  onOpenSettings?: () => void;
+  // Full location selector, also opened from the side panel's location card
+  locationModalOpen: boolean;
+  onLocationModalChange: (open: boolean) => void;
   concepts?: any[];
   companies?: any[];
   stores?: any[];
@@ -48,6 +53,9 @@ export function Navigation({
   theme,
   setTheme,
   onMenuClick,
+  onOpenSettings,
+  locationModalOpen,
+  onLocationModalChange,
   concepts = [],
   companies = [],
   stores = [],
@@ -82,7 +90,6 @@ export function Navigation({
     setShowGuide(true);
   };
   const [showDismissAllConfirm, setShowDismissAllConfirm] = useState(false);
-  const [showLocationModal, setShowLocationModal] = useState(false);
   const [showStoreDropdown, setShowStoreDropdown] = useState(false);
   const [navSpinner, setNavSpinner] = useState(false);
   const storeDropdownRef = useRef<HTMLDivElement>(null);
@@ -122,9 +129,6 @@ export function Navigation({
     { value: 'dark', label: 'Dark Mode', icon: Moon },
     { value: 'system', label: 'System Theme', icon: Laptop },
   ] as const;
-
-  const currentThemeIcon =
-    themeOptions.find((option) => option.value === theme)?.icon || Sun;
 
   // Determine current navigation level
   const currentLevel: 'wand' | 'concept' | 'company' | 'store' = selectedStore
@@ -292,9 +296,26 @@ export function Navigation({
     }
   };
 
-  const handleReset = () => {
+  // "Go to <parent>" at the top of the quick switch (replaces the old Home button)
+  const parent: { name: string; go: () => void } | null =
+    currentLevel === 'store' && selectedCompany
+      ? {
+          name: companies.find((c) => c.id === selectedCompany)?.name || 'company',
+          go: () => onSelectCompany?.(selectedCompany),
+        }
+      : currentLevel === 'company' && selectedConcept
+        ? {
+            name: concepts.find((c) => c.id === selectedConcept)?.name || 'concept',
+            go: () => onSelectConcept?.(selectedConcept),
+          }
+        : currentLevel === 'concept'
+          ? { name: 'WAND', go: () => onResetLocation?.() }
+          : null;
+
+  const handleParent = () => {
+    if (!parent) return;
     triggerNavSpinner();
-    onResetLocation?.();
+    parent.go();
     setShowStoreDropdown(false);
   };
 
@@ -332,21 +353,20 @@ export function Navigation({
                     {navSpinner && (
                       <Loader2 className="h-4 w-4 animate-spin text-white/70" />
                     )}
-
-                    {currentLevel !== 'wand' && (
-                      <button
-                        onClick={handleReset}
-                        className="p-2 hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors"
-                        title="Return to WAND"
-                      >
-                        <Home className="h-4 w-4 text-gray-300 dark:text-gray-400" />
-                      </button>
-                    )}
                   </div>
 
                   {showStoreDropdown && (
                     <Card ref={dropdownScrollRef} className="absolute top-full left-0 mt-2 w-72 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 max-h-96 overflow-y-auto" style={{ minWidth: dropdownMinWidth ? `${dropdownMinWidth}px` : undefined }}>
                       <CardContent className="p-2">
+                        {parent && (
+                          <button
+                            onClick={handleParent}
+                            className="flex w-full items-center gap-2 px-3 py-2 mb-1 text-sm font-medium text-sky-600 dark:text-sky-400 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                          >
+                            <ArrowUp className="h-4 w-4 flex-shrink-0" />
+                            <span className="truncate">Go to {parent.name}</span>
+                          </button>
+                        )}
                         <div className="px-3 py-1 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide border-b border-gray-100 dark:border-gray-700 mb-1">
                           {currentLevel === 'wand'
                             ? 'Concepts'
@@ -433,16 +453,17 @@ export function Navigation({
                 </div>
 
                 <button
-                  onClick={() => setShowLocationModal(true)}
+                  onClick={() => onLocationModalChange(true)}
                   className="p-2 text-brand hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors"
-                  title="Full Location Selector"
+                  title="All locations"
+                  aria-label="All locations"
                 >
-                  <MapPin className="h-5 w-5" />
+                  <MapIcon className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
-          <div className="flex items-center space-x-2 sm:space-x-6">
+          <div className="flex items-center gap-1 sm:gap-2">
             <Button
               variant="ghost"
               className="relative p-2 rounded-full hover:bg-white/10 dark:hover:bg-gray-900 transition-colors"
@@ -450,7 +471,7 @@ export function Navigation({
               aria-label={guideHasNew ? 'User guide (new updates)' : 'User guide'}
               title={guideHasNew ? 'User guide · new updates' : 'User guide'}
             >
-              <BookOpen className="h-6 w-6 text-gray-300 dark:text-gray-400" />
+              <BookOpen className="h-5 w-5 text-gray-300 dark:text-gray-400" />
               {guideHasNew && (
                 <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-2 ring-brand-navy dark:ring-gray-950" />
               )}
@@ -463,7 +484,7 @@ export function Navigation({
                 onClick={() => setShowNotificationsMenu(!showNotificationsMenu)}
               >
                 <Bell
-                  className={`h-6 w-6 ${
+                  className={`h-5 w-5 ${
                     notifications > 0
                       ? 'text-amber-500 dark:text-amber-400'
                       : 'text-gray-300 dark:text-gray-400'
@@ -514,22 +535,26 @@ export function Navigation({
             </div>
 
             <div className="relative">
-              <Button
-                variant="ghost"
-                className="p-2 rounded-full hover:bg-white/10 dark:hover:bg-gray-900 transition-colors"
+              {/* Trailing menu (Studio's avatar slot): appearance and site settings */}
+              <button
+                type="button"
+                aria-label="Settings menu"
+                aria-expanded={showSettingsMenu}
+                className="flex items-center gap-2 rounded-lg p-1 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:hover:bg-gray-900"
                 onClick={() => setShowSettingsMenu(!showSettingsMenu)}
               >
-                {React.createElement(currentThemeIcon, {
-                  className: 'h-6 w-6 text-gray-300 dark:text-gray-400',
-                })}
-              </Button>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white">
+                  <Settings className="h-5 w-5" />
+                </span>
+                <ChevronDown className="hidden h-4 w-4 text-gray-300 dark:text-gray-400 sm:block" />
+              </button>
 
               {showSettingsMenu && (
                 <Card className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700">
                   <CardContent className="p-2">
                     <div className="px-3 py-2">
-                      <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-                        Theme
+                      <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                        Appearance
                       </h3>
                     </div>
                     <div className="mt-1">
@@ -552,6 +577,21 @@ export function Navigation({
                         </Button>
                       ))}
                     </div>
+                    {onOpenSettings && (
+                      <div className="mt-2 border-t border-gray-200 pt-2 dark:border-gray-700">
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            setShowSettingsMenu(false);
+                            onOpenSettings();
+                          }}
+                          className="flex justify-start gap-2 w-full px-3 py-2 text-sm rounded-md text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                        >
+                          <Settings className="h-4 w-4" />
+                          Site settings
+                        </Button>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               )}
@@ -564,8 +604,8 @@ export function Navigation({
       <UserGuideSheet open={showGuide} newIds={guideNewIds} onClose={() => setShowGuide(false)} onShowMe={onShowMe} />
 
       <LocationSelectionModal
-        isOpen={showLocationModal}
-        onClose={() => setShowLocationModal(false)}
+        isOpen={locationModalOpen}
+        onClose={() => onLocationModalChange(false)}
         concepts={concepts}
         companies={companies}
         stores={stores}
