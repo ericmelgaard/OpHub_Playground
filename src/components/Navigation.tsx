@@ -322,29 +322,32 @@ export function Navigation({
   return (
     <>
       <nav className="bg-brand-navy dark:bg-gray-950 shadow-sm fixed w-full z-10 transition-colors">
-        <div className="mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Same spacing and sizes as Studio's AppShell header */}
+        <div className="mx-auto px-2 sm:px-4 md:px-6">
           <div className="flex justify-between h-16">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               <Button
                 variant="ghost"
+                size="icon"
+                aria-label="Open navigation"
                 onClick={onMenuClick}
-                className="p-2 rounded-lg hover:bg-white/10 dark:hover:bg-gray-900 transition-colors"
+                className="h-9 w-9 flex-shrink-0 rounded-lg hover:bg-white/10 dark:hover:bg-gray-900"
               >
-                <Menu className="h-6 w-6 text-gray-300 dark:text-gray-400" />
+                <Menu className="h-5 w-5 text-gray-300 dark:text-gray-400" />
               </Button>
 
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-1">
                 <div className="relative" ref={storeDropdownRef}>
                   <div className="flex items-center gap-1">
                     <button
                       ref={triggerRef}
                       onClick={() => setShowStoreDropdown(!showStoreDropdown)}
-                      className="flex items-center gap-2 px-4 py-2 text-white font-medium text-base hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors whitespace-nowrap"
+                      className="flex items-center gap-2 px-2 py-2 sm:px-3 text-white font-semibold text-base hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors whitespace-nowrap"
                     >
                       {isWandLevel ? (
-                        <img src={`${import.meta.env.BASE_URL}wand-level.webp`} alt="WAND" className="h-4 w-4 object-contain" />
+                        <img src={`${import.meta.env.BASE_URL}wand-level.webp`} alt="WAND" className="h-5 w-5 flex-shrink-0 object-contain" />
                       ) : (
-                        <CurrentIcon className={`h-4 w-4 ${levelIconColor(currentLevel)}`} />
+                        <CurrentIcon className={`h-5 w-5 flex-shrink-0 ${levelIconColor(currentLevel)}`} />
                       )}
                       {getCurrentLabel()}
                       <ChevronDown className="h-4 w-4" />
