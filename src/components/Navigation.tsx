@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowUp, Bell, BookOpen, Sun, Moon, Laptop, Menu, CheckCircle, Wand2, Map as MapIcon, ChevronDown, Loader2, Building2, Building, Settings, Store as StoreIcon } from 'lucide-react';
+import { ArrowUp, Bell, Search, BookOpen, Sun, Moon, Laptop, Menu, CheckCircle, Wand2, Map as MapIcon, ChevronDown, Loader2, Building2, Building, Settings, Store as StoreIcon } from 'lucide-react';
 import { Theme } from '../types';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LocationSelectionModal } from './LocationSelectionModal';
@@ -91,6 +92,11 @@ export function Navigation({
   };
   const [showDismissAllConfirm, setShowDismissAllConfirm] = useState(false);
   const [showStoreDropdown, setShowStoreDropdown] = useState(false);
+  // Quick switch filter (same as Studio's): cleared whenever the dropdown closes
+  const [quickFilter, setQuickFilter] = useState('');
+  useEffect(() => {
+    if (!showStoreDropdown) setQuickFilter('');
+  }, [showStoreDropdown]);
   const [navSpinner, setNavSpinner] = useState(false);
   const storeDropdownRef = useRef<HTMLDivElement>(null);
   const dropdownScrollRef = useRef<HTMLDivElement>(null);
@@ -249,6 +255,12 @@ export function Navigation({
     }
   }
 
+  const filterText = quickFilter.trim().toLowerCase();
+  const matchesFilter = (item: { name: string }) =>
+    !filterText || item.name.toLowerCase().includes(filterText);
+  const shownSiblings = siblings.filter(matchesFilter);
+  const shownOther = otherItems.filter(matchesFilter);
+
   const otherSectionTitle =
     currentLevel === 'company'
       ? 'Other Companies'
@@ -370,6 +382,18 @@ export function Navigation({
                             <span className="truncate">Go to {parent.name}</span>
                           </button>
                         )}
+                        <div className="relative px-1 pb-2">
+                          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 -mt-1 text-gray-400" />
+                          <Input
+                            type="text"
+                            autoFocus
+                            aria-label="Filter locations"
+                            placeholder="Filter locations..."
+                            value={quickFilter}
+                            onChange={(e) => setQuickFilter(e.target.value)}
+                            className="h-9 pl-9 text-sm"
+                          />
+                        </div>
                         <div className="px-3 py-1 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide border-b border-gray-100 dark:border-gray-700 mb-1">
                           {currentLevel === 'wand'
                             ? 'Concepts'
@@ -383,13 +407,13 @@ export function Navigation({
                           <div className="flex items-center justify-center py-6">
                             <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
                           </div>
-                        ) : siblings.length === 0 && otherItems.length === 0 ? (
+                        ) : shownSiblings.length === 0 && shownOther.length === 0 ? (
                           <p className="text-sm text-gray-400 dark:text-gray-500 px-3 py-4 text-center">
-                            No locations found.
+                            {filterText ? 'No locations match that filter.' : 'No locations found.'}
                           </p>
                         ) : (
                           <>
-                          {siblings.map((sibling) => {
+                          {shownSiblings.map((sibling) => {
                             const SibIcon = sibling.icon;
                             const isActive =
                               (sibling.type === 'concept' && sibling.id === selectedConcept) ||
@@ -415,12 +439,12 @@ export function Navigation({
                               </Button>
                             );
                           })}
-                          {otherItems.length > 0 && (
+                          {shownOther.length > 0 && (
                             <>
                               <div className="px-3 py-1 mt-2 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide border-t border-gray-100 dark:border-gray-700 pt-2">
                                 {otherSectionTitle}
                               </div>
-                              {otherItems.map((s) => {
+                              {shownOther.map((s) => {
                                 const SibIcon = s.icon;
                                 const isActive =
                                   (s.type === 'concept' && s.id === selectedConcept) ||
