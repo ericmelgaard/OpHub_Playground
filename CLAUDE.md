@@ -66,6 +66,16 @@ and `shell/LocationNavigator.tsx`; here: the dropdown in `Navigation.tsx` and
   stores go on click. It opens scoped to the current location (at a company or store: that
   company's stores only), with the current location highlighted.
 - Every level shows its level icon and color (see Location levels).
+- **Colors, the same in both tools:** the current location (only it, not its parents) gets the
+  light sky style, never a solid fill or a colored border: `bg-sky-50 dark:bg-sky-900/30`, name
+  `text-sky-700 dark:text-sky-400`, level icon in its own color. Links ("Go to <parent>",
+  "Return to WAND", breadcrumb, **Go**) are `text-sky-600 dark:text-sky-400`.
+- **Window look, the same in both tools:** panel `bg-white dark:bg-gray-800` (`shadow-xl`);
+  header strips and expanded sections `bg-gray-50 dark:bg-gray-900/40`; cards inside them
+  `bg-white dark:bg-gray-800`; hovers `hover:bg-gray-50 dark:hover:bg-gray-700`; search and
+  filter boxes `dark:bg-gray-700 dark:border-gray-600`. Never the darker `gray-900` panel.
+- **Text:** quick switch rows `text-sm font-medium`; in the full window, names are `text-base`
+  (concepts and search matches `font-medium`), counts and paths `text-sm` / `text-xs` gray.
 
 ### Filters → side panel
 Reference: `src/components/FilterSidebar.tsx` (Products page), opened from the toolbar in
@@ -571,7 +581,7 @@ The ones in use live in `tailwind.config.js` under `brand`; don't retype hex val
 | **Primary action** | `bg-brand hover:bg-brand-dark` (`#00ADEF`) | Filled primary buttons — the `Button` default variant already does this |
 | **Primary / accent** | `sky` (600/400 text, 50/900 soft bg, 500 ring) | Links, selected state, focus, "in progress", info |
 | Brand navy | `brand-navy` (`#002F5E`) | Brand headers only — the top nav bar is `bg-brand-navy` in light mode and `dark:bg-gray-950` in dark mode, with `hover:bg-white/10 dark:hover:bg-gray-900` controls |
-| Brand magenta | `brand-magenta` (`#C42EC4`) | Store-level icons only (see Location levels) |
+| Store magenta | `wand-magenta` (600 light / 400 dark, the same scale as Studio) | Store-level icons only (see Location levels) |
 | Neutrals | `gray` | Surfaces, borders, body text |
 | Success | `emerald` | Synced, done, complete, "New" |
 | Warning | `amber` | Pending, partial, substitution, "Updated", needs attention |
@@ -593,16 +603,16 @@ Color the icon only, never the name or row. Always get colors from `levelIconCol
 |---|---|---|---|
 | Concept | `Building2` | `gray` | Most passive. Placeholder for a future brand-specific icon (concept ↔ brand is a future topic) |
 | Company | `Building` | `brand` (`#00ADEF` blue) | |
-| Store | `Store` (import as `Store as StoreIcon`) | `brand-magenta` (`#C42EC4`, dark `brand-magenta-light`) | Lowest override level — most prominent. WAND shop-button magenta |
+| Store | `Store` (import as `Store as StoreIcon`) | `wand-magenta-600`, dark `wand-magenta-400` (on the navy bar: 400) | Lowest override level — most prominent. Same shades as Studio |
 | Placement / station | `MapPin` | `lime` | Same thing today (to be reconciled) — one icon, one color |
 
-- When the row is selected, drop the level color and let the selected style win.
+- A selected row keeps its level icon color; the light sky selected style marks it (no solid fill).
 - Don't use `MapPin` for a store, or `Store` for a placement.
 - `MapPin` means placement / station only. "All locations" (the full location selector button
   in `Navigation.tsx`) and the location change overlay use `Map`, on `brand` with no level color,
   the same as Studio.
 - WAND (the top level) shows the WAND mark (`public/wand-level.webp`), not a Lucide icon.
-- `brand-magenta` and `lime` are reserved for this — don't use them elsewhere (beyond the
+- `wand-magenta` and `lime` are reserved for this — don't use them elsewhere (beyond the
   categorical palettes below). Never use magenta (or a magenta tint) on a button.
 
 Don't use `indigo`, `purple`, `cyan`, `green`, or `yellow` — use the roles above. `blue` is

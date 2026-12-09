@@ -8,7 +8,7 @@ export type LocationLevel = 'concept' | 'company' | 'store' | 'placement';
 const LEVEL_ICON_COLORS: Record<LocationLevel, string> = {
   concept: 'text-gray-400 dark:text-gray-500',
   company: 'text-brand',
-  store: 'text-brand-magenta dark:text-brand-magenta-light',
+  store: 'text-wand-magenta-600 dark:text-wand-magenta-400',
   placement: 'text-lime-600 dark:text-lime-400',
 };
 
@@ -17,7 +17,7 @@ const LEVEL_ICON_COLORS: Record<LocationLevel, string> = {
 const LEVEL_ICON_COLORS_ON_DARK: Record<LocationLevel, string> = {
   concept: 'text-gray-400',
   company: 'text-brand',
-  store: 'text-brand-magenta-light',
+  store: 'text-wand-magenta-400',
   placement: 'text-lime-400',
 };
 

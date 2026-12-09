@@ -391,7 +391,7 @@ export function Navigation({
                             placeholder="Filter locations..."
                             value={quickFilter}
                             onChange={(e) => setQuickFilter(e.target.value)}
-                            className="h-9 pl-9 text-sm"
+                            className="h-9 pl-9 text-sm dark:bg-gray-700 dark:border-gray-600"
                           />
                         </div>
                         <div className="px-3 py-1 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide border-b border-gray-100 dark:border-gray-700 mb-1">
@@ -424,16 +424,16 @@ export function Navigation({
                                 key={sibling.id}
                                 ref={isActive ? activeItemRef : undefined}
                                 title={sibling.name}
-                                variant={isActive ? 'secondary' : 'ghost'}
+                                variant="ghost"
                                 onClick={() => handleSiblingSelect(sibling)}
                                 className={`flex justify-start gap-2 w-full px-3 py-2 text-sm rounded-md ${
                                   isActive
-                                    ? 'text-white bg-brand hover:bg-brand-dark dark:bg-gray-600 dark:hover:bg-gray-500'
+                                    ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-400 dark:hover:bg-sky-900/40'
                                     : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                                 }`}
                               >
                                 <SibIcon className={`h-4 w-4 flex-shrink-0 ${
-                                  isActive ? '' : levelIconColor(sibling.type)
+                                  levelIconColor(sibling.type)
                                 }`} />
                                 <span className="truncate">{sibling.name}</span>
                               </Button>
@@ -455,16 +455,16 @@ export function Navigation({
                                     key={s.id}
                                     ref={isActive ? activeItemRef : undefined}
                                     title={s.name}
-                                    variant={isActive ? 'secondary' : 'ghost'}
+                                    variant="ghost"
                                     onClick={() => handleOtherSelect(s)}
                                     className={`flex justify-start gap-2 w-full px-3 py-2 text-sm rounded-md ${
                                       isActive
-                                        ? 'text-white bg-brand hover:bg-brand-dark dark:bg-gray-600 dark:hover:bg-gray-500'
+                                        ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-400 dark:hover:bg-sky-900/40'
                                         : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                                     }`}
                                   >
                                     <SibIcon className={`h-4 w-4 flex-shrink-0 ${
-                                      isActive ? '' : levelIconColor(s.type)
+                                      levelIconColor(s.type)
                                     }`} />
                                     <span className="truncate">{s.name}</span>
                                   </Button>

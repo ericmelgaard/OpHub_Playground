@@ -11,10 +11,21 @@ export default {
           dark: '#0088bd',
           light: '#8ed9f8',
           navy: '#002f5e',
-          // wanddigital.com shop button (--color-magenta / -hover); light = logo magenta
-          magenta: '#c42ec4',
-          'magenta-dark': '#a626a6',
-          'magenta-light': '#dd37dd',
+        },
+        // Store level color, the same scale as Studio's (tailwind.config.js there)
+        wand: {
+          magenta: {
+            50: '#fdf4fd',
+            100: '#fbe8fb',
+            200: '#f7d1f7',
+            300: '#f3aaf3',
+            400: '#eb74eb',
+            500: '#de38de',
+            600: '#c820c8',
+            700: '#a518a5',
+            800: '#851485',
+            900: '#6b116b',
+          },
         },
         gray: {
           750: '#2d3748',

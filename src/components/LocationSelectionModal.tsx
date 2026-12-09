@@ -277,7 +277,7 @@ export function LocationSelectionModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center gap-3">
@@ -292,17 +292,17 @@ export function LocationSelectionModal({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="rounded-full hover:bg-gray-100 dark:hover:bg-gray-700"
           >
             <X className="h-5 w-5 text-gray-500 dark:text-gray-400" />
           </Button>
         </div>
 
         {/* Breadcrumb / Return to WAND */}
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40">
           <button
             onClick={handleReset}
-            className="flex items-center gap-2 text-sm font-medium mb-2 transition-colors hover:opacity-80 text-brand"
+            className="flex items-center gap-2 text-sm font-medium mb-2 transition-colors hover:opacity-80 text-sky-600 dark:text-sky-400"
           >
             <Home className="h-4 w-4" />
             Return to WAND
@@ -313,7 +313,7 @@ export function LocationSelectionModal({
               className={`font-medium transition-colors ${
                 viewLevel === 'wand'
                   ? 'text-gray-900 dark:text-white'
-                  : 'text-brand hover:opacity-80'
+                  : 'text-sky-600 dark:text-sky-400 hover:opacity-80'
               }`}
             >
               WAND
@@ -326,7 +326,7 @@ export function LocationSelectionModal({
                   className={`font-medium transition-colors ${
                     viewLevel === 'concept'
                       ? 'text-gray-900 dark:text-white'
-                      : 'text-brand hover:opacity-80'
+                      : 'text-sky-600 dark:text-sky-400 hover:opacity-80'
                   }`}
                 >
                   {getConceptName(viewConcept)}
@@ -341,7 +341,7 @@ export function LocationSelectionModal({
                   className={`font-medium transition-colors ${
                     viewLevel === 'company' || viewLevel === 'store'
                       ? 'text-gray-900 dark:text-white'
-                      : 'text-brand hover:opacity-80'
+                      : 'text-sky-600 dark:text-sky-400 hover:opacity-80'
                   }`}
                 >
                   {getCompanyName(viewCompany)}
@@ -376,7 +376,7 @@ export function LocationSelectionModal({
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 w-full"
+              className="pl-10 w-full dark:bg-gray-700 dark:border-gray-600"
             />
           </div>
         </div>
@@ -422,7 +422,7 @@ export function LocationSelectionModal({
                         onSelectConcept(concept.id);
                         onClose();
                       }}
-                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-brand"
+                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sky-600 dark:text-sky-400"
                     >
                       Go
                     </button>
@@ -430,11 +430,15 @@ export function LocationSelectionModal({
 
                   {/* Current company expanded with stores */}
                   <div className="border rounded-lg overflow-hidden border-gray-200 dark:border-gray-700">
-                    <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50">
+                    <div className={`flex items-center justify-between p-3 ${
+                      viewCompany === selectedCompany && !selectedStore ? 'bg-sky-50 dark:bg-sky-900/30' : 'bg-gray-50 dark:bg-gray-900/40'
+                    }`}>
                       <div className="flex items-center gap-3">
                         <ChevronDown className="h-4 w-4 text-gray-400 dark:text-gray-500" />
                         <Building className={`h-4 w-4 ${levelIconColor('company')}`} />
-                        <span className="font-medium text-gray-900 dark:text-white">
+                        <span className={`font-medium ${
+                          viewCompany === selectedCompany && !selectedStore ? 'text-sky-700 dark:text-sky-400' : 'text-gray-900 dark:text-white'
+                        }`}>
                           {company.name}
                         </span>
                       </div>
@@ -450,13 +454,13 @@ export function LocationSelectionModal({
                       ) : (
                         companyStores.map((store) => {
                           const isStoreSelected = selectedStore === store.id;
-                          const showStoreHighlight = companyStores.length > 1 && isStoreSelected;
+                          const showStoreHighlight = isStoreSelected;
                           return (
                             <div
                               key={store.id}
                               ref={showStoreHighlight ? activeRowRef : undefined}
                               className={`rounded-lg scroll-mt-4 ${
-                                showStoreHighlight ? 'bg-sky-50/50 dark:bg-gray-700/70' : ''
+                                showStoreHighlight ? 'bg-sky-50 dark:bg-sky-900/30' : ''
                               }`}
                             >
                               <button
@@ -466,10 +470,10 @@ export function LocationSelectionModal({
                                   onSelectStore(store.id);
                                   onClose();
                                 }}
-                                className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition-colors text-left"
+                                className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-white dark:hover:bg-gray-700 transition-colors text-left"
                               >
-                                <StoreIcon className={`h-4 w-4 ${showStoreHighlight ? 'text-brand' : levelIconColor('store')}`} />
-                                <span className={showStoreHighlight ? 'text-brand dark:text-white font-medium' : 'text-gray-900 dark:text-white'}>
+                                <StoreIcon className={`h-4 w-4 ${levelIconColor('store')}`} />
+                                <span className={showStoreHighlight ? 'font-medium text-sky-700 dark:text-sky-400' : 'text-gray-900 dark:text-white'}>
                                   {store.name}
                                 </span>
                               </button>
@@ -487,7 +491,7 @@ export function LocationSelectionModal({
             visibleConcepts.map((concept) => {
               const isExpanded = expandedConcept === concept.id;
               const isSelected = selectedConcept === concept.id;
-              const showConceptHighlight = visibleConcepts.length > 1 && isSelected;
+              const showConceptHighlight = isSelected && !selectedCompany;
               const companyCount = getConceptCompanyCount(concept.id);
               const conceptCompanies = companies.filter(
                 (c) => c.conceptId === concept.id,
@@ -499,7 +503,7 @@ export function LocationSelectionModal({
                   ref={showConceptHighlight ? activeRowRef : undefined}
                   className={`border rounded-lg overflow-hidden transition-colors scroll-mt-4 ${
                     showConceptHighlight
-                      ? 'border-brand bg-sky-50/50 dark:bg-gray-700/70'
+                      ? 'border-gray-200 dark:border-gray-700 bg-sky-50 dark:bg-sky-900/30'
                       : 'border-gray-200 dark:border-gray-700'
                   }`}
                 >
@@ -509,7 +513,7 @@ export function LocationSelectionModal({
                       onClick={() =>
                         onExpandConcept(isExpanded ? null : concept.id)
                       }
-                      className="w-full flex items-center justify-between p-4 flex-1 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left"
+                      className="w-full flex items-center justify-between p-4 flex-1 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-left"
                     >
                       <div className="flex items-center gap-3">
                         {isExpanded ? (
@@ -522,7 +526,7 @@ export function LocationSelectionModal({
                         />
                         <span className={`font-medium ${
                           showConceptHighlight
-                            ? 'text-brand dark:text-white'
+                            ? 'text-sky-700 dark:text-sky-400'
                             : 'text-gray-900 dark:text-white'
                         }`}>
                           {concept.name}
@@ -539,14 +543,14 @@ export function LocationSelectionModal({
                         onExpandConcept(isExpanded ? null : concept.id);
                         onClose();
                       }}
-                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-brand"
+                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sky-600 dark:text-sky-400"
                     >
                       Go
                     </button>
                   </div>
 
                   {isExpanded && (
-                    <div className="bg-gray-50 dark:bg-gray-800/50 pl-12 pr-4 pb-2">
+                    <div className="bg-gray-50 dark:bg-gray-900/40 pl-12 pr-4 pb-2">
                       {conceptCompanies.length === 0 ? (
                         <p className="text-sm text-gray-400 dark:text-gray-500 py-3">
                           No companies under this concept.
@@ -557,7 +561,7 @@ export function LocationSelectionModal({
                             expandedCompany === company.id;
                           const isCompanySelected =
                             selectedCompany === company.id;
-                          const showCompanyHighlight = conceptCompanies.length > 1 && isCompanySelected;
+                          const showCompanyHighlight = isCompanySelected && !selectedStore;
                           const storeCount = getCompanyStoreCount(company.id);
                           const companyStores = stores.filter(
                             (s) => s.companyId === company.id,
@@ -569,8 +573,8 @@ export function LocationSelectionModal({
                                 ref={showCompanyHighlight ? activeRowRef : undefined}
                                 className={`flex items-stretch rounded-lg overflow-hidden border scroll-mt-4 ${
                                   showCompanyHighlight
-                                    ? 'border-brand bg-sky-50/50 dark:bg-gray-700/70'
-                                    : 'border-gray-200 dark:border-gray-700'
+                                    ? 'border-gray-200 dark:border-gray-700 bg-sky-50 dark:bg-sky-900/30'
+                                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
                                 }`}
                               >
                                 <button
@@ -579,7 +583,7 @@ export function LocationSelectionModal({
                                       isCompanyExpanded ? null : company.id,
                                     )
                                   }
-                                  className="w-full flex items-center justify-between p-3 hover:bg-white dark:hover:bg-gray-800 transition-colors text-left flex-1"
+                                  className="w-full flex items-center justify-between p-3 hover:bg-white dark:hover:bg-gray-700 transition-colors text-left flex-1"
                                 >
                                   <div className="flex items-center gap-3">
                                     {isCompanyExpanded ? (
@@ -588,7 +592,7 @@ export function LocationSelectionModal({
                                       <ChevronRight className="h-4 w-4 text-gray-400 dark:text-gray-500" />
                                     )}
                                     <Building className={`h-4 w-4 ${levelIconColor('company')}`} />
-                                    <span className={showCompanyHighlight ? 'text-brand dark:text-white' : 'text-gray-900 dark:text-white'}>
+                                    <span className={showCompanyHighlight ? 'font-medium text-sky-700 dark:text-sky-400' : 'text-gray-900 dark:text-white'}>
                                       {company.name}
                                     </span>
                                   </div>
@@ -605,7 +609,7 @@ export function LocationSelectionModal({
                                     );
                                     onClose();
                                   }}
-                                  className="px-3 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-800 transition-colors text-brand"
+                                  className="px-3 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700 transition-colors text-sky-600 dark:text-sky-400"
                                 >
                                   Go
                                 </button>
@@ -620,14 +624,14 @@ export function LocationSelectionModal({
                                   ) : (
                                     companyStores.map((store) => {
                                       const isStoreSelected = selectedStore === store.id;
-                                      const showStoreHighlight = companyStores.length > 1 && isStoreSelected;
+                                      const showStoreHighlight = isStoreSelected;
                                       return (
                                       <div
                                         key={store.id}
                                         ref={showStoreHighlight ? activeRowRef : undefined}
                                         className={`rounded-lg scroll-mt-4 ${
                                           showStoreHighlight
-                                            ? 'bg-sky-50/50 dark:bg-gray-700/70'
+                                            ? 'bg-sky-50 dark:bg-sky-900/30'
                                             : ''
                                         }`}
                                       >
@@ -638,10 +642,10 @@ export function LocationSelectionModal({
                                             onSelectStore(store.id);
                                             onClose();
                                           }}
-                                          className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition-colors text-left"
+                                          className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-white dark:hover:bg-gray-700 transition-colors text-left"
                                         >
-                                          <StoreIcon className={`h-4 w-4 ${showStoreHighlight ? 'text-brand' : levelIconColor('store')}`} />
-                                          <span className={showStoreHighlight ? 'text-brand dark:text-white font-medium' : 'text-gray-900 dark:text-white'}>
+                                          <StoreIcon className={`h-4 w-4 ${levelIconColor('store')}`} />
+                                          <span className={showStoreHighlight ? 'font-medium text-sky-700 dark:text-sky-400' : 'text-gray-900 dark:text-white'}>
                                             {store.name}
                                           </span>
                                         </button>
@@ -823,7 +827,7 @@ function SearchResultItem({
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left"
+      className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-left"
     >
       <Icon className={`h-4 w-4 flex-shrink-0 ${levelIconColor(level)}`} />
       <div className="min-w-0">
