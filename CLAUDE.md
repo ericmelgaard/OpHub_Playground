@@ -593,8 +593,7 @@ The ones in use live in `tailwind.config.js` under `brand`; don't retype hex val
 Breakfast `coffee` · Brunch `olive` · Lunch `emerald` · Dinner `blue` · Late Night `violet` ·
 All Day / Custom / any other daypart a source sends `gray` (the default).
 Always get them from `daypartColor()` in `src/lib/daypartColors.ts` — never redefine them.
-**Breakfast is coffee brown and Brunch is olive (branch `breakfast-brown`, 2026-12-12; pending
-approval).** Breakfast was amber, which read as a warning; olive sits between Breakfast and
+**Breakfast is coffee brown and Brunch is olive (approved 2026-12-12).** Breakfast was amber, which read as a warning; olive sits between Breakfast and
 Lunch. `coffee` and `olive` are for those dayparts only; `terracotta` is held for the next
 standard daypart (see Custom scales). Design: claude.ai artifact "Breakfast color options".
 A daypart stripe, bar or border always shows its daypart color and never turns into a warning
