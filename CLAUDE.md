@@ -590,11 +590,47 @@ The ones in use live in `tailwind.config.js` under `brand`; don't retype hex val
 | Auto Fill | `teal` | System-generated / auto-filled content only |
 
 **Dayparts** (category colors — only on daypart chips, bars, and labels):
-Breakfast `amber` · Lunch `emerald` · Dinner `blue` · Late Night `violet` · All Day / Custom `gray`.
+Breakfast `coffee` · Brunch `olive` · Lunch `emerald` · Dinner `blue` · Late Night `violet` ·
+All Day / Custom / any other daypart a source sends `gray` (the default).
 Always get them from `daypartColor()` in `src/lib/daypartColors.ts` — never redefine them.
+**Breakfast is coffee brown and Brunch is olive (branch `breakfast-brown`, 2026-12-12; pending
+approval).** Breakfast was amber, which read as a warning; olive sits between Breakfast and
+Lunch. `coffee` and `olive` are for those dayparts only; `terracotta` is held for the next
+standard daypart (see Custom scales). Design: claude.ai artifact "Breakfast color options".
 A daypart stripe, bar or border always shows its daypart color and never turns into a warning
-(Breakfast is amber, so an amber warning there reads as Breakfast). Say what's wrong in text
+(keep warnings in amber with their text, not on the stripe). Say what's wrong in text
 instead ("No items assigned"). One warning per problem on a row or card is enough.
+
+**Custom scales** (2026-12-12): WAND's own Tailwind scales for category colors Tailwind doesn't
+have. Each has a full 50–900 set so it works like any Tailwind color (`bg-coffee-100`,
+`dark:text-olive-300`). Copy the block from `tailwind.config.js` into another project's
+`theme.extend.colors` to use them there; keep the values identical across WAND apps. Like every
+color here, each one has one job; one that's not assigned yet isn't used in the UI until it is.
+
+| Scale | 500 | Job | Light mode | Dark mode |
+|---|---|---|---|---|
+| `coffee` | `#8B5A2B` | Breakfast daypart | dot/bar 500, chip 100 bg / 700 text / 200 border, text 600 | dot/bar 400, chip 900/40 bg / 300 text / 800 border, text 300 |
+| `olive` | `#7C7A2E` | Brunch daypart | same steps as `coffee` | same steps as `coffee` |
+| `terracotta` | `#B4532A` | **Reserved** for the next standard daypart; not used until one is added | same steps as `coffee` | same steps as `coffee` |
+
+| Step | `coffee` | `olive` | `terracotta` |
+|---|---|---|---|
+| 50 | `#F8F4F0` | `#F7F7EE` | `#FCF4F0` |
+| 100 | `#F1E8DF` | `#F1F0E0` | `#F8E9E1` |
+| 200 | `#E2D1BF` | `#E3E1C0` | `#EBC8B6` |
+| 300 | `#DDBE9C` | `#DAD79A` | `#F0B89D` |
+| 400 | `#C69466` | `#B5B25A` | `#D9774C` |
+| 500 | `#8B5A2B` | `#7C7A2E` | `#B4532A` |
+| 600 | `#7A4E25` | `#6B6926` | `#A34A25` |
+| 700 | `#6B4423` | `#5C5A1F` | `#8F3F1F` |
+| 800 | `#57391F` | `#4A4819` | `#7A3A1F` |
+| 900 | `#45301C` | `#3B3A15` | `#5E2C18` |
+
+Watch-outs: `olive` dots sit fairly close to the lime placement pin, so keep the pin lime and
+Brunch on the olive steps above. `terracotta` chips sit close to the amber warning look; check
+them side by side with the warning pills when it's assigned. A new scale needs the
+same: a full 50–900 set, a job, a row in both tables, and a check in light and dark mode
+against the status colors.
 
 **Location levels** — one icon and one icon color per level, used everywhere it appears.
 Color the icon only, never the name or row. Always get colors from `levelIconColor()` in

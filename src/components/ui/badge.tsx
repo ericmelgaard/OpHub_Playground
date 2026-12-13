@@ -15,7 +15,7 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300",
         outline: "border-gray-200 text-gray-700 dark:border-gray-700 dark:text-gray-300",
-        breakfast: "border-transparent bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400",
+        breakfast: "border-transparent bg-coffee-50 text-coffee-600 dark:bg-coffee-900/20 dark:text-coffee-300",
         lunch: "border-transparent bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400",
         dinner: "border-transparent bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400",
         lateNight: "border-transparent bg-violet-50 text-violet-600 dark:bg-violet-900/20 dark:text-violet-400",

@@ -201,7 +201,7 @@ function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compare
     >
       {/* Label name + size */}
       <div className="flex items-center gap-3 min-w-0">
-        {/* Always the daypart color (Breakfast is amber too); "No items assigned" says it's empty */}
+        {/* Always the daypart color; "No items assigned" says it's empty */}
         <div className={`w-1 h-8 rounded-full flex-shrink-0 ${dpColor}`} />
         <Tag className="h-4 w-4 text-gray-400 flex-shrink-0" />
         <div className="min-w-0">
