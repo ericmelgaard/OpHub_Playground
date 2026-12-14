@@ -43,6 +43,8 @@ interface WeekScheduleBarProps {
   selectedDaypart: string;
   onSelectDaypart: (daypart: string) => void;
   dayparts: string[];
+  // Hide the daypart picker (the grid's cards show every daypart)
+  hideDaypart?: boolean;
   // Empty label + daypart slots per day of week (0 = Sunday)
   gapsByDay?: Map<number, number>;
   // Labels opened this session for the current day and daypart
@@ -110,6 +112,7 @@ export function WeekScheduleBar({
   selectedDaypart,
   onSelectDaypart,
   dayparts,
+  hideDaypart = false,
   gapsByDay,
   reviewedCount,
   shownLabelCount,
@@ -206,7 +209,7 @@ export function WeekScheduleBar({
             weekStart={isDefaultSelected ? null : selectedWeek?.weekStart ?? null}
             gapsByDay={gapsByDay}
           />
-          <DaypartPicker value={selectedDaypart} onChange={onSelectDaypart} dayparts={dayparts} />
+          {!hideDaypart && <DaypartPicker value={selectedDaypart} onChange={onSelectDaypart} dayparts={dayparts} />}
           {reviewedCount !== undefined && shownLabelCount !== undefined && shownLabelCount > 0 && (
             <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
               <span className="font-semibold text-emerald-700 dark:text-emerald-300">{reviewedCount}</span> of {shownLabelCount} reviewed

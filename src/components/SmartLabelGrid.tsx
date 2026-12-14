@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Device, DeviceWeekSchedule, LabelSize } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Wifi, WifiOff } from 'lucide-react';
@@ -8,10 +8,11 @@ import { SyncStatus, PendingPill } from './SyncStatus';
 import { getDeviceGaps, ShownOnDay, SlotGap, WEEK_DAYS } from '../lib/scheduleCoverage';
 import { DAY_ABBR } from '../lib/availability';
 import { daypartColor } from '../lib/daypartColors';
-import { LabelName } from './RichText';
+import { labelName } from '../lib/labelDisplay';
 import { deviceName, hasOwnName } from '../lib/deviceName';
 import { useOpenDays } from '../lib/siteSettings';
 import { batteryOf } from '../lib/battery';
+import { isPageLive, PageSummary, summarizePages } from '../lib/labelSummary';
 
 interface SmartLabelGridProps {
   loading: boolean;
@@ -19,10 +20,18 @@ interface SmartLabelGridProps {
   devices: Device[];
   onDeviceSelect: (device: Device, daypart: string) => void;
   searchValue: string;
-  selectedDaypart: string;
+  // A daypart picked outside the grid (the label picker): its row is filled and a card tap opens
+  // it. Smart Labels' grid has none: a tap opens the live daypart (today) or the first.
+  selectedDaypart?: string;
   selectedPlacements: string[];
-  // When given, each card flags the day/daypart slots that have nothing scheduled that week.
+  // The week's schedules; each card summarizes every daypart from them for the picked day
   weekSchedules?: DeviceWeekSchedule[];
+  // Flag the day/daypart slots that have nothing scheduled that week (Schedule open)
+  showGaps?: boolean;
+  // The picked day (or Every day)
+  selectedDay?: number | 'every-day';
+  // The week shown holds today, so the daypart on now is marked Live
+  isThisWeek?: boolean;
   // Whether an item shows on a day (the label page's rule), so Off items don't fill a slot
   shownOnDay?: ShownOnDay;
   // Labels opened this session (for the selected week, day and daypart)
@@ -31,31 +40,16 @@ interface SmartLabelGridProps {
   lastOpenedId?: string | null;
 }
 
-const labelSizeConfig: Record<LabelSize, { label: string; aspectClass: string; fontSize: string; capacity: number }> = {
-  '2-inch': { label: '2"', aspectClass: 'aspect-[3/2]', fontSize: 'text-sm', capacity: 1 },
-  '3-inch': { label: '3"', aspectClass: 'aspect-[4/3]', fontSize: 'text-sm', capacity: 1 },
-  '4-inch': { label: '4"', aspectClass: 'aspect-[3/2]', fontSize: 'text-base', capacity: 1 },
-  '7-inch': { label: '7"', aspectClass: 'aspect-[4/3]', fontSize: 'text-sm', capacity: 4 },
-  '11-inch': { label: '11"', aspectClass: 'aspect-[5/3]', fontSize: 'text-sm', capacity: 8 },
+const labelSizeLabels: Record<LabelSize, string> = {
+  '2-inch': '2"', '3-inch': '3"', '4-inch': '4"', '7-inch': '7"', '11-inch': '11"',
 };
 
-
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const getWifiColor = (strength: number) => {
   if (strength >= 3) return 'text-emerald-500 dark:text-emerald-400';
   if (strength > 0) return 'text-amber-500 dark:text-amber-400';
   return 'text-red-500 dark:text-red-400';
-};
-
-const getDaypartStyle = (daypart: string) => {
-  const c = daypartColor(daypart);
-  return { border: c.border, accent: c.dot };
-};
-
-const formatPrice = (price: string) => {
-  const num = parseFloat(price);
-  if (isNaN(num)) return price;
-  return `$${num.toFixed(2)}`;
 };
 
 export function SmartLabelGrid({
@@ -67,6 +61,9 @@ export function SmartLabelGrid({
   selectedDaypart,
   selectedPlacements,
   weekSchedules,
+  showGaps = false,
+  selectedDay = new Date().getDay(),
+  isThisWeek = true,
   reviewedIds,
   lastOpenedId,
   shownOnDay,
@@ -111,23 +108,32 @@ export function SmartLabelGrid({
     );
   }
 
+  // Live only means something on today, in the week that holds today
+  const showLive = isThisWeek && selectedDay === new Date().getDay();
+
   return (
     <div className="space-y-4">
       {/* Label grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {filteredDevices.map(device => (
-          <LabelCard
-            key={device.id}
-            device={device}
-            daypart={selectedDaypart}
-            onClick={() => onDeviceSelect(device, selectedDaypart)}
-            highlight={searchValue.trim() !== ''}
-            gaps={scheduleByDevice ? getDeviceGaps(device, scheduleByDevice.get(device.id), openDays, shownOnDay) : undefined}
-            openDayCount={openDays.length}
-            reviewed={reviewedIds?.has(device.id) ?? false}
-            lastOpened={device.id === lastOpenedId}
-          />
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
+        {filteredDevices.map(device => {
+          const schedule = scheduleByDevice?.get(device.id);
+          return (
+            <LabelCard
+              key={device.id}
+              device={device}
+              daypart={selectedDaypart}
+              onOpen={daypart => onDeviceSelect(device, daypart)}
+              highlight={searchValue.trim() !== ''}
+              summaries={summarizePages(device, schedule, selectedDay, openDays, shownOnDay)}
+              day={selectedDay}
+              showLive={showLive}
+              gaps={showGaps && scheduleByDevice ? getDeviceGaps(device, schedule, openDays, shownOnDay) : undefined}
+              openDayCount={openDays.length}
+              reviewed={reviewedIds?.has(device.id) ?? false}
+              lastOpened={device.id === lastOpenedId}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -135,9 +141,12 @@ export function SmartLabelGrid({
 
 interface LabelCardProps {
   device: Device;
-  daypart: string;
-  onClick: () => void;
+  daypart?: string;
+  onOpen: (daypart: string) => void;
   highlight: boolean;
+  summaries: PageSummary[];
+  day: number | 'every-day';
+  showLive: boolean;
   gaps?: SlotGap[];
   // How many days the site is open, so a gap on all of them reads "every day"
   openDayCount?: number;
@@ -145,19 +154,20 @@ interface LabelCardProps {
   lastOpened: boolean;
 }
 
-function LabelCard({ device, daypart, onClick, highlight, gaps, openDayCount = WEEK_DAYS.length, reviewed, lastOpened }: LabelCardProps) {
-  const config = labelSizeConfig[device.labelSize];
+function LabelCard({ device, daypart, onOpen, highlight, summaries, day, showLive, gaps, openDayCount = WEEK_DAYS.length, reviewed, lastOpened }: LabelCardProps) {
   const battery = batteryOf(device);
   const BatteryIcon = battery.icon;
-  const dpStyle = getDaypartStyle(daypart);
-
-  const page = device.pages.find(p => p.daypart === daypart);
-  const items = page?.assignedItems ?? [];
-  const isEmpty = items.length === 0;
+  // A card tap opens the picked daypart; with none, the one on now (today), else the first page
+  const openPicked = () => {
+    const page = device.pages.find(p => p.daypart === daypart)
+      ?? (showLive ? device.pages.find(p => isPageLive(p)) : undefined)
+      ?? device.pages[0];
+    if (page) onOpen(page.daypart);
+  };
 
   return (
     <div
-      onClick={onClick}
+      onClick={openPicked}
       data-label-id={device.id}
       className={`group bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-sky-400 dark:hover:border-sky-600 hover:shadow-md transition-all duration-200 cursor-pointer overflow-hidden ${
         lastOpened ? 'ring-2 ring-sky-400 dark:ring-sky-500' : highlight ? 'ring-1 ring-sky-200 dark:ring-sky-800' : ''
@@ -171,7 +181,7 @@ function LabelCard({ device, daypart, onClick, highlight, gaps, openDayCount = W
           ) : (
             <span className="text-xs font-mono font-medium text-gray-700 dark:text-gray-300 truncate">{device.name}</span>
           )}
-          <Badge variant="outline" className="text-[10px] py-0 px-1.5 flex-shrink-0">{config.label}</Badge>
+          <Badge variant="outline" className="text-[10px] py-0 px-1.5 flex-shrink-0">{labelSizeLabels[device.labelSize]}</Badge>
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {device.status.wifiStrength > 0 ? (
@@ -183,22 +193,23 @@ function LabelCard({ device, daypart, onClick, highlight, gaps, openDayCount = W
         </div>
       </div>
 
-      {/* ESL visual */}
-      <div className="p-3 bg-gray-50 dark:bg-gray-900/50">
-        <div
-          className={`relative w-full ${config.aspectClass} rounded-lg border-2 ${dpStyle.border} bg-white dark:bg-gray-100 overflow-hidden flex flex-col`}
-        >
-          {/* Daypart accent bar */}
-          {/* Always the daypart color; the empty message inside says it's empty */}
-          <div className={`h-1.5 ${dpStyle.accent} flex-shrink-0`} />
-
-          {isEmpty ? (
-            <EmptyLabelState daypart={daypart} />
-          ) : (
-            <LabelFace size={device.labelSize} items={items} fontSize={config.fontSize} />
-          )}
+      {/* Every daypart on the label: what it shows on the picked day */}
+      {summaries.length === 0 ? (
+        <p className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">No pages</p>
+      ) : (
+        <div className="divide-y divide-gray-100 dark:divide-gray-700" data-guide="label-card-dayparts">
+          {summaries.map(s => (
+            <DaypartRow
+              key={s.page.id}
+              summary={s}
+              day={day}
+              picked={s.page.daypart === daypart && summaries.length > 1}
+              live={showLive && isPageLive(s.page)}
+              onOpen={() => onOpen(s.page.daypart)}
+            />
+          ))}
         </div>
-      </div>
+      )}
 
       {/* Footer */}
       <div className="px-3 py-2 space-y-1.5 border-t border-gray-100 dark:border-gray-700">
@@ -214,6 +225,65 @@ function LabelCard({ device, daypart, onClick, highlight, gaps, openDayCount = W
 
       {gaps && gaps.length > 0 && <GapNotice gaps={gaps} openDayCount={openDayCount} />}
     </div>
+  );
+}
+
+// One page of the label: daypart, hours, how full it is that day, and its first items
+function DaypartRow({ summary, day, picked, live, onOpen }: {
+  summary: PageSummary;
+  day: number | 'every-day';
+  picked: boolean;
+  live: boolean;
+  onOpen: () => void;
+}) {
+  const { page, items, shown, capacity, closed } = summary;
+  const c = daypartColor(page.daypart);
+  const isEmpty = items.length === 0;
+  const names = items.map(i => (i.item ? labelName(i.item) : i.name));
+  const dayName = day === 'every-day' ? 'every day' : DAY_LONG[day];
+
+  let detail: ReactNode;
+  if (!isEmpty) {
+    const first = names.slice(0, 2).join(', ');
+    detail = <span className="text-gray-600 dark:text-gray-400">{first}{names.length > 2 ? ` +${names.length - 2}` : ''}</span>;
+  } else if (closed) {
+    detail = <span className="text-gray-500 dark:text-gray-400">Closed {dayName}</span>;
+  } else {
+    detail = <span className="text-amber-700 dark:text-amber-400">No items {dayName}</span>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={e => { e.stopPropagation(); onOpen(); }}
+      title={isEmpty ? undefined : names.join(', ')}
+      className={`w-full flex items-stretch gap-2.5 px-3 py-2 text-left transition-colors ${
+        picked ? 'bg-sky-50 dark:bg-sky-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
+      }`}
+    >
+      {/* Always the daypart color; the text says when it's empty */}
+      <span className={`w-1 rounded-full flex-shrink-0 ${c.solid}`} />
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2">
+          <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">{page.daypart}</span>
+          {live ? (
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 flex-shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Live
+            </span>
+          ) : page.schedule && (
+            <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+              {page.schedule.startTime}–{page.schedule.endTime}
+            </span>
+          )}
+          <span className={`ml-auto text-xs whitespace-nowrap flex-shrink-0 ${
+            isEmpty && !closed ? 'text-amber-700 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'
+          }`}>
+            {shown} of {capacity}
+          </span>
+        </span>
+        <span className="block text-xs truncate">{detail}</span>
+      </span>
+    </button>
   );
 }
 
@@ -237,59 +307,6 @@ function GapNotice({ gaps, openDayCount }: { gaps: SlotGap[]; openDayCount: numb
       <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
       <span className="font-semibold whitespace-nowrap">{gaps.length} {gaps.length === 1 ? 'gap' : 'gaps'}</span>
       <span className="truncate text-amber-600 dark:text-amber-400">{detail}</span>
-    </div>
-  );
-}
-
-function EmptyLabelState({ daypart }: { daypart: string }) {
-  return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-1.5 p-2">
-      <AlertTriangle className="h-6 w-6 text-amber-500" />
-      <p className="text-xs font-medium text-amber-600 dark:text-amber-500 text-center">No items assigned</p>
-      <p className="text-[10px] text-amber-500 dark:text-amber-600">{daypart}</p>
-    </div>
-  );
-}
-
-function LabelFace({ size, items, fontSize }: { size: LabelSize; items: Device['pages'][0]['assignedItems']; fontSize: string }) {
-  if (size === '2-inch' || size === '3-inch') {
-    const item = items[0];
-    return (
-      <div className="flex-1 flex flex-col justify-center px-3 py-1.5">
-        <p className={`font-bold text-gray-900 ${fontSize} leading-tight truncate`}><LabelName item={item} /></p>
-        <p className="text-lg font-bold text-gray-900 mt-0.5">{formatPrice(item.price)}</p>
-      </div>
-    );
-  }
-
-  if (size === '4-inch') {
-    const item = items[0];
-    return (
-      <div className="flex-1 flex flex-col px-3 py-2">
-        <p className="font-bold text-gray-900 text-base leading-tight truncate"><LabelName item={item} /></p>
-        {item.description && (
-          <p className="text-[10px] text-gray-600 leading-tight mt-1 line-clamp-2">{item.description}</p>
-        )}
-        <div className="flex items-center justify-between mt-auto pt-1">
-          <span className="text-xs text-gray-500">{item.calories} cal</span>
-          <span className="text-lg font-bold text-gray-900">{formatPrice(item.price)}</span>
-        </div>
-      </div>
-    );
-  }
-
-  // 7-inch and 11-inch: multi-item list
-  return (
-    <div className="flex-1 flex flex-col px-2.5 py-1.5 overflow-hidden">
-      {items.slice(0, labelSizeConfig[size].capacity).map((item, idx) => (
-        <div key={item.id} className={`flex items-center justify-between py-0.5 ${idx > 0 ? 'border-t border-gray-200' : ''}`}>
-          <span className="text-xs font-medium text-gray-900 truncate flex-1 mr-2 leading-tight"><LabelName item={item} /></span>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-[9px] text-gray-400">{item.calories}</span>
-            <span className="text-xs font-bold text-gray-900">{formatPrice(item.price)}</span>
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

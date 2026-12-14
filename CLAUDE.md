@@ -360,6 +360,29 @@ and `handleSaveToLabels` in `App.tsx`. Design: claude.ai artifact "Add to severa
   (failed first). A later week has nothing to send yet, so each row just reads **Saved**. Close any
   time (syncing carries on); closing goes back to Products with a "Saved Apple to 24 labels" notice.
 
+### Smart Labels grid card → every daypart, no drawn label (approved 2026-12-14)
+Reference: `src/components/SmartLabelGrid.tsx`, rules in `src/lib/labelSummary.ts` (`summarizePages()`,
+`isPageLive()`). Design: claude.ai artifact "Smart label card: all dayparts summary" (option A).
+Customers asked to see every daypart at once, and a drawn label face can't be trusted once
+advanced scheduling is in play, so **grid cards don't draw the label**; they summarize it.
+- Header strip (name, size, Wi-Fi, battery) and footer (location, sync, pending, gaps) are unchanged.
+- **One row per page, in the label's page order:** a `w-1` daypart bar (`daypartColor().solid`,
+  never a warning color), the daypart (`text-sm font-semibold`), its hours (gray) or **Live**
+  (emerald dot, as on the label page) when it's on now, **"3 of 4"** on the right (shown / capacity),
+  and the first two item names + `+N` on a `text-xs` second line (`labelName()`; all names in the tooltip).
+- **Counts come from the week's schedule rows for the picked day** with the label page's rule
+  (`shownOnDay`), so Off / On per day, follows-daypart and week overrides all count. Every day
+  counts items shown on all 7 days. With no schedule loaded, the page's assigned items are used.
+- **Empty:** "No items {day}" and the count in amber; on a closed day, gray "Closed {day}".
+- **Live** shows only when the picked day is today in the week that holds today.
+- **No daypart picker in grid view (decided 2026-12-14).** The toolbar's and the Schedule bar's
+  daypart pickers show in list view only (`hideDaypart` on `WeekScheduleBar`). Tapping a row opens
+  the label on that daypart; tapping the rest of the card opens the Live daypart, else the label's
+  first page. "N of M reviewed" in grid view counts a label opened on any daypart that day
+  (the session key uses `all` for the daypart).
+- The label picker (Products → Add to label) uses the same card. It keeps its daypart picker (adding
+  needs one); there `selectedDaypart` fills that daypart's row and a card tap opens it.
+
 ### Last opened → sky ring (approved 2026-11-15)
 Reference: `lastOpened` in `src/components/SmartLabelGrid.tsx` / `SmartLabelList.tsx` (labels, and
 the label picker from Products) and `src/components/MenuItem.tsx` (products). Any card or row that opens a page or sheet marks the one

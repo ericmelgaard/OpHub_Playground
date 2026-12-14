@@ -37,6 +37,14 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-14-label-cards-dayparts',
+    date: '2026-12-14',
+    title: 'Label cards show every daypart',
+    text: 'In the Smart Labels grid, each card now lists every daypart on the label for the day you picked: its hours, how many items it shows ("3 of 4"), and the first items. "Live" marks the daypart on now. Dayparts with nothing that day say so in amber. Tap a daypart to open the label on it. The grid no longer needs a daypart picker, so it only shows in the list.',
+    section: 'labels',
+    showMe: { open: 'smart-labels', target: 'label-card-dayparts', note: 'Every daypart on this label for the picked day. Tap one to open it.' },
+  },
+  {
     id: '2026-12-03-products-summary',
     date: '2026-12-03',
     title: 'Products opens on the week',
@@ -211,6 +219,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     intro: 'Each label has a page for each daypart. The preview shows what the label displays.',
     entries: [
       { term: 'Open a label', text: 'Tap a label in Smart Labels. Pick the daypart and the day at the top.' },
+      { term: 'Label cards', text: 'In the grid, each card lists every daypart on the label for the day picked at the top: hours, how many items it shows, and the first items. Tap a daypart to open the label on it, or anywhere else on the card to open the one on now. The grid has no daypart picker; the list has one, since it shows one daypart at a time.' },
       { term: 'Preview', text: 'Shows one daypart on one day, the way the label will look. "Live" marks the page on the label right now.' },
       { term: 'Full labels', text: 'Each page holds a set number of items. When it\'s full, the extra items wait and show "Waiting · label is full".' },
       { term: 'Closed days', text: 'Days you\'re closed (Site settings → Business days) aren\'t flagged for empty spots. On the label page their day looks dimmed and says "Closed", but you can still pick it and add items.' },

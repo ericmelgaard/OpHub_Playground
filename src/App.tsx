@@ -917,7 +917,7 @@ function App() {
   );
 
   // What's being edited; a label counts as reviewed once it's been opened for it
-  const labelSessionKey = `${scheduleOpen ? (isDefaultWeekSelected ? 'default' : getWeekStartString(labelWeekOffset)) : 'live'}|${labelDay}|${selectedDaypart}`;
+  const labelSessionKey = `${scheduleOpen ? (isDefaultWeekSelected ? 'default' : getWeekStartString(labelWeekOffset)) : 'live'}|${labelDay}|${labelViewMode === 'grid' ? 'all' : selectedDaypart}`;
   const openLabelId = showDeviceWorkflow && selectedQuickAction === 'smart-labels' ? selectedDevice?.id : undefined;
   useEffect(() => {
     if (!openLabelId) return;
@@ -1106,6 +1106,8 @@ function App() {
       setSelectedDevice(null);
     }
     if (selectedQuickAction !== showMePage(showMe.open)) handleQuickActionSelect(showMePage(showMe.open));
+    // The label card's daypart rows are in the grid view only
+    if (showMe.target === 'label-card-dayparts') setLabelViewMode('grid');
     setPendingShowMe(showMe);
   }, [showDeviceWorkflow, selectedQuickAction, handleQuickActionSelect]);
   useEffect(() => {
@@ -1558,11 +1560,14 @@ function App() {
                             weekStart={getWeekStartString(0)}
                             gapsByDay={gapsByDay}
                           />
-                          <DaypartPicker
-                            value={selectedDaypart}
-                            onChange={setSelectedDaypart}
-                            dayparts={labelDayparts}
-                          />
+                          {/* Grid cards show every daypart, so only the list needs one picked */}
+                          {labelViewMode === 'list' && (
+                            <DaypartPicker
+                              value={selectedDaypart}
+                              onChange={setSelectedDaypart}
+                              dayparts={labelDayparts}
+                            />
+                          )}
                           {visibleLabels.length > 0 && (
                             <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
                               <span className="font-semibold text-emerald-700 dark:text-emerald-300">{reviewedShownCount}</span> of {visibleLabels.length} reviewed
@@ -1594,6 +1599,7 @@ function App() {
                           selectedDaypart={selectedDaypart}
                           onSelectDaypart={setSelectedDaypart}
                           dayparts={labelDayparts}
+                          hideDaypart={labelViewMode === 'grid'}
                           gapsByDay={gapsByDay}
                           reviewedCount={reviewedShownCount}
                           shownLabelCount={visibleLabels.length}
@@ -1623,9 +1629,11 @@ function App() {
                           devices={devices}
                           onDeviceSelect={(device, daypart) => handleDeviceSelect(device, daypart)}
                           searchValue={searchValue}
-                          selectedDaypart={selectedDaypart}
                           selectedPlacements={selectedPlacementIds}
-                          weekSchedules={scheduleOpen ? effectiveSchedules : undefined}
+                          weekSchedules={effectiveSchedules}
+                          showGaps={scheduleOpen}
+                          selectedDay={labelDay}
+                          isThisWeek={!isDefaultWeekSelected && labelWeekOffset === 0}
                           reviewedIds={reviewedLabelIds}
                           lastOpenedId={lastOpenedLabelId}
                           shownOnDay={shownOnDay}

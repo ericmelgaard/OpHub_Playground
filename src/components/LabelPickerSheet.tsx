@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Device, DeviceWeekSchedule, FilterConfig, MenuItem, Placement } from '../types';
 import { orderedDayparts } from './DaypartSelector';
 import { DayPicker, DaypartPicker } from './WeekScheduleBar';
-import { formatWeekRange } from '../lib/weekSchedule';
+import { formatWeekRange, getWeekStartString } from '../lib/weekSchedule';
 import { SmartLabelGrid } from './SmartLabelGrid';
 import { SmartLabelList } from './SmartLabelList';
 import { SmartLabelFilters } from './SmartLabelFilters';
@@ -298,7 +298,11 @@ export function LabelPickerSheet({
                 searchValue={search}
                 selectedDaypart={daypart}
                 selectedPlacements={placementIds}
+                weekSchedules={weekSchedules}
+                selectedDay={day}
+                isThisWeek={weekStart === getWeekStartString(0)}
                 lastOpenedId={lastOpenedId}
+                shownOnDay={shownOnDay}
               />
             )}
           </div>
