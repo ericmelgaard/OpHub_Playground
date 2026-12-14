@@ -13,14 +13,26 @@ export interface DaypartColor {
 
 const DAYPART_COLORS: Record<string, DaypartColor> = {
   Breakfast: {
-    text: 'text-amber-600 dark:text-amber-400',
-    solid: 'bg-amber-500',
-    dot: 'bg-amber-400',
-    ring: 'ring-amber-400',
-    softBg: 'bg-amber-50 dark:bg-amber-900/20',
-    border: 'border-amber-300 dark:border-amber-700',
-    chip: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-    hex: '#F59E0B',
+    // Coffee brown (`coffee` in tailwind.config.js), not amber: amber means a warning
+    text: 'text-coffee-600 dark:text-coffee-300',
+    solid: 'bg-coffee-500 dark:bg-coffee-400',
+    dot: 'bg-coffee-400',
+    ring: 'ring-coffee-400',
+    softBg: 'bg-coffee-50 dark:bg-coffee-900/20',
+    border: 'border-coffee-300 dark:border-coffee-700',
+    chip: 'bg-coffee-100 dark:bg-coffee-900/40 text-coffee-700 dark:text-coffee-300 border-coffee-200 dark:border-coffee-800',
+    hex: '#8B5A2B',
+  },
+  // A source meal period (Webtrition sends it): olive, between Breakfast's brown and Lunch's emerald
+  Brunch: {
+    text: 'text-olive-600 dark:text-olive-300',
+    solid: 'bg-olive-500 dark:bg-olive-400',
+    dot: 'bg-olive-400',
+    ring: 'ring-olive-400',
+    softBg: 'bg-olive-50 dark:bg-olive-900/20',
+    border: 'border-olive-300 dark:border-olive-700',
+    chip: 'bg-olive-100 dark:bg-olive-900/40 text-olive-700 dark:text-olive-300 border-olive-200 dark:border-olive-800',
+    hex: '#7C7A2E',
   },
   Lunch: {
     text: 'text-emerald-600 dark:text-emerald-400',
@@ -54,7 +66,7 @@ const DAYPART_COLORS: Record<string, DaypartColor> = {
   },
 };
 
-// All Day, Custom, and anything unknown
+// All Day, Custom, and any other daypart a source sends (the default for non-standard ones)
 const NEUTRAL: DaypartColor = {
   text: 'text-gray-600 dark:text-gray-400',
   solid: 'bg-gray-500',

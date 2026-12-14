@@ -189,7 +189,7 @@ function LabelCard({ device, daypart, onClick, highlight, gaps, openDayCount = W
           className={`relative w-full ${config.aspectClass} rounded-lg border-2 ${dpStyle.border} bg-white dark:bg-gray-100 overflow-hidden flex flex-col`}
         >
           {/* Daypart accent bar */}
-          {/* Always the daypart color (Breakfast is amber too); the empty message inside says it's empty */}
+          {/* Always the daypart color; the empty message inside says it's empty */}
           <div className={`h-1.5 ${dpStyle.accent} flex-shrink-0`} />
 
           {isEmpty ? (
