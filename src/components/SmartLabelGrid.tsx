@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { Device, DeviceWeekSchedule, LabelSize } from '../types';
+import { Device, DeviceWeekSchedule, LabelSize, MenuItem } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Wifi, WifiOff } from 'lucide-react';
 import { ReviewedTag } from './ReviewedTag';
@@ -34,6 +34,8 @@ interface SmartLabelGridProps {
   isThisWeek?: boolean;
   // Whether an item shows on a day (the label page's rule), so Off items don't fill a slot
   shownOnDay?: ShownOnDay;
+  // The product behind a scheduled item (by MRN), for the name the label shows
+  productOf?: (mrn: string) => MenuItem | undefined;
   // Labels opened this session (for the selected week, day and daypart)
   reviewedIds?: Set<string>;
   // The label you last opened, so you can find your place on return
@@ -67,6 +69,7 @@ export function SmartLabelGrid({
   reviewedIds,
   lastOpenedId,
   shownOnDay,
+  productOf,
 }: SmartLabelGridProps) {
   const openDays = useOpenDays();
   const filteredDevices = useMemo(
@@ -124,7 +127,7 @@ export function SmartLabelGrid({
               daypart={selectedDaypart}
               onOpen={daypart => onDeviceSelect(device, daypart)}
               highlight={searchValue.trim() !== ''}
-              summaries={summarizePages(device, schedule, selectedDay, openDays, shownOnDay)}
+              summaries={summarizePages(device, schedule, selectedDay, openDays, shownOnDay, productOf)}
               day={selectedDay}
               showLive={showLive}
               gaps={showGaps && scheduleByDevice ? getDeviceGaps(device, schedule, openDays, shownOnDay) : undefined}
@@ -245,7 +248,13 @@ function DaypartRow({ summary, day, picked, live, onOpen }: {
   let detail: ReactNode;
   if (!isEmpty) {
     const first = names.slice(0, 2).join(', ');
-    detail = <span className="text-gray-600 dark:text-gray-400">{first}{names.length > 2 ? ` +${names.length - 2}` : ''}</span>;
+    // The line shows the first two; screen readers get every name
+    detail = (
+      <>
+        <span aria-hidden="true" className="text-gray-600 dark:text-gray-400">{first}{names.length > 2 ? ` +${names.length - 2}` : ''}</span>
+        <span className="sr-only">{names.join(', ')}</span>
+      </>
+    );
   } else if (closed) {
     detail = <span className="text-gray-500 dark:text-gray-400">Closed {dayName}</span>;
   } else {

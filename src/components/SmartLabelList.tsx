@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Device, LabelSize, DeviceWeekSchedule } from '../types';
+import { Device, LabelSize, DeviceWeekSchedule, MenuItem } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Wifi, WifiOff, ChevronRight, Calendar, Tag } from 'lucide-react';
 import { DAY_ABBR } from '../lib/availability';
@@ -8,7 +8,8 @@ import { daypartColor } from '../lib/daypartColors';
 import { filterLabels } from '../lib/labelFilter';
 import { WEEK_ORDER } from '../lib/weekSchedule';
 import { ReviewedTag } from './ReviewedTag';
-import { LabelName } from './RichText';
+import { labelName, labelPrice } from '../lib/labelDisplay';
+import { summarizePages } from '../lib/labelSummary';
 import { deviceName } from '../lib/deviceName';
 import { useOpenDays } from '../lib/siteSettings';
 import { ShownOnDay } from '../lib/scheduleCoverage';
@@ -34,7 +35,11 @@ interface SmartLabelListProps {
   reviewedIds?: Set<string>;
   // The label you last opened, so you can find your place on return
   lastOpenedId?: string | null;
+  // The product behind a scheduled item (by MRN), for the name the label shows
+  productOf?: (mrn: string) => MenuItem | undefined;
 }
+
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const labelSizeLabels: Record<LabelSize, string> = {
   '2-inch': '2"', '3-inch': '3"', '4-inch': '4"', '7-inch': '7"', '11-inch': '11"',
@@ -63,6 +68,7 @@ export function SmartLabelList({
   reviewedIds,
   lastOpenedId,
   shownOnDay,
+  productOf,
 }: SmartLabelListProps) {
   const filteredDevices = useMemo(
     () => filterLabels(devices, searchValue, selectedPlacements),
@@ -136,6 +142,7 @@ export function SmartLabelList({
           reviewed={reviewedIds?.has(device.id) ?? false}
           lastOpened={device.id === lastOpenedId}
           shownOnDay={shownOnDay}
+          productOf={productOf}
         />
       ))}
     </div>
@@ -154,6 +161,7 @@ interface LabelRowProps {
   reviewed: boolean;
   lastOpened: boolean;
   shownOnDay?: ShownOnDay;
+  productOf?: (mrn: string) => MenuItem | undefined;
 }
 
 // closed: no items on a day the site is closed (Site settings → Business days); not a warning
@@ -169,14 +177,20 @@ function mrnsFor(schedule: DeviceWeekSchedule | undefined, daypart: string, dow:
     .join(',');
 }
 
-function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compareToDefault, selectedWeekStart, selectedDay, reviewed, lastOpened, shownOnDay }: LabelRowProps) {
+function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compareToDefault, selectedWeekStart, selectedDay, reviewed, lastOpened, shownOnDay, productOf }: LabelRowProps) {
   const battery = batteryOf(device);
   const BattIcon = battery.icon;
-  const page = device.pages.find(p => p.daypart === daypart);
-  const items = page?.assignedItems ?? [];
-  const isEmpty = items.length === 0;
   const dpColor = daypartColor(daypart).solid;
   const openDays = useOpenDays();
+  // What the page shows on the picked day (or every day), from the week's schedule
+  const day = selectedDay ?? new Date().getDay();
+  const summary = useMemo(
+    () => summarizePages(device, schedule, day, openDays, shownOnDay, productOf).find(s => s.page.daypart === daypart),
+    [device, schedule, day, openDays, shownOnDay, productOf, daypart],
+  );
+  const items = summary?.items ?? [];
+  const isEmpty = items.length === 0;
+  const dayName = day === 'every-day' ? 'every day' : DAY_LONG[day];
 
   const dayStates = useMemo(() => {
     const states = new Map<number, DayState>();
@@ -241,21 +255,35 @@ function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compare
 
       {/* Current daypart items */}
       <div className="min-w-0">
-        {isEmpty ? (
+        {!summary ? (
+          <span className="text-sm text-gray-500 dark:text-gray-400">No {daypart} page</span>
+        ) : isEmpty && summary.closed ? (
+          <span className="text-sm text-gray-500 dark:text-gray-400">Closed {dayName}</span>
+        ) : isEmpty ? (
           <div className="flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5 text-amber-500 flex-shrink-0" />
-            <span className="text-sm text-amber-600 dark:text-amber-400">No items assigned</span>
+            <span className="text-sm text-amber-600 dark:text-amber-400">No items {dayName}</span>
           </div>
         ) : (
           <div className="space-y-0.5">
             {items.slice(0, 3).map(item => (
-              <div key={item.id} className="flex items-center gap-2 text-sm">
-                <span className="text-gray-900 dark:text-gray-100 truncate"><LabelName item={item} /></span>
-                <span className="text-xs text-gray-400 flex-shrink-0">${parseFloat(item.price).toFixed(2)}</span>
+              <div key={item.mrn} className="flex items-center gap-2 text-sm">
+                <span className="text-gray-900 dark:text-gray-100 truncate">{item.item ? labelName(item.item) : item.name.trim()}</span>
+                <span className="text-xs text-gray-400 flex-shrink-0">${(parseFloat(item.item ? labelPrice(item.item) : item.price) || 0).toFixed(2)}</span>
               </div>
             ))}
-            {items.length > 3 && (
-              <span className="text-xs text-gray-400">+{items.length - 3} more</span>
+            {(items.length > 3 || items.length > summary.capacity) && (
+              <span
+                className="text-xs text-gray-400"
+                title={items.length > 3 ? items.slice(3).map(i => (i.item ? labelName(i.item) : i.name.trim())).join(', ') : undefined}
+              >
+                {items.length > 3 && (
+                  <span className="sr-only">{items.slice(3).map(i => (i.item ? labelName(i.item) : i.name.trim())).join(', ')}. </span>
+                )}
+                {items.length > 3 ? `+${items.length - 3} more` : ''}
+                {items.length > 3 && items.length > summary.capacity ? ' · ' : ''}
+                {items.length > summary.capacity ? `${items.length - summary.capacity} waiting` : ''}
+              </span>
             )}
           </div>
         )}

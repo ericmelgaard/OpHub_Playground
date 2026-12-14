@@ -955,6 +955,9 @@ function App() {
   }, [selectedQuickAction, selectedDevice, visibleLabels, workflowDaypart, handleDeviceSelect]);
 
   const labelDayparts = useMemo(() => orderedDayparts(devices), [devices]);
+  // The product behind a scheduled item, so label lists and cards show the label's own name
+  const productByMrn = useMemo(() => new Map(menuItems.map(i => [i.mrn, i])), [menuItems]);
+  const productOf = useCallback((mrn: string) => productByMrn.get(mrn), [productByMrn]);
   const gapsByDay = useMemo(
     () => new Map(weekCoverage.map(c => [c.dayOfWeek, c.gaps])),
     [weekCoverage],
@@ -1621,6 +1624,7 @@ function App() {
                           reviewedIds={reviewedLabelIds}
                           lastOpenedId={lastOpenedLabelId}
                           shownOnDay={shownOnDay}
+                          productOf={productOf}
                         />
                       ) : (
                         <SmartLabelGrid
@@ -1637,6 +1641,7 @@ function App() {
                           reviewedIds={reviewedLabelIds}
                           lastOpenedId={lastOpenedLabelId}
                           shownOnDay={shownOnDay}
+                          productOf={productOf}
                         />
                       )}
                     </div>

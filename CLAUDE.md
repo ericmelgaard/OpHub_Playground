@@ -236,6 +236,20 @@ Reference: `src/components/SiteSettingsPage.tsx`, settings in `src/lib/siteSetti
   muted day tile with "Closed" in place of the dot, gray page counts, and a gray "Closed {day}"
   note instead of the amber empty-page warnings; "Closed" beside the day in day dropdowns.
 
+### Cut-off text → full text on hover (2026-12-14)
+Reference: `src/lib/overflowTitles.ts`, installed once in `src/main.tsx`.
+- **Cut text with CSS** (`truncate`, `line-clamp-*`), never by slicing the string, so the whole text
+  stays in the page for screen readers. Anything with those classes gets a `title` with its full
+  text **only while it's actually cut off**, on mouse hover and on keyboard focus. Nothing to add
+  per component; don't hand-write `title={name}` for that.
+- A `title` written in the markup wins: use one only to say something the text doesn't (the grid
+  card's device ID, a row's full item list).
+- **Lists cut in code** ("first two, +N", "+3 more") put the rest in a `title` for mouse users and
+  in an `sr-only` span for screen readers (the visible short form `aria-hidden` when it repeats
+  them). Reference: the item lines in `SmartLabelGrid.tsx` / `SmartLabelList.tsx`.
+- A `title` isn't enough on its own for accessibility (touch and keyboard users rarely see it):
+  anything that matters must also be reachable another way, like opening the item.
+
 ### IDs → copy button (approved 2026-11-17)
 Component: `CopyButton` (`src/components/CopyButton.tsx`). **Every ID shown in the app has a copy
 icon right after it**: product IDs, source IDs (MRN), device IDs. `size="xs"` in cards and rows,

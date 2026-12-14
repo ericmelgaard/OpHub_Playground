@@ -22,6 +22,22 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 `npm run build` type-checks and builds to `dist/`.
 
+### Showcase week (demo data)
+
+A week schedule that puts every label state on screen (On / Auto / Off days, Not available,
+follows another daypart, one-day items, full / part-full / over-full / empty pages, Choose station,
+closed days). With `npm run dev` running, in the browser console:
+
+```js
+await seedShowcaseWeek()             // this week
+await seedShowcaseWeek('2026-12-20') // another week, by its Sunday
+```
+
+It replaces that week's schedule for every smart label, then reload. It picks products by the days
+the source serves them (`src/lib/showcaseWeek.ts`), so rerun it after a product refresh rather
+than copying an old week forward: copied items the source no longer sends go to Not available.
+Smart Labels → Schedule → Copy week / Paste week reuses a saved one like any other week.
+
 ## How it's put together
 
 - React + TypeScript + Vite, Tailwind CSS, shadcn/ui (`src/components/ui/`), Lucide icons.

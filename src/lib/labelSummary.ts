@@ -8,7 +8,7 @@ import { ShownOnDay, WEEK_DAYS } from './scheduleCoverage';
 export interface PageSummary {
   page: DevicePage;
   // Items showing, in page order (an item on Every day must show on all 7 days)
-  items: { mrn: string; name: string; item?: MenuItem }[];
+  items: { mrn: string; name: string; price: string; item?: MenuItem }[];
   // How many fit on the page (the rest wait)
   shown: number;
   capacity: number;
@@ -22,13 +22,16 @@ export function summarizePages(
   day: number | 'every-day',
   openDays: number[],
   shownOnDay?: ShownOnDay,
+  // The product behind a scheduled item, so the label's own name (display name, variant) shows
+  productOf?: (mrn: string) => MenuItem | undefined,
 ): PageSummary[] {
   return device.pages.map(page => {
     const byMrn = new Map(page.assignedItems.map(i => [i.mrn, i]));
+    const product = (mrn: string) => productOf?.(mrn) ?? byMrn.get(mrn);
     let items: PageSummary['items'];
     if (!schedule) {
       // No schedule loaded for this label: what's assigned to the page
-      items = page.assignedItems.map(i => ({ mrn: i.mrn, name: i.name, item: i }));
+      items = page.assignedItems.map(i => ({ mrn: i.mrn, name: i.name, price: i.price, item: i }));
     } else {
       const rows = (schedule.items ?? [])
         .filter(r => r.daypart === page.daypart)
@@ -44,7 +47,7 @@ export function summarizePages(
         const shows = day === 'every-day'
           ? WEEK_DAYS.every(d => showsOn(r.menuItemMrn, d))
           : showsOn(r.menuItemMrn, day);
-        if (shows) items.push({ mrn: r.menuItemMrn, name: r.menuItemName, item: byMrn.get(r.menuItemMrn) });
+        if (shows) items.push({ mrn: r.menuItemMrn, name: r.menuItemName, price: r.menuItemPrice, item: product(r.menuItemMrn) });
       }
     }
     const capacity = page.displayCapacity;

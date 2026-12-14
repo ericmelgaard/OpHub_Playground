@@ -90,10 +90,13 @@ async function loadDeviceNames(): Promise<void> {
   mockDevices.forEach(d => { d.displayName = names.get(d.id) ?? null; });
 }
 
+// Every row sends every optional column: a batch whose rows have different keys is inserted with
+// nulls for the missing ones, and a null state fails the insert (then the retry drops state from
+// every row, so On and hidden rows came back as Auto).
 const optionalColumns = (i: { followsDaypart?: string | null; variant?: PlacedVariant | null; state?: ScheduledState }) => ({
-  ...(i.followsDaypart ? { follows_daypart: i.followsDaypart } : {}),
-  ...(i.variant ? { variant: i.variant } : {}),
-  ...(i.state && i.state !== 'auto' ? { state: i.state } : {}),
+  follows_daypart: i.followsDaypart ?? null,
+  variant: i.variant ?? null,
+  state: i.state ?? 'auto',
 });
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
