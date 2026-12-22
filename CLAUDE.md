@@ -450,6 +450,8 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   shown on the grid and on a label page when other labels have changes.
 - Pending changes survive stepping between labels and returning to the grid. Leaving Smart
   Labels (or the page) with pending changes asks first: Keep editing / Discard and leave / Save and leave.
+  **Changing location from the header asks the same** (2026-12-22, `guardLeave()` in `App.tsx`):
+  pending changes belong to this location's labels. Leaving closes the open label, then changes location.
 - **Auto Fill** (per page) is its own deliberate action, top right of Available Items: pick one or
   more stations, then confirm ("Add 12 items"). It adds those stations' items for the daypart to
   the page list (teal "Auto" tag), where they're ordered and turned on/off like any item. The

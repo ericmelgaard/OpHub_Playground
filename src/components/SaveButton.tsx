@@ -27,11 +27,13 @@ interface SaveButtonProps {
   form?: string;
   // Footer of a sheet: taller touch target and full width
   block?: boolean;
+  // Touch-size targets (44px tall, a 44px-wide chevron): headers used on tablets (TRIAL 2026-12-22)
+  touch?: boolean;
 }
 
-export function SaveButton({ count, saving = false, onSave, onReview, onDiscard, noun = 'change', form, block = false }: SaveButtonProps) {
+export function SaveButton({ count, saving = false, onSave, onReview, onDiscard, noun = 'change', form, block = false, touch = false }: SaveButtonProps) {
   const none = count === 0;
-  const height = block ? 'h-11' : 'h-9';
+  const height = block || touch ? 'h-11' : 'h-9';
   return (
     <div className={`flex items-stretch ${block ? 'flex-1' : ''}`}>
       <Button
@@ -40,7 +42,7 @@ export function SaveButton({ count, saving = false, onSave, onReview, onDiscard,
         onClick={form ? undefined : onSave}
         disabled={saving || none}
         title={none ? 'No changes to save' : `${plural(count, noun)}. Save applies them.`}
-        className={`${height} ${block ? 'flex-1' : ''} rounded-r-none gap-1.5 px-3`}
+        className={`${height} ${block ? 'flex-1' : ''} rounded-r-none gap-1.5 ${touch ? 'px-4' : 'px-3'}`}
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
         <span className={block ? '' : 'hidden sm:inline'}>{saving ? 'Saving…' : 'Save'}</span>
@@ -56,7 +58,7 @@ export function SaveButton({ count, saving = false, onSave, onReview, onDiscard,
             type="button"
             disabled={saving || none}
             aria-label="Save options"
-            className={`${height} rounded-l-none px-2 border-l border-white/30`}
+            className={`${height} rounded-l-none border-l border-white/30 ${touch ? 'w-11 px-0' : 'px-2'}`}
           >
             <ChevronDown className="h-4 w-4" />
           </Button>

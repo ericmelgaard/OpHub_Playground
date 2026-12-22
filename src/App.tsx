@@ -839,7 +839,8 @@ function App() {
 
   // Leaving Smart Labels (or the page) with pending changes asks first
   const pendingSummary = usePendingSummary();
-  const [leaveTarget, setLeaveTarget] = useState<QuickActionType | null>(null);
+  // What to do after "Discard and leave" / "Save and leave": switch screens or change location
+  const [leaveTarget, setLeaveTarget] = useState<(() => void) | null>(null);
   useEffect(() => {
     if (pendingSummary.count === 0) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -1083,11 +1084,21 @@ function App() {
   // Pending changes stay while you move around Smart Labels; leaving asks first
   const handleQuickActionSelect = useCallback((action: QuickActionType) => {
     if (action !== selectedQuickAction && hasPendingChanges()) {
-      setLeaveTarget(action);
+      setLeaveTarget(() => () => switchQuickAction(action));
       return;
     }
     switchQuickAction(action);
   }, [selectedQuickAction, switchQuickAction]);
+
+  // Changing location from the header asks first too: pending changes belong to this
+  // location's labels. With none, it goes straight through.
+  const guardLeave = <A extends unknown[]>(go: (...args: A) => void) => (...args: A) => {
+    if (hasPendingChanges()) {
+      setLeaveTarget(() => () => go(...args));
+      return;
+    }
+    go(...args);
+  };
 
   // User guide → Show me: open the screen an update is about, then point at the spot.
   // Switching pages can ask about pending changes first, so the rest waits for the page.
@@ -1341,7 +1352,7 @@ function App() {
           onExpandCompany={setExpandedCompany}
           isMultiDomainUser={isMultiDomainUser}
           selectedSecondaryDomain={selectedSecondaryDomain}
-          onResetLocation={() => {
+          onResetLocation={guardLeave(() => {
             setSelectedConcept(null);
             setSelectedCompany(null);
             setSelectedStore(null);
@@ -1349,9 +1360,9 @@ function App() {
             setExpandedCompany(null);
             setLocationChangeInfo({ label: 'WAND', path: [] });
             setLocationChangeTrigger(t => t + 1);
-          }}
+          })}
           loadingLocations={loadingLocations}
-          onSelectConcept={(id) => {
+          onSelectConcept={guardLeave((id: string) => {
             setSelectedConcept(id);
             setSelectedCompany(null);
             setSelectedStore(null);
@@ -1360,8 +1371,8 @@ function App() {
             const c = concepts.find(c => c.id === id);
             setLocationChangeInfo({ label: c?.name || 'Concept', path: [] });
             setLocationChangeTrigger(t => t + 1);
-          }}
-          onSelectCompany={(id) => {
+          })}
+          onSelectCompany={guardLeave((id: string) => {
             setSelectedCompany(id);
             setSelectedStore(null);
             setExpandedCompany(id);
@@ -1369,15 +1380,15 @@ function App() {
             const cName = concepts.find(c => c.id === selectedConcept)?.name || '';
             setLocationChangeInfo({ label: cName, path: [co?.name || 'Company'] });
             setLocationChangeTrigger(t => t + 1);
-          }}
-          onSelectStore={(id) => {
+          })}
+          onSelectStore={guardLeave((id: string) => {
             setSelectedStore(id);
             const s = stores.find(s => s.id === id);
             const cName = concepts.find(c => c.id === selectedConcept)?.name || '';
             setLocationChangeInfo({ label: cName, path: [s?.name || 'Store'] });
             setLocationChangeTrigger(t => t + 1);
-          }}
-          onSelectOtherStore={(storeId) => {
+          })}
+          onSelectOtherStore={guardLeave((storeId: string) => {
             const s = stores.find(s => s.id === storeId);
             const co = companies.find(c => c.id === s?.companyId);
             const con = concepts.find(c => c.id === co?.conceptId);
@@ -1388,8 +1399,8 @@ function App() {
             setExpandedCompany(co?.id || null);
             setLocationChangeInfo({ label: con?.name || 'Concept', path: [s?.name || 'Store'] });
             setLocationChangeTrigger(t => t + 1);
-          }}
-          onSelectOtherConcept={(conceptId) => {
+          })}
+          onSelectOtherConcept={guardLeave((conceptId: string) => {
             if (selectedSecondaryDomain && conceptId === selectedSecondaryDomain.concept.id) {
               setSelectedConcept(conceptId);
               setSelectedCompany(null);
@@ -1399,8 +1410,8 @@ function App() {
               setLocationChangeInfo({ label: selectedSecondaryDomain.concept.name, path: [] });
               setLocationChangeTrigger(t => t + 1);
             }
-          }}
-          onSelectOtherCompany={(companyId) => {
+          })}
+          onSelectOtherCompany={guardLeave((companyId: string) => {
             if (selectedSecondaryDomain) {
               const co = selectedSecondaryDomain.companies.find(c => c.id === companyId);
               if (co) {
@@ -1413,7 +1424,7 @@ function App() {
                 setLocationChangeTrigger(t => t + 1);
               }
             }
-          }}
+          })}
         />
 
         <Sidebar
@@ -1844,12 +1855,12 @@ function App() {
           leaving={leaveTarget && {
             onStay: () => setLeaveTarget(null),
             onLeave: () => {
-              const target = leaveTarget;
+              const go = leaveTarget;
               setLeaveTarget(null);
               setShowDeviceWorkflow(false);
               setSelectedDevice(null);
               setLabelFromPicker(false);
-              switchQuickAction(target);
+              go();
             },
           }}
         />

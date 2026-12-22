@@ -25,12 +25,13 @@ function applyAction(_summary: PendingSummary) {
 }
 
 // Pending changes on one label: Save, review, or discard (label page header)
-export function PendingChangesButton({ deviceId }: { deviceId: string }) {
+export function PendingChangesButton({ deviceId, touch = false }: { deviceId: string; touch?: boolean }) {
   const summary = usePendingSummary([deviceId]);
   return (
     <SaveButton
       count={summary.count}
       saving={summary.applying}
+      touch={touch}
       noun="pending change"
       onSave={() => applyPendingChanges([deviceId])}
       onReview={() => openPendingSheet({ mode: 'review', deviceIds: [deviceId] })}
