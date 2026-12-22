@@ -482,25 +482,37 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     no days of its own: it uses every day the source offers it and shows "follows Lunch"
     (`localDaypartSource()`).
   - Custom products list under each daypart they're ticked for, Off / On (no source days).
-  - All dayparts editor: adding goes to every daypart the product is offered at; each page follows
-    its own daypart.
+  - All pages editor: adding follows the page-by-page rule below.
 - **The label preview shows one real screen** (`src/components/LabelAnchor.tsx`): one daypart, one
   day. **Every day** previews the **everyday menu** — items on all 7 days, in page order, cut to
   capacity (`isOfferedEveryDay()`; "showing" counts and statuses use the same rule). Items on some
   days only stay in the list with a gray **Some days** tag and "Pick a day to see it"; with none on
-  every day the preview says "Nothing shows every day". **All dayparts** has no preview: it shows
-  "Pick a daypart to preview" with a button per daypart (the live one marked). A label with only
-  one daypart has no All dayparts choice and always opens on its page.
-- **Every day and All dayparts mirror each other** on a label page: Every day edits one daypart
-  across the week; **All dayparts** edits the day (or week) in scope across every daypart
+  every day the preview says "Nothing shows every day". **All pages** has no preview: it shows
+  "Pick a page to preview" with a button per page (the live one marked). A label with only
+  one page has no All pages choice and always opens on its page.
+- **Every day and All pages mirror each other** on a label page (renamed from All dayparts
+  2026-12-22: a label holds pages, and a page's daypart is its setting): Every day edits one page
+  across the week; **All pages** edits the day (or week) in scope across every page
   (`src/components/AllDaypartsEditor.tsx`). It lists each item on the label once (offered that
-  day in any daypart; the rest under "Not available"), in daypart order then each item's place.
-  Daypart chips show where it is (tap to open that daypart) and dashed `+ Lunch` chips add it to
-  one more. Adding from Available Items goes to every daypart the product is offered at that
-  isn't already holding it. Off / On (Auto) applies to every daypart it's on (Mixed when they
-  differ). Removing asks first ("Remove from 3"). A capacity strip at the top ("Lunch 3 of 4 ·
-  1 open", amber when empty) opens a daypart. **Reorder, substitutions, Auto Fill and Clear page
-  stay inside one daypart** — they belong to that daypart's list.
+  day on any page; the rest under "Not available"), in daypart order then each item's place.
+  Page chips show where it is (tap to open that page) and dashed `+ Lunch` chips add it to
+  one more. Off / On (Auto) applies to every page it's on (Mixed when they differ). Removing asks
+  first ("Remove from 3"). A capacity strip at the top ("Lunch 3 of 4 · 1 open", amber when
+  empty) opens a page. **Reorder, substitutions, Auto Fill and Clear page stay inside one page**
+  — they belong to that page's list.
+  - **Adding, page by page (2026-12-22)** (`targetsFor()`): (1) the page's daypart serves the
+    product → on it as usual (Auto follows that daypart); (2) the product comes from a source
+    daypart with **no page on this label** (All Day, Salad Bar) → on it, **following that
+    daypart** ("Follows Salad Bar", its days); (3) it belongs only to dayparts that have their own
+    page (Lunch-only, with a Lunch page) → left off, so it never shows at the wrong meal. Custom
+    products never follow a daypart. Pages already holding it are skipped.
+  - **One add, one question at most** (`addToPages()` in `DeviceSettingsModal.tsx`): the daypart
+    is already settled, so the station chooser opens only when that daypart has several stations,
+    once per daypart for all its pages, never once per page. The dashed `+ Lunch` chips do the same.
+  - Available Items has a daypart choice (`DaypartFilter`): **Dayparts on this label** (default:
+    products some page's daypart serves) or any daypart in the product data, pageless ones marked
+    "· no page". Picking a pageless daypart is how its products go on every page. Rows say where
+    they'd go ("All 3 pages · follows Salad Bar").
 - **Day availability (Off / Auto / On)** on a label page is per day of the week being edited
   (`src/lib/labelDisplay.ts`). Auto follows the product's days; On adds the day for this label,
   Off removes it. It never means priority — drag order does. "Every day" sets all 7 days and shows

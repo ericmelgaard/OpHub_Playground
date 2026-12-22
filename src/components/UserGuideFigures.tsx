@@ -50,7 +50,7 @@ function DaysFigure() {
 
 function EveryDayFigure() {
   return (
-    <Figure caption="In All dayparts, chips show where the item is. Tap a dashed chip to add it to one more daypart.">
+    <Figure caption="In All pages, chips show where the item is. Tap a dashed chip to add it to one more page.">
       <div className="rounded-lg border border-gray-100 dark:border-gray-700/50 bg-white dark:bg-gray-800 px-3 py-2.5">
         <p className="flex items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-white">
           <span className="truncate">Blueberry pancakes</span>

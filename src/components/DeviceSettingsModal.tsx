@@ -149,11 +149,13 @@ export function DeviceSettingsModal({
   const [choosing, setChoosing] = useState<{
     target: Device; product: MenuItem; pageId: string; daypart: string; pageDaypart: string;
     mode: 'add' | 'fix'; current?: PlacedVariant | null;
+    // All pages: one choice for several pages (each keeps its own daypart for the follow link)
+    group?: { pageId: string; pageDaypart: string }[];
   }[]>([]);
 
   useEffect(() => { setInternalDaypart(selectedDaypart); }, [selectedDaypart]);
 
-  // A label with one daypart has no All dayparts: it's always on that page
+  // A label with one page has no All pages: it's always on that page
   const onlyDaypart = selectedDeviceSettings?.pages.length === 1 ? selectedDeviceSettings.pages[0].daypart : null;
   const activeDaypart = onlyDaypart ?? internalDaypart ?? selectedDaypart;
 
@@ -295,7 +297,7 @@ export function DeviceSettingsModal({
   // that daypart's days: a Brunch item on the Breakfast page is Auto on Brunch's days.
   // Custom products have no days to follow, so they're On, not Auto, for the days they're added
   // to (or Auto would leave them hidden). So are products from another daypart added from
-  // All dayparts, which has no daypart to follow.
+  // All pages, which has no daypart to follow.
   // The Default Week can't hold day settings, so there it always follows the product.
   // Turn a day back on for an item already on the page: Auto when its source offers that day, else On
   const dayBackState = (item: MenuItem, daypart: string, day: number): DisplayToggle =>
@@ -317,6 +319,37 @@ export function DeviceSettingsModal({
     if (pick.kind === 'none') commitAdd(target, product, pageId, fromDaypart);
     else if (pick.kind === 'inferred') commitAdd(target, { ...product, variant: pick.variant }, pageId, fromDaypart);
     else setChoosing(q => [...q, { target, product, pageId, daypart, pageDaypart: page.daypart, mode: 'add' }]);
+  };
+
+  // All pages: one add across several pages. The daypart each page takes it from is already
+  // settled (its own, or the pageless one picked), so the station is asked at most once per
+  // daypart, never once per page.
+  const addToPages = (target: Device, product: MenuItem, adds: { pageId: string; follows?: string }[]) => {
+    if (!onInlineAddItems) return;
+    const groups = new Map<string, { pageId: string; pageDaypart: string; follows?: string }[]>();
+    for (const a of adds) {
+      const page = target.pages.find(p => p.id === a.pageId);
+      if (!page) continue;
+      // Already on the page or custom: nothing to choose
+      if (isCustomItem(product) || page.assignedItems.some(i => i.id === product.id)) {
+        commitAdd(target, product, a.pageId, a.follows);
+        continue;
+      }
+      const dp = a.follows || page.daypart;
+      groups.set(dp, [...(groups.get(dp) ?? []), { pageId: a.pageId, pageDaypart: page.daypart, follows: a.follows }]);
+    }
+    for (const [dp, list] of groups) {
+      const pick = pickVariant(product, dp);
+      if (pick.kind === 'choose') {
+        setChoosing(q => [...q, {
+          target, product, pageId: list[0].pageId, daypart: dp, pageDaypart: list[0].pageDaypart, mode: 'add',
+          group: list.map(({ pageId, pageDaypart }) => ({ pageId, pageDaypart })),
+        }]);
+        continue;
+      }
+      const item = pick.kind === 'inferred' ? { ...product, variant: pick.variant } : product;
+      list.forEach(a => commitAdd(target, item, a.pageId, a.follows));
+    }
   };
 
   const commitAdd = (target: Device, product: MenuItem, pageId: string, fromDaypart?: string) => {
@@ -1190,7 +1223,7 @@ export function DeviceSettingsModal({
             </div>
           </DragDropContext>
         ) : (
-          /* All dayparts: every item on the label for the day in scope; changes apply to each daypart it's on */
+          /* All pages: every item on the label for the day in scope; changes apply to each page it's on */
           <AllDaypartsEditor
             device={device}
             selectedDay={selectedDay}
@@ -1199,7 +1232,8 @@ export function DeviceSettingsModal({
             substitutionMap={substitutionMap}
             dayOverridesLocked={dayOverridesLocked}
             initialSearch={initialItemSearch}
-            onAdd={onInlineAddItems ? (item, pageId) => addToPage(device, item, pageId) : undefined}
+            onAdd={onInlineAddItems ? (item, pageId, follows) => addToPage(device, item, pageId, follows) : undefined}
+            onAddToPages={onInlineAddItems ? (item, adds) => addToPages(device, item, adds) : undefined}
             onRemove={(itemId, pageId) => {
               if (onInlineRemoveItems) onInlineRemoveItems(device, [itemId], pageId);
               else removeItemFromDevice(itemId, device.id, pageId);
@@ -1312,7 +1346,9 @@ export function DeviceSettingsModal({
           onPick={(variant, daypart) => {
             const c = choosing[0];
             const follows = daypart !== c.pageDaypart ? daypart : null;
-            if (c.mode === 'add') commitAdd(c.target, { ...c.product, variant }, c.pageId, follows ?? undefined);
+            if (c.group) c.group.forEach(g =>
+              commitAdd(c.target, { ...c.product, variant }, g.pageId, daypart !== g.pageDaypart ? daypart : undefined));
+            else if (c.mode === 'add') commitAdd(c.target, { ...c.product, variant }, c.pageId, follows ?? undefined);
             else onSetItemVariant?.(c.target, c.pageId, c.product.id, variant, follows);
             setChoosing(q => q.slice(1));
           }}

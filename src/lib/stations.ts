@@ -73,7 +73,7 @@ export function autoFillCandidates(
 }
 
 // Older custom products with no dayparts stored are offered at each one; shown as this.
-// (Not a daypart, and not the label page's "All dayparts" view.)
+// (Not a daypart, and not the label page's "All pages" view.)
 export const ALL_DAYPARTS = 'Every daypart';
 
 // The dayparts a product may be offered at; empty (older custom products) means every daypart

@@ -37,6 +37,14 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-22-all-pages',
+    date: '2026-12-22',
+    title: 'All dayparts is now All pages',
+    text: 'On a label, All pages (was All dayparts) changes every page at once. To put an item from a daypart with no page on this label, like All Day or Salad Bar, on every page: open All pages, pick that daypart above Available Items and tap +. Each page shows it on that daypart\'s days.',
+    section: 'every-day',
+    showMe: { open: 'label', target: 'all-dayparts', note: 'Open All pages, then pick a daypart like Salad Bar to add its items to every page.' },
+  },
+  {
     id: '2026-12-14-label-cards-dayparts',
     date: '2026-12-14',
     title: 'Label cards show every daypart',
@@ -260,16 +268,17 @@ export const GUIDE_SECTIONS: GuideSection[] = [
   },
   {
     id: 'every-day',
-    title: 'Every day and All dayparts',
+    title: 'Every day and All pages',
     icon: 'every',
     figure: 'every-day',
     entries: [
       { term: 'Every day', text: 'Changes one daypart for the whole week. The preview shows the everyday menu: the items on all 7 days.' },
       { term: 'Some days', text: 'Items that show on some days only are tagged "Some days". Pick one of their days to see them in the preview.' },
-      { term: 'All dayparts', text: 'Changes the day you picked across every daypart. Each item is listed once, with a chip for each daypart it\'s on.' },
-      { term: 'Add to more dayparts', text: 'Tap a dashed chip like "+ Lunch" to add the item there too. Tap a daypart chip to open that page.' },
-      { term: 'Preview', text: 'A label shows one daypart at a time, so with All dayparts picked, choose a daypart to preview.' },
-      { term: 'Stays on one page', text: 'Ordering, substitutions, Auto Fill and Clear page work on one daypart at a time.' },
+      { term: 'All pages', text: 'Changes the day you picked across every page on the label. Each item is listed once, with a chip for each page it\'s on.' },
+      { term: 'Add to every page', text: 'Adding an item puts it on every page whose daypart serves it. To put an item from a daypart with no page here (like All Day or Salad Bar) on every page, pick that daypart above Available Items: it goes on each page and follows that daypart\'s days. Items that belong to another page\'s daypart stay off, so nothing shows at the wrong meal.' },
+      { term: 'Add to more pages', text: 'Tap a dashed chip like "+ Lunch" to add the item there too. Tap a page chip to open that page.' },
+      { term: 'Preview', text: 'A label shows one page at a time, so with All pages picked, choose a page to preview.' },
+      { term: 'Stays on one page', text: 'Ordering, substitutions, Auto Fill and Clear page work on one page at a time.' },
     ],
   },
   {

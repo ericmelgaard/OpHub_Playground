@@ -122,6 +122,10 @@ export function DeviceFirstWorkflow({
       return d && preSelectedDevice ? { ...d, displayName: preSelectedDevice.displayName } : d;
     }
   );
+  // The latest label, for edits that come in back to back before a re-render (All pages adds
+  // to every page in one tap): each builds on the one before instead of the last render's copy
+  const optimisticRef = useRef(optimisticDevice);
+  optimisticRef.current = optimisticDevice;
   const [selectedDaypart, setSelectedDaypartState] = useState<string | null>(preSelectedDaypart);
   const setSelectedDaypart = useCallback((daypart: string | null) => {
     setSelectedDaypartState(daypart);
@@ -255,7 +259,7 @@ export function DeviceFirstWorkflow({
   const handleInlineAddItems = async (_device: Device, items: MenuItem[], pageId: string, note?: string) => {
     if (!optimisticDevice || items.length === 0) return;
 
-    const updatedDevice: Device = JSON.parse(JSON.stringify(optimisticDevice));
+    const updatedDevice: Device = JSON.parse(JSON.stringify(optimisticRef.current));
     const page = updatedDevice.pages.find(p => p.id === pageId);
     if (!page) return;
 
@@ -271,6 +275,7 @@ export function DeviceFirstWorkflow({
       }
     });
 
+    optimisticRef.current = updatedDevice;
     setOptimisticDevice(updatedDevice);
     setRecentlyAddedItemIds(new Set(newItems.map(i => i.id)));
 
@@ -293,7 +298,7 @@ export function DeviceFirstWorkflow({
   const handleInlineRemoveItems = async (device: Device, itemIds: number[], pageId: string) => {
     if (!optimisticDevice || itemIds.length === 0) return;
 
-    const updatedDevice: Device = JSON.parse(JSON.stringify(optimisticDevice));
+    const updatedDevice: Device = JSON.parse(JSON.stringify(optimisticRef.current));
     const page = updatedDevice.pages.find(p => p.id === pageId);
     if (!page) return;
 
@@ -311,6 +316,7 @@ export function DeviceFirstWorkflow({
       }
     });
 
+    optimisticRef.current = updatedDevice;
     setOptimisticDevice(updatedDevice);
 
     try {
@@ -333,7 +339,7 @@ export function DeviceFirstWorkflow({
   // items it added from stations no longer picked. One update, so adds and removes don't race.
   const handleSetAutoFill = (pageId: string, stations: string[]) => {
     if (!optimisticDevice) return;
-    const updatedDevice: Device = clone(optimisticDevice);
+    const updatedDevice: Device = clone(optimisticRef.current!);
     const page = updatedDevice.pages.find(p => p.id === pageId);
     if (!page) return;
 
@@ -365,6 +371,7 @@ export function DeviceFirstWorkflow({
       ...toAdd.filter(i => !updatedDevice.assignedItems.some(a => a.id === i.id)),
     ];
 
+    optimisticRef.current = updatedDevice;
     setOptimisticDevice(updatedDevice);
     setRecentlyAddedItemIds(new Set(toAdd.map(i => i.id)));
     setTimeout(() => setRecentlyAddedItemIds(new Set()), 2000);
@@ -419,12 +426,13 @@ export function DeviceFirstWorkflow({
   // Names the variant (station + daypart, portion) an item on a page stands for
   const handleSetItemVariant = (device: Device, pageId: string, itemId: number, variant: PlacedVariant, followsDaypart: string | null) => {
     if (!optimisticDevice || !onSetItemVariant) return;
-    const updated: Device = JSON.parse(JSON.stringify(optimisticDevice));
+    const updated: Device = JSON.parse(JSON.stringify(optimisticRef.current));
     const page = updated.pages.find(p => p.id === pageId);
     const item = page?.assignedItems.find(i => i.id === itemId);
     if (!page || !item) return;
     item.variant = variant;
     item.followsDaypart = followsDaypart;
+    optimisticRef.current = updated;
     setOptimisticDevice(updated);
     onSetItemVariant(device, pageId, item, variant, followsDaypart);
   };
@@ -450,13 +458,14 @@ export function DeviceFirstWorkflow({
   const handleReorderItems = async (deviceId: string, pageId: string, startIndex: number, endIndex: number) => {
     if (!optimisticDevice) return;
 
-    const updatedDevice: Device = JSON.parse(JSON.stringify(optimisticDevice));
+    const updatedDevice: Device = JSON.parse(JSON.stringify(optimisticRef.current));
     const page = updatedDevice.pages.find(p => p.id === pageId);
     if (!page) return;
 
     const [removed] = page.itemOrder.splice(startIndex, 1);
     page.itemOrder.splice(endIndex, 0, removed);
 
+    optimisticRef.current = updatedDevice;
     setOptimisticDevice(updatedDevice);
 
     try {

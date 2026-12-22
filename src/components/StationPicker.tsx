@@ -256,17 +256,23 @@ export interface DaypartOption {
 
 // Which daypart's products Available Items lists. Starts on the page's daypart; another one
 // (the source's "Brunch" while working on Lunch) is a deliberate choice
-export function DaypartFilter({ options, value, pageDaypart, onChange, triggerClassName }: {
+export function DaypartFilter({ options, value, pageDaypart, pageLabel, note, onChange, triggerClassName }: {
   options: DaypartOption[];
   // The daypart listed; null = none picked yet
   value: string | null;
   pageDaypart: string;
+  // Shown for the page's own choice instead of its daypart (All pages: "Dayparts on this label")
+  pageLabel?: string;
+  // Footer line under the choices
+  note?: string;
   onChange: (value: string) => void;
   triggerClassName: string;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value);
-  const label = value === null ? 'Pick a daypart' : value === pageDaypart ? pageDaypart : `From ${current?.label ?? value}`;
+  const label = value === null ? 'Pick a daypart'
+    : value === pageDaypart ? (pageLabel ?? pageDaypart)
+    : `From ${current?.value ?? value}`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -285,7 +291,7 @@ export function DaypartFilter({ options, value, pageDaypart, onChange, triggerCl
           {options.map(o => (
             <StationRow
               key={o.value || 'all'}
-              label={o.value === pageDaypart ? `${o.label} (this page)` : o.label}
+              label={o.value === pageDaypart && !pageLabel ? `${o.label} (this page)` : o.label}
               count={o.count}
               selected={o.value === value}
               multiple={false}
@@ -294,7 +300,7 @@ export function DaypartFilter({ options, value, pageDaypart, onChange, triggerCl
           ))}
         </div>
         <p className="px-3 py-1.5 border-t border-gray-200 dark:border-gray-700 text-[11px] text-gray-500 dark:text-gray-400">
-          Items added from another daypart follow its days
+          {note ?? 'Items added from another daypart follow its days'}
         </p>
       </PopoverContent>
     </Popover>

@@ -73,7 +73,7 @@ export function LabelAnchor({
   const isAll = activeDaypart === null;
   const shownFor = (page: DevicePage, d: number | null) => getShownItems(page, d, toggles[page.id], substitutionMap);
 
-  // The label shows one daypart at a time, so All dayparts has nothing to preview
+  // The label shows one daypart at a time, so All pages has nothing to preview
   const livePage = device.pages.find(isPageLiveNow);
   const previewPage = isAll ? null : device.pages.find(p => p.daypart === activeDaypart) ?? device.pages[0];
   if (device.pages.length === 0) return null;
@@ -107,18 +107,18 @@ export function LabelAnchor({
 
   return (
     <aside className="grid grid-cols-1 sm:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:flex lg:flex-col gap-x-5 gap-y-3 lg:gap-4 p-4 lg:w-[360px] flex-shrink-0 lg:overflow-y-auto scrollbar-thin bg-gray-50 dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-slate-800">
-      {/* The label: one daypart at a time, so All dayparts asks for one */}
+      {/* The label: one daypart at a time, so All pages asks for one */}
       {isAll || !previewPage ? (
         <div className="flex flex-col gap-2 sm:row-span-2">
           <div className="flex items-center gap-2 min-h-[22px]">
             <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-              All dayparts · {day === null ? 'Every day' : DAY_LONG[day]}
+              All pages · {day === null ? 'Every day' : DAY_LONG[day]}
             </span>
           </div>
           <div className="p-2.5 rounded-2xl border-2 border-dashed border-gray-300 dark:border-slate-700">
             <div className={`${ASPECT[device.labelSize]} w-full flex flex-col items-center justify-center gap-1.5 px-3 text-center`}>
-              <p className="text-sm font-medium text-gray-800 dark:text-slate-200">Pick a daypart to preview</p>
-              <p className="text-xs text-gray-500 dark:text-slate-400">The label shows one daypart at a time.</p>
+              <p className="text-sm font-medium text-gray-800 dark:text-slate-200">Pick a page to preview</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">The label shows one page at a time.</p>
               <div className="flex flex-wrap justify-center gap-1.5 mt-1">
                 {device.pages.map(p => (
                   <button
@@ -222,7 +222,7 @@ export function LabelAnchor({
       {/* Pages */}
       <div className="flex flex-col gap-1.5 min-w-0">
         <span className="text-[11px] font-semibold tracking-wider uppercase text-gray-500 dark:text-slate-400">Pages on this label</span>
-        {/* All dayparts spans every page, so it sits above them as one long button (like Every day) */}
+        {/* All pages spans every page, so it sits above them as one long button (like Every day) */}
         {showAllTile && (
           <button
             onClick={() => onSelectDaypart(null)}
@@ -231,7 +231,7 @@ export function LabelAnchor({
             className={`h-10 flex items-center justify-center gap-2 rounded-xl border-2 transition-colors ${tileState(isAll)}`}
           >
             <Layers className={`h-4 w-4 ${isAll ? 'text-sky-600 dark:text-sky-300' : 'text-gray-500 dark:text-slate-400'}`} />
-            <span className="text-sm font-semibold text-gray-900 dark:text-white">All dayparts</span>
+            <span className="text-sm font-semibold text-gray-900 dark:text-white">All pages</span>
             <span className="text-xs text-gray-500 dark:text-slate-400">{device.pages.length} pages</span>
           </button>
         )}
