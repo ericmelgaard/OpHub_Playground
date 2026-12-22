@@ -45,7 +45,7 @@ export function SiteSettingsPage({ settings, onSave, onClose }: SiteSettingsPage
   const closed = WEEK_ORDER.filter(d => !openDays.includes(d));
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-gray-50 dark:bg-gray-900" role="dialog" aria-modal="true" aria-label="Site settings">
+    <div className="fixed inset-x-0 top-16 bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-900" role="dialog" aria-modal="true" aria-label="Site settings">
       <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 safe-area-top">
         <div className="flex items-center gap-3 min-w-0">
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="-ml-2 h-9 w-9 text-gray-500 dark:text-gray-400">

@@ -52,6 +52,18 @@ Reference: `src/components/Navigation.tsx` and `src/components/Sidebar.tsx`; Stu
   (opens the full location selector), then grouped links with the sky selected style
   (`bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300`), then a footer.
 
+### Layers → the header bar stays on top of pages (2026-12-22)
+The header bar and its menus are never hidden by a page. Layers, bottom to top:
+- **Full-screen pages** (an open label, product edit, Site settings, Choose a label, device and
+  group details): `fixed inset-x-0 top-16 bottom-0 z-40`, under the header, never `inset-0`.
+- **Header bar** `z-[45]`, so its menus (location quick switch, alerts, gear) open over any page.
+- **Side panel** (`Sidebar.tsx`) backdrop `z-[46]`, panel `z-[47]`: it covers the header by design.
+- **Sheets and dialogs** (`z-50` and up, with a `bg-black/40` backdrop) cover everything,
+  header included, until closed. The mobile Filters panel starts under the header (`top-16`).
+- A page is its own layer, so a dialog opened inside one would sit under the header. **Render
+  those with `createPortal(…, document.body)`** (label page dialogs in `DeviceSettingsModal.tsx`,
+  the batch panel in `BatchAdd.tsx`).
+
 ### Location navigation → quick switch + full window (shared with Studio, 2026-12-09)
 Two tools, the same in both apps. Change both together. Studio: `shell/LocationSwitcher.tsx`
 and `shell/LocationNavigator.tsx`; here: the dropdown in `Navigation.tsx` and

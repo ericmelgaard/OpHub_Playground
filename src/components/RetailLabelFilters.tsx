@@ -96,7 +96,7 @@ export function RetailLabelFilters({
 
       <div
         className={`
-          fixed md:relative top-0 left-0 h-full md:h-auto z-50 md:z-0
+          fixed md:relative top-16 bottom-0 md:top-0 md:bottom-auto left-0 md:h-auto z-50 md:z-0
           bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700
           transition-all duration-300 ease-in-out
           ${isOpen ? 'w-full sm:w-80 md:w-72 lg:w-80' : 'w-0 md:w-0'}

@@ -65,7 +65,7 @@ export function Sidebar({
   return (
     <>
       <div
-        className={`fixed inset-y-0 left-0 z-20 flex transform transition-transform duration-200 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-[47] flex transform transition-transform duration-200 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -169,7 +169,7 @@ export function Sidebar({
 
       {/* Backdrop */}
       {isOpen && (
-        <div className="fixed inset-0 bg-black/40 z-10" onClick={onClose} />
+        <div className="fixed inset-0 bg-black/40 z-[46]" onClick={onClose} />
       )}
     </>
   );

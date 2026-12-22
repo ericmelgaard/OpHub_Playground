@@ -1,4 +1,5 @@
 import React, { useState, useCallback, ReactNode, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronDown,
   ChevronRight,
@@ -1249,8 +1250,10 @@ export function DeviceSettingsModal({
         </div>
       )}
 
+      {/* Dialogs go to the top level (document.body): this page sits under the header bar, and
+          anything inside it would too */}
       {/* Quick Add modal */}
-      <QuickAddModal
+      {createPortal(<QuickAddModal
         show={showQuickAdd}
         onClose={() => setShowQuickAdd(false)}
         onSave={handleQuickAdd}
@@ -1260,10 +1263,10 @@ export function DeviceSettingsModal({
         availableStations={stations}
         selectedDay={selectedDay}
         menuItems={menuItems}
-      />
+      />, document.body)}
 
       {/* Item Action Sheet */}
-      {actionSheetState.isOpen && actionSheetState.resolvedItem && (
+      {actionSheetState.isOpen && actionSheetState.resolvedItem && createPortal(
         <ItemActionSheet
           resolvedItem={actionSheetState.resolvedItem}
           anchorRect={actionSheetState.anchorRect}
@@ -1278,11 +1281,12 @@ export function DeviceSettingsModal({
           })()}
           onChangeStation={handleActionStation}
           canSubstitute={selectedDay !== 'every-day' && !!onAddSubstitution}
-        />
+        />,
+        document.body,
       )}
 
       {/* Substitution Flow */}
-      {substitutionContext && (
+      {substitutionContext && createPortal(
         <SubstitutionFlow
           isOpen={!!substitutionContext}
           context={substitutionContext}
@@ -1292,11 +1296,12 @@ export function DeviceSettingsModal({
           onClose={() => setSubstitutionContext(null)}
           availableMealPeriods={mealPeriods}
           availableStations={stations}
-        />
+        />,
+        document.body,
       )}
 
       {/* Station / portion choice when adding, or fixing an item on the page */}
-      {choosing[0] && (
+      {choosing[0] && createPortal(
         <VariantChooser
           key={`${choosing[0].pageId}|${choosing[0].product.id}|${choosing[0].mode}`}
           item={choosing[0].product}
@@ -1312,7 +1317,8 @@ export function DeviceSettingsModal({
             setChoosing(q => q.slice(1));
           }}
           onClose={() => setChoosing(q => q.slice(1))}
-        />
+        />,
+        document.body,
       )}
     </div>
   );

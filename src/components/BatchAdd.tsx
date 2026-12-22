@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertCircle, Check, Clock, RotateCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SaveButton } from './SaveButton';
@@ -144,7 +145,8 @@ function BatchPanel({ label, title, daypart, scope, actions, busy, onClose, chil
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
 
-  return (
+  // To the top level: the label picker sits under the header bar, and anything inside it would too
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={label}>
       <div className="absolute inset-0 bg-black/40" onClick={busy ? undefined : onClose} />
       <div className="relative w-full md:w-[520px] h-full bg-white dark:bg-gray-900 shadow-xl flex flex-col product-sheet-in">
@@ -170,7 +172,8 @@ function BatchPanel({ label, title, daypart, scope, actions, busy, onClose, chil
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

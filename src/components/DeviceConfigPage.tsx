@@ -98,7 +98,7 @@ export function DeviceConfigPage({
   const wifiStrength = device.status.wifiStrength;
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-200">
+    <div className="fixed inset-x-0 top-16 bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-200">
       {/* Header */}
       <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">

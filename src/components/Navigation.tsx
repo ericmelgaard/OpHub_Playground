@@ -333,7 +333,7 @@ export function Navigation({
 
   return (
     <>
-      <nav className="bg-brand-navy dark:bg-gray-950 shadow-sm fixed w-full z-10 transition-colors">
+      <nav className="bg-brand-navy dark:bg-gray-950 shadow-sm fixed w-full z-[45] transition-colors">
         {/* Same spacing and sizes as Studio's AppShell header */}
         <div className="mx-auto px-2 sm:px-4 md:px-6">
           <div className="flex justify-between h-16">
