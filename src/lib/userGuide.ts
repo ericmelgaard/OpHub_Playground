@@ -146,14 +146,6 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     showMe: { open: 'label', target: 'add-daypart', note: 'Pick the daypart to add items from.' },
   },
   {
-    id: '2026-11-15-custom-dayparts',
-    date: '2026-11-15',
-    title: 'Pick a custom product\'s dayparts',
-    text: 'Tick each daypart a custom product is offered at. "All" ticks every one.',
-    section: 'products',
-    showMe: { open: 'products', target: 'create-product', note: 'Create a product, then tick the dayparts it\'s offered at.' },
-  },
-  {
     id: '2026-11-15-follows-daypart',
     date: '2026-11-15',
     title: 'Items from another daypart keep their days',
