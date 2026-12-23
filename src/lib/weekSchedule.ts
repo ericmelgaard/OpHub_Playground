@@ -200,7 +200,7 @@ export function labelUseByMrn(
   return byMrn;
 }
 
-const DAYPART_ORDER = ['Breakfast', 'Lunch', 'Dinner', 'Late Night', 'All Day'];
+const DAYPART_ORDER = ['Breakfast', 'Brunch', 'Lunch', 'Dinner', 'Late Night', 'All Day'];
 
 // Dayparts in serving order
 export const sortDayparts = (dayparts: Iterable<string>) =>

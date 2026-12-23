@@ -2,6 +2,7 @@ import React from 'react';
 import { Clock, AlertTriangle } from 'lucide-react';
 import { Device } from '../types';
 import { daypartColor } from '../lib/daypartColors';
+import { sortDayparts } from '../lib/weekSchedule';
 
 interface DaypartSelectorProps {
   devices: Device[];
@@ -9,17 +10,11 @@ interface DaypartSelectorProps {
   onSelectDaypart: (daypart: string) => void;
 }
 
-const daypartOrder = ['Breakfast', 'Lunch', 'Dinner', 'Late Night', 'All Day'];
-
 // Dayparts the labels actually have, in serving order
 export function orderedDayparts(devices: Device[]): string[] {
   const seen = new Set<string>();
   devices.forEach(d => d.pages.forEach(p => seen.add(p.daypart)));
-  return Array.from(seen).sort((a, b) => {
-    const ai = daypartOrder.indexOf(a);
-    const bi = daypartOrder.indexOf(b);
-    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-  });
+  return sortDayparts(seen);
 }
 
 const getDaypartColor = (daypart: string) => {
