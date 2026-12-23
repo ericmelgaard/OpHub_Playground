@@ -178,7 +178,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       >
         Local
       </span>
-      <button type="button" onClick={useSource[field]} className="text-sky-600 dark:text-sky-400 hover:underline">
+      <button type="button" onClick={useSource[field]} className="text-sky-700 dark:text-sky-400 hover:underline">
         Use source
       </button>
     </span>
@@ -467,7 +467,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
                         type="button"
                         aria-pressed={on}
                         onClick={() => setIcons(toggle(icons, icon.name))}
-                        className={`inline-flex items-center gap-2 h-10 pl-1.5 pr-3 rounded-full border text-sm transition-colors ${
+                        className={`inline-flex items-center gap-2 h-12 pl-1.5 pr-3 rounded-full border text-sm transition-colors ${
                           on
                             ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
                             : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
@@ -875,7 +875,7 @@ function SourceValues({ linkedTo, sourceId, source, current, isLocal, onUseSourc
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
-        <span className="h-9 w-9 rounded-lg bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 flex items-center justify-center flex-shrink-0">
+        <span className="h-9 w-9 rounded-lg bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-400 flex items-center justify-center flex-shrink-0">
           <Plug className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -905,7 +905,7 @@ function SourceValues({ linkedTo, sourceId, source, current, isLocal, onUseSourc
                   {local ? summarize(f, current) : 'Same'}
                 </span>
                 {local ? (
-                  <button type="button" onClick={() => onUseSource(f)} className="justify-self-end text-xs text-sky-600 dark:text-sky-400 hover:underline">
+                  <button type="button" onClick={() => onUseSource(f)} className="justify-self-end text-xs text-sky-700 dark:text-sky-400 hover:underline">
                     Use source
                   </button>
                 ) : <span />}

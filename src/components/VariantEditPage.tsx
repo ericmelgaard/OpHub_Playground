@@ -75,7 +75,7 @@ export function VariantEditPage({ item, variant, onCancel, onSave }: VariantEdit
       >
         Local
       </span>
-      <button type="button" onClick={() => set(f, f === 'price' ? (parseFloat(inherited.price.value) || 0).toFixed(2) : inherited[f].value)} className="text-sky-600 dark:text-sky-400 hover:underline">
+      <button type="button" onClick={() => set(f, f === 'price' ? (parseFloat(inherited.price.value) || 0).toFixed(2) : inherited[f].value)} className="text-sky-700 dark:text-sky-400 hover:underline">
         Use product
       </button>
     </span>

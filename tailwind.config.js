@@ -27,7 +27,7 @@ export default {
             900: '#6b116b',
           },
         },
-        // WAND custom scales (2026-12-12), listed in CLAUDE.md → Color → Custom scales.
+        // WAND custom scales (2026-12-12), listed in docs/build-guide.md → Color → Custom scales.
         // Category colors for dayparts; each one is reserved for the job the guide gives it.
         coffee: { // Breakfast
           50: '#f8f4f0',

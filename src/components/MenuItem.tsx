@@ -146,7 +146,7 @@ export function MenuItem({
                     e.stopPropagation();
                     setShowStationsModal(true);
                   }}
-                  className="flex items-center gap-1 text-xs text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap flex-shrink-0"
+                  className="flex items-center gap-1 text-xs text-sky-700 dark:text-sky-400 hover:underline whitespace-nowrap flex-shrink-0"
                 >
                   +{stations.length - 1} more
                   <ChevronRight className="h-3 w-3" />
@@ -195,7 +195,7 @@ export function MenuItem({
       onClick={handleAssignClick}
       aria-label="Add to label"
       title="Add to label"
-      className="h-9 w-9 p-0 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/30"
+      className="h-9 w-9 p-0 text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/30"
     >
       <Plus className="h-4 w-4" />
     </Button>
@@ -264,7 +264,7 @@ export function MenuItem({
                       e.stopPropagation();
                       setShowStationsModal(true);
                     }}
-                    className="text-xs text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap flex-shrink-0"
+                    className="text-xs text-sky-700 dark:text-sky-400 hover:underline whitespace-nowrap flex-shrink-0"
                   >
                     +{stations.length - 1}
                   </button>
@@ -281,7 +281,7 @@ export function MenuItem({
           </div>
 
           <span className="hidden lg:block text-xs text-gray-500 dark:text-gray-400 tabular-nums">{item.calories} cal</span>
-          <span className="text-sm font-medium text-sky-600 dark:text-sky-400 tabular-nums">${cardPrice(item)}</span>
+          <span className="text-sm font-medium text-sky-700 dark:text-sky-400 tabular-nums">${cardPrice(item)}</span>
 
           <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
             {renderAddButton()}
@@ -344,7 +344,7 @@ export function MenuItem({
             <span className="text-gray-500 dark:text-gray-400">
               {item.calories} cal
             </span>
-            <span className="font-medium text-sky-600 dark:text-sky-400">
+            <span className="font-medium text-sky-700 dark:text-sky-400">
               ${cardPrice(item)}
             </span>
           </div>

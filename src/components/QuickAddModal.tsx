@@ -148,7 +148,7 @@ export function QuickAddModal({
           {!showPicker ? (
             <button
               onClick={() => setShowPicker(true)}
-              className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-sm text-gray-500 dark:text-gray-400 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+              className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-sm text-gray-500 dark:text-gray-400 hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-400 transition-colors"
             >
               <Copy className="h-4 w-4" />
               {filledFrom ? (
@@ -160,7 +160,7 @@ export function QuickAddModal({
           ) : (
             <div className="space-y-2 border border-sky-200 dark:border-sky-800 rounded-lg p-2 bg-sky-50/50 dark:bg-sky-900/10">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-sky-600 dark:text-sky-400">Pick a product to fill from</span>
+                <span className="text-xs font-medium text-sky-700 dark:text-sky-400">Pick a product to fill from</span>
                 <button onClick={() => { setShowPicker(false); setPickSearch(''); }} className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">Cancel</button>
               </div>
               <div className="relative">
@@ -171,7 +171,7 @@ export function QuickAddModal({
                   onChange={(e) => setPickSearch(e.target.value)}
                   placeholder="Search products..."
                   autoFocus
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+                  className="w-full pl-8 pr-3 py-2 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-sky-600"
                 />
               </div>
               <div className="max-h-[180px] overflow-y-auto rounded-md border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -209,7 +209,7 @@ export function QuickAddModal({
               autoFocus={!showPicker}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
               placeholder="e.g. Avocado Toast"
-              className="w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-sky-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+              className="w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-sky-600 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
             />
           </div>
 
@@ -223,7 +223,7 @@ export function QuickAddModal({
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="0.00"
-              className="w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-sky-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+              className="w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-sky-600 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
             />
           </div>
 
@@ -261,7 +261,7 @@ export function QuickAddModal({
               <button
                 onClick={selectAllDays}
                 className={`text-[10px] font-medium transition-colors ${
-                  activeDays.length === 7 ? 'text-gray-300 dark:text-gray-600' : 'text-sky-500 hover:text-sky-600'
+                  activeDays.length === 7 ? 'text-gray-300 dark:text-gray-600' : 'text-sky-700 dark:text-sky-400 hover:text-sky-800'
                 }`}
               >Every day</button>
             </div>
@@ -274,7 +274,7 @@ export function QuickAddModal({
                     onClick={() => toggleDay(d.value)}
                     className={`flex-1 py-2 text-xs font-semibold rounded-lg border transition-all min-w-0 ${
                       isActive
-                        ? 'bg-sky-500 text-white border-sky-500 shadow-sm'
+                        ? 'bg-sky-500 text-brand-navy border-sky-500 shadow-sm'
                         : 'bg-white dark:bg-gray-800 text-gray-400 dark:text-gray-500 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                     }`}
                   >
@@ -296,7 +296,7 @@ export function QuickAddModal({
               disabled={!name.trim() || activeDays.length === 0}
               className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                 name.trim() && activeDays.length > 0
-                  ? 'bg-sky-500 text-white hover:bg-sky-600'
+                  ? 'bg-brand text-brand-navy hover:bg-sky-400'
                   : 'bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
               }`}
             >

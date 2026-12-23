@@ -228,9 +228,9 @@ export function LabelAnchor({
             onClick={() => onSelectDaypart(null)}
             data-guide="all-dayparts"
             aria-pressed={isAll}
-            className={`h-10 flex items-center justify-center gap-2 rounded-xl border-2 transition-colors ${tileState(isAll)}`}
+            className={`tap h-10 flex items-center justify-center gap-2 rounded-xl border-2 transition-colors ${tileState(isAll)}`}
           >
-            <Layers className={`h-4 w-4 ${isAll ? 'text-sky-600 dark:text-sky-300' : 'text-gray-500 dark:text-slate-400'}`} />
+            <Layers className={`h-4 w-4 ${isAll ? 'text-sky-700 dark:text-sky-300' : 'text-gray-500 dark:text-slate-400'}`} />
             <span className="text-sm font-semibold text-gray-900 dark:text-white">All pages</span>
             <span className="text-xs text-gray-500 dark:text-slate-400">{device.pages.length} pages</span>
           </button>
@@ -281,9 +281,9 @@ export function LabelAnchor({
           onClick={() => onSelectDay('every-day')}
           data-guide="every-day"
           aria-pressed={selectedDay === 'every-day'}
-          className={`h-10 flex items-center justify-center gap-2 rounded-xl border-2 transition-colors ${tileState(selectedDay === 'every-day')}`}
+          className={`tap h-10 flex items-center justify-center gap-2 rounded-xl border-2 transition-colors ${tileState(selectedDay === 'every-day')}`}
         >
-          <CalendarRange className={`h-4 w-4 ${selectedDay === 'every-day' ? 'text-sky-600 dark:text-sky-300' : 'text-gray-500 dark:text-slate-400'}`} />
+          <CalendarRange className={`h-4 w-4 ${selectedDay === 'every-day' ? 'text-sky-700 dark:text-sky-300' : 'text-gray-500 dark:text-slate-400'}`} />
           <span className="text-sm font-semibold text-gray-900 dark:text-white">Every day</span>
           <span className="text-xs text-gray-500 dark:text-slate-400">{DAY_ABBR[WEEK[0]]}–{DAY_ABBR[WEEK[WEEK.length - 1]]}</span>
         </button>
@@ -301,8 +301,8 @@ export function LabelAnchor({
                 title={closed ? 'Closed (Site settings)' : undefined}
                 className={closed ? closedDayTileClass(selectedDay === d) : dayTileClass(selectedDay === d)}
               >
-                <span className={`text-[11px] ${d === today ? 'font-bold text-sky-600 dark:text-sky-300' : closed ? 'text-gray-400 dark:text-slate-500' : 'text-gray-500 dark:text-slate-400'}`}>{DAY_ABBR[d]}</span>
-                {date !== null && <span className={`text-base font-semibold tabular-nums ${d === today ? 'text-sky-600 dark:text-sky-300' : closed ? 'text-gray-400 dark:text-slate-500' : 'text-gray-900 dark:text-white'}`}>{date}</span>}
+                <span className={`text-[11px] ${d === today ? 'font-bold text-sky-700 dark:text-sky-300' : closed ? 'text-gray-400 dark:text-slate-500' : 'text-gray-500 dark:text-slate-400'}`}>{DAY_ABBR[d]}</span>
+                {date !== null && <span className={`text-base font-semibold tabular-nums ${d === today ? 'text-sky-700 dark:text-sky-300' : closed ? 'text-gray-400 dark:text-slate-500' : 'text-gray-900 dark:text-white'}`}>{date}</span>}
                 {closed
                   ? <span className="text-[9px] leading-none mt-0.5 text-gray-400 dark:text-slate-500">Closed</span>
                   : <span className={`w-1.5 h-1.5 rounded-full mt-0.5 ${gaps ? 'bg-amber-400' : 'bg-emerald-400'}`} />}

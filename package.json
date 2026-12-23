@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.app.json && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "guide:sync": "node scripts/build-guide.mjs sync",
+    "guide:check": "node scripts/build-guide.mjs check"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^16.5.0",

@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 
-// The one Save button (see "Saving changes" in CLAUDE.md): Save with the change count, and a
+// The one Save button (see "Saving changes" in docs/build-guide.md): Save with the change count, and a
 // chevron that opens the related actions (Save, Review changes, Discard changes). Off until
 // something changes. Label edits and product edits both use it.
 
@@ -27,13 +27,13 @@ interface SaveButtonProps {
   form?: string;
   // Footer of a sheet: taller touch target and full width
   block?: boolean;
-  // Touch-size targets (44px tall, a 44px-wide chevron): headers used on tablets (TRIAL 2026-12-22)
+  // Touch-size targets (48px tall, a 48px-wide chevron): headers used on tablets (TRIAL 2026-12-22)
   touch?: boolean;
 }
 
 export function SaveButton({ count, saving = false, onSave, onReview, onDiscard, noun = 'change', form, block = false, touch = false }: SaveButtonProps) {
   const none = count === 0;
-  const height = block || touch ? 'h-11' : 'h-9';
+  const height = block || touch ? 'h-12' : 'h-9';
   return (
     <div className={`flex items-stretch ${block ? 'flex-1' : ''}`}>
       <Button
@@ -58,7 +58,7 @@ export function SaveButton({ count, saving = false, onSave, onReview, onDiscard,
             type="button"
             disabled={saving || none}
             aria-label="Save options"
-            className={`${height} rounded-l-none border-l border-white/30 ${touch ? 'w-11 px-0' : 'px-2'}`}
+            className={`${height} rounded-l-none border-l border-brand-navy/30 ${touch ? 'w-12 px-0' : 'px-2'}`}
           >
             <ChevronDown className="h-4 w-4" />
           </Button>

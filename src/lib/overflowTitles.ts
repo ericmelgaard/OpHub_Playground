@@ -1,4 +1,4 @@
-// Full text on hover for anything cut off (CLAUDE.md → "Cut-off text → full text on hover").
+// Full text on hover for anything cut off (docs/build-guide.md → "Cut-off text → full text on hover").
 // Any element with `truncate` or `line-clamp-*` gets a title holding its full text while it's
 // actually cut off: on mouse hover, and on keyboard focus inside it. Text that fits gets no title,
 // and an element that sets its own title keeps it (the grid card's device ID, a row's full list).

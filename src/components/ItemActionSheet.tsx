@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { ArrowLeftRight, Trash2, X, Undo2, RefreshCw, MapPin } from 'lucide-react';
+import { ArrowLeftRight, Trash2, X, Undo2, RefreshCw, MapPin, ChevronUp, ChevronDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { ResolvedItem } from '../types';
 import { labelName } from '../lib/labelDisplay';
 import { levelIconColor } from '../lib/levelColors';
@@ -12,6 +13,9 @@ interface ItemActionSheetProps {
   onSubstitute: () => void;
   onEndSubstitution: () => void;
   onRemove: () => void;
+  // Its place in the list as shown; null when it isn't in the list. The menu stays open while moving
+  position?: { index: number; total: number } | null;
+  onMove?: (toIndex: number) => void;
   // The meal station it stands for, when it's served at more than one (else null: nothing to change)
   station?: { label: string | null; needsChoice: boolean } | null;
   onChangeStation?: () => void;
@@ -26,6 +30,8 @@ export function ItemActionSheet({
   onSubstitute,
   onEndSubstitution,
   onRemove,
+  position,
+  onMove,
   station,
   onChangeStation,
   canSubstitute,
@@ -54,13 +60,16 @@ export function ItemActionSheet({
   const itemName = resolvedItem.item.name;
 
   if (isDesktop && anchorRect) {
-    const top = anchorRect.bottom + 6;
+    // Opens above an item in the lower half of the screen, so all of it fits
+    const place = anchorRect.bottom > window.innerHeight * 0.55
+      ? { bottom: window.innerHeight - anchorRect.top + 6 }
+      : { top: anchorRect.bottom + 6 };
     const left = Math.max(8, anchorRect.left);
     return (
       <div className="fixed inset-0 z-[70]">
         <div
           ref={sheetRef}
-          style={{ top, left, minWidth: 220 }}
+          style={{ ...place, left, minWidth: 240 }}
           className="absolute bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         >
           <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700">
@@ -92,6 +101,7 @@ export function ItemActionSheet({
                 )}
               </>
             )}
+            {position && onMove && <MoveButtons position={position} onMove={onMove} />}
             <div className="h-px bg-gray-100 dark:bg-gray-700 my-1" />
             <ActionButton icon={<Trash2 className="h-4 w-4" />} label="Remove from page" onClick={onRemove} variant="danger" />
           </div>
@@ -149,10 +159,31 @@ export function ItemActionSheet({
               variant="primary"
             />
           )}
+          {position && onMove && <MoveButtons position={position} onMove={onMove} />}
           <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2" />
           <MobileAction icon={<Trash2 className="h-5 w-5" />} label="Remove from page" onClick={onRemove} variant="danger" />
         </div>
       </div>
+    </div>
+  );
+}
+
+// The other way to reorder, for anyone who can't drag
+function MoveButtons({ position, onMove }: { position: { index: number; total: number }; onMove: (toIndex: number) => void }) {
+  const { index, total } = position;
+  return (
+    <div className="px-2 py-1">
+      <div className="flex items-center gap-2">
+        <Button variant="outline" className="flex-1 gap-1.5 px-3" disabled={index === 0} onClick={() => onMove(index - 1)}>
+          <ChevronUp className="h-4 w-4" />
+          Move up
+        </Button>
+        <Button variant="outline" className="flex-1 gap-1.5 px-3" disabled={index === total - 1} onClick={() => onMove(index + 1)}>
+          <ChevronDown className="h-4 w-4" />
+          Move down
+        </Button>
+      </div>
+      <p role="status" className="mt-1 text-center text-xs text-gray-500 dark:text-gray-400">{index + 1} of {total}</p>
     </div>
   );
 }
@@ -163,7 +194,7 @@ function ActionButton({ icon, label, subtitle, onClick, variant, disabled }: {
   const colors = variant === 'danger'
     ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
     : variant === 'primary'
-    ? 'text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20 font-medium'
+    ? 'text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20 font-medium'
     : variant === 'amber'
     ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 font-medium'
     : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800';
@@ -172,7 +203,7 @@ function ActionButton({ icon, label, subtitle, onClick, variant, disabled }: {
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors ${colors} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+      className={`w-full flex items-center gap-2.5 px-3 py-2 min-h-12 text-sm text-left transition-colors ${colors} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
     >
       {icon}
       <span className="min-w-0">
@@ -189,7 +220,7 @@ function MobileAction({ icon, label, subtitle, onClick, variant, disabled }: {
   const colors = variant === 'danger'
     ? 'text-red-600 dark:text-red-400'
     : variant === 'primary'
-    ? 'text-sky-600 dark:text-sky-400'
+    ? 'text-sky-700 dark:text-sky-400'
     : variant === 'amber'
     ? 'text-amber-600 dark:text-amber-400'
     : 'text-gray-700 dark:text-gray-300';

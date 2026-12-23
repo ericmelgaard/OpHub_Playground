@@ -29,7 +29,7 @@ export function LocationChangeOverlay({
         <div className="relative mb-4">
           <div className="absolute inset-0 rounded-full bg-brand/20 animate-ping" />
           <div className="relative h-16 w-16 rounded-full bg-brand flex items-center justify-center">
-            <MapIcon className="h-8 w-8 text-white" />
+            <MapIcon className="h-8 w-8 text-brand-navy" />
           </div>
         </div>
         <p className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">

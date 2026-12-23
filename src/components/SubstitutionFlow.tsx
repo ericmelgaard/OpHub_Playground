@@ -112,7 +112,7 @@ export function SubstitutionFlow({
                 Substitute Item
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Replacing <span className="font-medium text-gray-700 dark:text-gray-300">{context.originalItem.name}</span> on <span className="font-medium text-sky-600 dark:text-sky-400">{dayLabel}</span> only
+                Replacing <span className="font-medium text-gray-700 dark:text-gray-300">{context.originalItem.name}</span> on <span className="font-medium text-sky-700 dark:text-sky-400">{dayLabel}</span> only
               </p>
             </div>
             <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 text-gray-500">
@@ -252,7 +252,7 @@ export function SubstitutionFlow({
               disabled={!name.trim()}
               className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                 name.trim()
-                  ? 'bg-amber-500 text-white hover:bg-amber-600'
+                  ? 'bg-amber-500 text-gray-900 hover:bg-amber-400'
                   : 'bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed'
               }`}
             >

@@ -44,7 +44,7 @@ export function RichTextEditor({ id, value, onChange, placeholder, ariaLabel }: 
   const empty = !editor || editor.isEmpty;
 
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-sky-500">
+    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-sky-600">
       <div className="flex items-center gap-0.5 px-1.5 py-1 border-b border-gray-100 dark:border-gray-700/60">
         <ToolbarButton label="Bold" active={!!editor?.isActive('bold')} onClick={() => editor?.chain().focus().toggleBold().run()}>
           <Bold className="h-4 w-4" />

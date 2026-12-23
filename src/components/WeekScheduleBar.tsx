@@ -360,7 +360,7 @@ export function WeekScheduleBar({
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     onClick={() => { onSetRecurring(recurN); setRecurOpen(false); }}
-                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg bg-sky-500 text-white hover:bg-sky-600 transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg bg-brand text-brand-navy hover:bg-sky-400 transition-colors"
                   >
                     <Check className="h-3.5 w-3.5" /> Apply
                   </button>
@@ -399,7 +399,7 @@ export function WeekScheduleBar({
   );
 }
 
-const pickerTrigger = 'h-8 w-auto gap-2 rounded-lg px-2.5 text-sm font-medium focus:ring-sky-500 focus:ring-offset-0 dark:focus:ring-sky-400';
+const pickerTrigger = 'tap h-8 w-auto gap-2 rounded-lg px-2.5 text-sm font-medium focus:ring-sky-600 focus:ring-offset-0 dark:focus:ring-sky-400';
 
 export function DayPicker({ value, onChange, weekStart, gapsByDay }: {
   value: number | 'every-day';
@@ -513,7 +513,7 @@ function SegmentButton({ icon: Icon, label, onClick, disabled, title, divider }:
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:text-sky-600 dark:hover:text-sky-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${divider ? 'border-l border-gray-200 dark:border-gray-700' : ''}`}
+      className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:text-sky-700 dark:hover:text-sky-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${divider ? 'border-l border-gray-200 dark:border-gray-700' : ''}`}
     >
       <Icon className="h-3.5 w-3.5" />
       {label}
@@ -538,7 +538,7 @@ function ActionButton({ icon: Icon, label, onClick, disabled, active, variant = 
     ? 'bg-violet-50 dark:bg-violet-900/20 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300'
     : variant === 'danger'
       ? 'bg-transparent border-red-200 dark:border-red-800/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
-      : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-sky-300 hover:text-sky-600 dark:hover:text-sky-400';
+      : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-sky-300 hover:text-sky-700 dark:hover:text-sky-400';
   return (
     <button onClick={onClick} disabled={disabled} title={title} className={`${base} ${styles}`}>
       <Icon className="h-3.5 w-3.5" />

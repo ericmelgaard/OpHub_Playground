@@ -124,7 +124,7 @@ export function GroupDetailPage({
                     <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setEditName(group.name); setEditDesc(group.description || ''); }}>
                       Cancel
                     </Button>
-                    <Button size="sm" onClick={handleSaveEdit} className="bg-brand hover:bg-brand-dark text-white">
+                    <Button size="sm" onClick={handleSaveEdit}>
                       <Check className="h-3.5 w-3.5 mr-1" /> Save
                     </Button>
                   </div>

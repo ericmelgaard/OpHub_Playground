@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
-// A small copy icon that sits right after an ID (see "IDs → copy button" in CLAUDE.md).
+// A small copy icon that sits right after an ID (see "IDs → copy button" in docs/build-guide.md).
 // Copies the value, shows a green check for a moment, and never triggers the card or row it's in.
 export function CopyButton({ value, label = 'ID', size = 'sm' }: {
   value: string;

@@ -82,12 +82,12 @@ function ApplyFigure() {
           3 pending
         </span>
         <div className="flex items-stretch">
-          <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-l-md bg-brand text-white text-sm font-medium">
+          <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-l-md bg-brand text-brand-navy text-sm font-medium">
             <Save className="h-4 w-4" />
             Save
             <span className="min-w-5 h-5 px-1.5 rounded-full bg-white/25 text-xs font-semibold tabular-nums flex items-center justify-center">3</span>
           </span>
-          <span className="inline-flex items-center h-8 px-2 rounded-r-md bg-brand text-white border-l border-white/30">
+          <span className="inline-flex items-center h-8 px-2 rounded-r-md bg-brand text-brand-navy border-l border-brand-navy/30">
             <ChevronDown className="h-4 w-4" />
           </span>
         </div>

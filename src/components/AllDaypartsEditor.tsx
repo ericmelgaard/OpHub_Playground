@@ -277,8 +277,8 @@ export function AllDaypartsEditor({
               : someDays ? { text: 'Pick a day to see it', cls: 'text-gray-500 dark:text-gray-400' }
               : toggle === 'mixed' ? { text: 'Differs by daypart or day', cls: 'text-amber-600 dark:text-amber-300' }
               : waitingIn.length > 0 ? { text: `Waiting · ${waitingIn.map(p => p.daypart).join(', ')} full`, cls: 'text-amber-600 dark:text-amber-300' }
-              : showingIn.length === r.pages.length ? { text: 'Showing', cls: 'text-sky-600 dark:text-sky-300' }
-              : showingIn.length > 0 ? { text: `Showing in ${showingIn.map(p => p.daypart).join(', ')}`, cls: 'text-sky-600 dark:text-sky-300' }
+              : showingIn.length === r.pages.length ? { text: 'Showing', cls: 'text-sky-700 dark:text-sky-300' }
+              : showingIn.length > 0 ? { text: `Showing in ${showingIn.map(p => p.daypart).join(', ')}`, cls: 'text-sky-700 dark:text-sky-300' }
               : { text: 'Not showing', cls: 'text-gray-400 dark:text-gray-500' };
             const missing = targetsFor(r.item);
             return (
@@ -330,7 +330,7 @@ export function AllDaypartsEditor({
                           ? onAddToPages(r.item, [{ pageId: t.page.id, follows: t.follows }])
                           : onAdd(r.item, t.page.id, t.follows)}
                         title={t.follows ? `Add to ${t.page.daypart} · follows ${t.follows}` : `Add to ${t.page.daypart}`}
-                        className="inline-flex items-center gap-0.5 h-6 px-2 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-[11px] text-gray-500 dark:text-gray-400 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-300"
+                        className="inline-flex items-center gap-0.5 h-6 px-2 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-[11px] text-gray-500 dark:text-gray-400 hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-300"
                       >
                         <Plus className="h-3 w-3" />{t.page.daypart}
                       </button>
@@ -438,7 +438,7 @@ export function AllDaypartsEditor({
               onChange={e => setSearch(e.target.value)}
               placeholder="Search products..."
               aria-label="Search products"
-              className="w-full h-10 pl-8 pr-3 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="w-full h-12 pl-8 pr-3 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-sky-600"
             />
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
@@ -466,7 +466,7 @@ export function AllDaypartsEditor({
                     {follows && ` · follows ${follows}`}
                   </p>
                   {again.length > 0 && (
-                    <p className="text-[10px] text-sky-600 dark:text-sky-400 mt-0.5">On this label · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>
+                    <p className="text-[10px] text-sky-700 dark:text-sky-400 mt-0.5">On this label · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>
                   )}
                 </div>
                 <span className="text-xs font-semibold flex-shrink-0 text-gray-700 dark:text-gray-300 ml-2">${item.price}</span>
@@ -475,7 +475,7 @@ export function AllDaypartsEditor({
                     onClick={() => addTo(item, targets, again)}
                     aria-label={`Add ${item.name} to ${all.map(p => p.daypart).join(', ')}`}
                     title={all.length > 1 ? `Add to ${all.length} pages` : `Add to ${all[0]?.daypart ?? ''}`}
-                    className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-lg border border-sky-300 dark:border-sky-700 text-sky-600 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
+                    className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
                   >
                     <Plus className="h-5 w-5" />
                   </button>

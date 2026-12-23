@@ -80,7 +80,7 @@ export function UserGuideSheet({ open, newIds, onClose, onShowMe }: UserGuideShe
         <div className="flex items-start gap-3 px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-700">
           <div className="flex-1 min-w-0">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
-              <BookOpen className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+              <BookOpen className="h-5 w-5 text-sky-700 dark:text-sky-400" />
               User guide
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">How to set up and update your labels</p>
@@ -113,7 +113,7 @@ export function UserGuideSheet({ open, newIds, onClose, onShowMe }: UserGuideShe
           {!q && (
             <section>
               <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                <Sparkles className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                <Sparkles className="h-4 w-4 text-sky-700 dark:text-sky-400" />
                 What's new
               </h3>
               <ul className="space-y-2">
@@ -142,7 +142,7 @@ export function UserGuideSheet({ open, newIds, onClose, onShowMe }: UserGuideShe
                           <button
                             type="button"
                             onClick={() => { onClose(); onShowMe(u.showMe!); }}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
                           >
                             <Crosshair className="h-3.5 w-3.5" />
                             Show me
@@ -152,7 +152,7 @@ export function UserGuideSheet({ open, newIds, onClose, onShowMe }: UserGuideShe
                           <button
                             type="button"
                             onClick={() => goTo(u.section!)}
-                            className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                            className="text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
                           >
                             Read more
                           </button>
@@ -166,7 +166,7 @@ export function UserGuideSheet({ open, newIds, onClose, onShowMe }: UserGuideShe
                 <button
                   type="button"
                   onClick={() => setAllUpdates(v => !v)}
-                  className="mt-2 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                  className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
                 >
                   {allUpdates ? 'Show fewer' : `Show all ${GUIDE_UPDATES.length} updates`}
                 </button>

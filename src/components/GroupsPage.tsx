@@ -308,11 +308,11 @@ export function GroupsPage({ devices }: GroupsPageProps) {
             </button>
           ))}
         </div>
-        <Button variant="outline" onClick={() => setShowSurvey(true)} className="h-11 gap-2">
+        <Button variant="outline" onClick={() => setShowSurvey(true)} className="h-12 gap-2">
           <Camera className="h-5 w-5" />
           Survey with camera
         </Button>
-        <Button onClick={() => setShowAdd(true)} className="h-11 gap-2">
+        <Button onClick={() => setShowAdd(true)} className="h-12 gap-2">
           <Plus className="h-5 w-5" />
           Add group
         </Button>
@@ -330,7 +330,7 @@ export function GroupsPage({ devices }: GroupsPageProps) {
                 placeholder="Search groups"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-11 pl-9"
+                className="h-12 pl-9"
               />
             </div>
           </div>
@@ -624,7 +624,7 @@ function GroupPanel({
             {groupBrands.slice(0, 6).map(b => <BrandAvatar key={b.id} brand={b} size="sm" />)}
           </div>
         )}
-        <Button onClick={onOpen} className="w-full h-11 gap-2">
+        <Button onClick={onOpen} className="w-full h-12 gap-2">
           Open details <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
@@ -801,7 +801,7 @@ function AddGroupSheet({
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && name.trim() && onCreate(name.trim(), description.trim())}
-              className="h-11"
+              className="h-12"
             />
             <Textarea
               placeholder="Description (optional)"
@@ -823,11 +823,11 @@ function AddGroupSheet({
         </div>
 
         <div className="flex gap-3 px-5 py-4 border-t border-gray-200 dark:border-gray-700">
-          <Button variant="outline" onClick={onClose} className="flex-1 h-11">Cancel</Button>
+          <Button variant="outline" onClick={onClose} className="flex-1 h-12">Cancel</Button>
           <Button
             onClick={() => onCreate(name.trim(), description.trim())}
             disabled={!name.trim()}
-            className="flex-1 h-11"
+            className="flex-1 h-12"
           >
             Create group
           </Button>
@@ -882,8 +882,8 @@ function SurveySheet({
         </div>
 
         <div className="flex gap-3 px-5 py-4 border-t border-gray-200 dark:border-gray-700">
-          <Button variant="outline" onClick={onClose} className="flex-1 h-11">Cancel</Button>
-          <Button onClick={onGenerate} className="flex-1 h-11 gap-2">
+          <Button variant="outline" onClick={onClose} className="flex-1 h-12">Cancel</Button>
+          <Button onClick={onGenerate} className="flex-1 h-12 gap-2">
             <Sparkles className="h-4 w-4" />
             Generate layout
           </Button>

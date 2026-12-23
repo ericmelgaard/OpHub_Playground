@@ -260,7 +260,7 @@ export function FilterSidebar({
   }) => (
     <button
       onClick={() => toggleSection(sectionKey)}
-      className="w-full flex items-center justify-between py-3 px-1 text-left group"
+      className="w-full min-h-12 flex items-center justify-between py-3 px-1 text-left group"
     >
       <div className="flex items-center gap-2">
         <Icon className={`h-4 w-4 ${iconClassName}`} />
@@ -304,7 +304,7 @@ export function FilterSidebar({
               <Filter className="h-4 w-4 text-gray-600 dark:text-gray-300" />
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">Filters</h3>
               {activeFilterCount > 0 && (
-                <span className="inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 text-xs font-medium text-white rounded-full bg-sky-500">
+                <span className="inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 text-xs font-medium text-brand-navy rounded-full bg-sky-500">
                   {activeFilterCount}
                 </span>
               )}
@@ -420,13 +420,13 @@ export function FilterSidebar({
                     {USAGE_OPTIONS.map(option => (
                       <label
                         key={option.value}
-                        className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
+                        className="min-h-12 flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
                       >
                         <input
                           type="checkbox"
                           checked={getFilterValues('usage').includes(option.value)}
                           onChange={(e) => updateCheckboxFilter('usage', option.value, e.target.checked)}
-                          className="rounded border-gray-300 dark:border-gray-600 text-sky-500 focus:ring-sky-500 h-3.5 w-3.5"
+                          className="rounded border-gray-300 dark:border-gray-600 text-sky-600 focus:ring-sky-600 h-3.5 w-3.5"
                         />
                         <span className="flex-1 text-sm text-gray-700 dark:text-gray-300">{option.label}</span>
                         <span className="text-xs tabular-nums text-gray-400 dark:text-gray-500">{usageCounts[option.value]}</span>
@@ -459,13 +459,13 @@ export function FilterSidebar({
                     {REFRESH_OPTIONS.map(option => (
                       <label
                         key={option.value}
-                        className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
+                        className="min-h-12 flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
                       >
                         <input
                           type="checkbox"
                           checked={getFilterValues('refresh').includes(option.value)}
                           onChange={(e) => updateCheckboxFilter('refresh', option.value, e.target.checked)}
-                          className="rounded border-gray-300 dark:border-gray-600 text-sky-500 focus:ring-sky-500 h-3.5 w-3.5"
+                          className="rounded border-gray-300 dark:border-gray-600 text-sky-600 focus:ring-sky-600 h-3.5 w-3.5"
                         />
                         <span className="flex-1 text-sm text-gray-700 dark:text-gray-300">{option.label}</span>
                         <span className="text-xs tabular-nums text-gray-400 dark:text-gray-500">{refreshCounts[option.value]}</span>
@@ -501,13 +501,13 @@ export function FilterSidebar({
                       {availableDayparts.map(daypart => (
                         <label
                           key={daypart}
-                          className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
+                          className="min-h-12 flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
                         >
                           <input
                             type="checkbox"
                             checked={getFilterValues('daypart').includes(daypart)}
                             onChange={(e) => updateCheckboxFilter('daypart', daypart, e.target.checked)}
-                            className="rounded border-gray-300 dark:border-gray-600 text-sky-500 focus:ring-sky-500 h-3.5 w-3.5"
+                            className="rounded border-gray-300 dark:border-gray-600 text-sky-600 focus:ring-sky-600 h-3.5 w-3.5"
                           />
                           <span className="text-sm text-gray-700 dark:text-gray-300">{daypart}</span>
                         </label>
@@ -544,7 +544,7 @@ export function FilterSidebar({
                         placeholder="Search stations..."
                         value={stationSearch}
                         onChange={(e) => setStationSearch(e.target.value)}
-                        className="h-8 text-xs"
+                        className="text-sm"
                       />
                     </div>
                   )}
@@ -553,7 +553,7 @@ export function FilterSidebar({
                   ) : (
                     <>
                       <label
-                        className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors border-b border-gray-100 dark:border-gray-800 mb-0.5"
+                        className="min-h-12 flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors border-b border-gray-100 dark:border-gray-800 mb-0.5"
                       >
                         <input
                           type="checkbox"
@@ -584,7 +584,7 @@ export function FilterSidebar({
                               }
                             }
                           }}
-                          className="rounded border-gray-300 dark:border-gray-600 text-sky-500 focus:ring-sky-500 h-3.5 w-3.5"
+                          className="rounded border-gray-300 dark:border-gray-600 text-sky-600 focus:ring-sky-600 h-3.5 w-3.5"
                         />
                         <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Select all</span>
                       </label>
@@ -592,13 +592,13 @@ export function FilterSidebar({
                         {filteredStations.map(station => (
                           <label
                             key={station}
-                            className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
+                            className="min-h-12 flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
                           >
                             <input
                               type="checkbox"
                               checked={getFilterValues('station').includes(station)}
                               onChange={(e) => updateCheckboxFilter('station', station, e.target.checked)}
-                              className="rounded border-gray-300 dark:border-gray-600 text-sky-500 focus:ring-sky-500 h-3.5 w-3.5"
+                              className="rounded border-gray-300 dark:border-gray-600 text-sky-600 focus:ring-sky-600 h-3.5 w-3.5"
                             />
                             <span className="text-sm text-gray-700 dark:text-gray-300">{station}</span>
                           </label>
@@ -625,7 +625,7 @@ export function FilterSidebar({
                     placeholder="Type to filter by name..."
                     value={nameSearch}
                     onChange={(e) => handleNameChange(e.target.value)}
-                    className="h-8 text-sm"
+                    className="text-sm"
                   />
                   {hasActiveFilter('menu_item_name') && (
                     <button
@@ -654,7 +654,7 @@ export function FilterSidebar({
                     placeholder="ID or linked source ID..."
                     value={mrnSearch}
                     onChange={(e) => handleMrnChange(e.target.value)}
-                    className="h-8 text-sm"
+                    className="text-sm"
                   />
                   {hasActiveFilter('menu_item_mrn') && (
                     <button

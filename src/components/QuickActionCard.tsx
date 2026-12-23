@@ -46,7 +46,7 @@ export function QuickActionCard({
       }`}>{count}</p>
       <p className={`text-xs transition-colors ${
         isActive
-          ? 'text-sky-600 dark:text-sky-400'
+          ? 'text-sky-700 dark:text-sky-400'
           : 'text-slate-500 dark:text-slate-400'
       }`}>{subtitle}</p>
     </button>

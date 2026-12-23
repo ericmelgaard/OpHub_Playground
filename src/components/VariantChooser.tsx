@@ -145,7 +145,7 @@ export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode,
                       </span>
                     </span>
                     {parseFloat(variantValues(item, v).price.value) > 0 && <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200">{money(variantValues(item, v).price.value)}</span>}
-                    {selected && <Check className="h-4 w-4 text-sky-600 dark:text-sky-400 flex-shrink-0" />}
+                    {selected && <Check className="h-4 w-4 text-sky-700 dark:text-sky-400 flex-shrink-0" />}
                   </button>
                 );
               })}
@@ -155,8 +155,8 @@ export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode,
 
         <div className="flex items-center gap-3 px-4 sm:px-5 py-3 border-t border-gray-200 dark:border-gray-700 safe-area-bottom">
           <span className="flex-1 text-xs text-gray-500 dark:text-gray-400">{station ? null : 'Pick the station'}</span>
-          <Button variant="outline" onClick={onClose} className="h-11">Cancel</Button>
-          <Button onClick={confirm} disabled={!station} className="h-11">
+          <Button variant="outline" onClick={onClose} className="h-12">Cancel</Button>
+          <Button onClick={confirm} disabled={!station} className="h-12">
             {mode === 'add' ? 'Add' : 'Done'}
           </Button>
         </div>

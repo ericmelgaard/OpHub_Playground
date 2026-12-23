@@ -302,7 +302,7 @@ export function LocationSelectionModal({
         <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40">
           <button
             onClick={handleReset}
-            className="flex items-center gap-2 text-sm font-medium mb-2 transition-colors hover:opacity-80 text-sky-600 dark:text-sky-400"
+            className="flex items-center gap-2 text-sm font-medium mb-2 transition-colors hover:opacity-80 text-sky-700 dark:text-sky-400"
           >
             <Home className="h-4 w-4" />
             Return to WAND
@@ -313,7 +313,7 @@ export function LocationSelectionModal({
               className={`font-medium transition-colors ${
                 viewLevel === 'wand'
                   ? 'text-gray-900 dark:text-white'
-                  : 'text-sky-600 dark:text-sky-400 hover:opacity-80'
+                  : 'text-sky-700 dark:text-sky-400 hover:opacity-80'
               }`}
             >
               WAND
@@ -326,7 +326,7 @@ export function LocationSelectionModal({
                   className={`font-medium transition-colors ${
                     viewLevel === 'concept'
                       ? 'text-gray-900 dark:text-white'
-                      : 'text-sky-600 dark:text-sky-400 hover:opacity-80'
+                      : 'text-sky-700 dark:text-sky-400 hover:opacity-80'
                   }`}
                 >
                   {getConceptName(viewConcept)}
@@ -341,7 +341,7 @@ export function LocationSelectionModal({
                   className={`font-medium transition-colors ${
                     viewLevel === 'company' || viewLevel === 'store'
                       ? 'text-gray-900 dark:text-white'
-                      : 'text-sky-600 dark:text-sky-400 hover:opacity-80'
+                      : 'text-sky-700 dark:text-sky-400 hover:opacity-80'
                   }`}
                 >
                   {getCompanyName(viewCompany)}
@@ -422,7 +422,7 @@ export function LocationSelectionModal({
                         onSelectConcept(concept.id);
                         onClose();
                       }}
-                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sky-600 dark:text-sky-400"
+                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sky-700 dark:text-sky-400"
                     >
                       Go
                     </button>
@@ -543,7 +543,7 @@ export function LocationSelectionModal({
                         onExpandConcept(isExpanded ? null : concept.id);
                         onClose();
                       }}
-                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sky-600 dark:text-sky-400"
+                      className="px-4 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sky-700 dark:text-sky-400"
                     >
                       Go
                     </button>
@@ -609,7 +609,7 @@ export function LocationSelectionModal({
                                     );
                                     onClose();
                                   }}
-                                  className="px-3 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700 transition-colors text-sky-600 dark:text-sky-400"
+                                  className="px-3 text-sm font-medium border-l border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700 transition-colors text-sky-700 dark:text-sky-400"
                                 >
                                   Go
                                 </button>

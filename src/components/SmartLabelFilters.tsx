@@ -84,7 +84,7 @@ export function SmartLabelFilters({ isOpen, onClose, activeFilters, onFiltersCha
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Filters</h3>
             <div className="flex items-center gap-2">
               {activeCount > 0 && (
-                <button onClick={deselectAll} className="text-xs text-sky-600 dark:text-sky-400 hover:underline">
+                <button onClick={deselectAll} className="text-xs text-sky-700 dark:text-sky-400 hover:underline">
                   Clear all
                 </button>
               )}
@@ -135,13 +135,13 @@ export function SmartLabelFilters({ isOpen, onClose, activeFilters, onFiltersCha
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Search placements..."
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-600"
                 />
 
                 <div className="flex items-center gap-2 text-xs">
-                  <button onClick={selectAll} className="text-sky-600 dark:text-sky-400 hover:underline">Select all</button>
+                  <button onClick={selectAll} className="tap text-sky-700 dark:text-sky-400 hover:underline">Select all</button>
                   <span className="text-gray-300">|</span>
-                  <button onClick={deselectAll} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:underline">Deselect all</button>
+                  <button onClick={deselectAll} className="tap text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:underline">Deselect all</button>
                 </div>
 
                 <div className="space-y-1 max-h-[50vh] overflow-y-auto">
@@ -151,7 +151,7 @@ export function SmartLabelFilters({ isOpen, onClose, activeFilters, onFiltersCha
                       <button
                         key={p.id}
                         onClick={() => togglePlacement(p.id)}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left"
+                        className="w-full min-h-12 flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left"
                       >
                         {isSelected ? (
                           <CheckSquare className="h-4 w-4 text-sky-500 flex-shrink-0" />

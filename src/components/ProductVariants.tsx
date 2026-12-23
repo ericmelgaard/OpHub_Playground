@@ -87,7 +87,7 @@ export function VariantList({ item, value, onChange, weekStart }: {
             </span>
             <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200 flex-shrink-0">{money(vals.price.value)}</span>
             {picker && (selected
-              ? <Check className="h-4 w-4 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+              ? <Check className="h-4 w-4 text-sky-700 dark:text-sky-400 flex-shrink-0" />
               : <span className="w-4 flex-shrink-0" />)}
           </Row>
         );

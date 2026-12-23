@@ -110,7 +110,7 @@ export function RetailLabelFilters({
               <Filter className="h-4 w-4 text-gray-600 dark:text-gray-300" />
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">Filters</h3>
               {activeCount > 0 && (
-                <span className="inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 text-xs font-medium text-white rounded-full bg-sky-500">
+                <span className="inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 text-xs font-medium text-brand-navy rounded-full bg-sky-500">
                   {activeCount}
                 </span>
               )}
@@ -201,11 +201,11 @@ export function RetailLabelFilters({
                             value={groupSearch}
                             onChange={e => setGroupSearch(e.target.value)}
                             placeholder="Search groups..."
-                            className="h-8 text-sm mb-1"
+                            className="text-sm mb-1"
                           />
                           <button
                             onClick={() => setValues('group', all.map(o => o.value))}
-                            className="text-xs text-sky-600 dark:text-sky-400 hover:underline px-2"
+                            className="tap text-xs text-sky-700 dark:text-sky-400 hover:underline px-2"
                           >
                             Select all
                           </button>
@@ -215,13 +215,13 @@ export function RetailLabelFilters({
                         {shown.map(o => (
                           <label
                             key={o.value}
-                            className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
+                            className="min-h-12 flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
                           >
                             <input
                               type="checkbox"
                               checked={sel.includes(o.value)}
                               onChange={e => toggle(section.type, o.value, e.target.checked)}
-                              className="rounded border-gray-300 dark:border-gray-600 text-sky-500 focus:ring-sky-500 h-3.5 w-3.5"
+                              className="rounded border-gray-300 dark:border-gray-600 text-sky-600 focus:ring-sky-600 h-3.5 w-3.5"
                             />
                             <span className={`flex-1 text-sm truncate ${o.value === NO_GROUP ? 'text-gray-500 dark:text-gray-400' : 'text-gray-700 dark:text-gray-300'}`}>{o.label}</span>
                             <span className="text-xs tabular-nums text-gray-400 dark:text-gray-500">{o.count}</span>
@@ -247,7 +247,7 @@ export function RetailLabelFilters({
           {/* Under md: a sticky button back to the list */}
           {isOpen && (
             <div className="md:hidden p-4 border-t border-gray-200 dark:border-gray-700 safe-area-bottom flex-shrink-0">
-              <Button className="w-full h-11" onClick={onClose}>
+              <Button className="w-full h-12" onClick={onClose}>
                 Show results
               </Button>
             </div>

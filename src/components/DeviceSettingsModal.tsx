@@ -389,6 +389,24 @@ export function DeviceSettingsModal({
     onInlineAddItems(target, [item], pageId, note);
   };
 
+  // Move an item to a place in the list as shown, by dragging or with Move up / Move down
+  const moveShown = useCallback((pageId: string, movedId: number, toIndex: number) => {
+    const page = selectedDeviceSettings?.pages.find(p => p.id === pageId);
+    const shown = shownOrderRef.current[pageId];
+    const from = page ? page.itemOrder.indexOf(movedId) : -1;
+    if (!selectedDeviceSettings || !page || !shown || from < 0) return;
+    // The list can skip items (not available that day), so its indexes aren't the page order's:
+    // place the item just before the shown item it was dropped above, or after the last shown one
+    const rest = page.itemOrder.filter(id => id !== movedId);
+    const shownRest = shown.filter(id => id !== movedId);
+    const before = shownRest[toIndex];
+    const to = before !== undefined
+      ? rest.indexOf(before)
+      : shownRest.length > 0 ? rest.indexOf(shownRest[shownRest.length - 1]) + 1 : rest.length;
+    if (to < 0 || to === from) return;
+    reorderItems(selectedDeviceSettings.id, pageId, from, to);
+  }, [selectedDeviceSettings, reorderItems]);
+
   const handleDragEnd = useCallback((result: DropResult) => {
     if (!result.destination || !selectedDeviceSettings) return;
     const { source, destination } = result;
@@ -430,27 +448,12 @@ export function DeviceSettingsModal({
     }
 
     if (source.droppableId === destination.droppableId && source.droppableId.startsWith('page|')) {
-      const pageId = source.droppableId.split('|')[1];
-      const page = selectedDeviceSettings.pages.find(p => p.id === pageId);
-      const shown = shownOrderRef.current[pageId];
-      const movedId = parseInt(result.draggableId, 10);
-      const from = page ? page.itemOrder.indexOf(movedId) : -1;
-      if (!page || !shown || from < 0) return;
-      // The list can skip items (not available that day), so its indexes aren't the page order's:
-      // place the item just before the shown item it was dropped above, or after the last shown one
-      const rest = page.itemOrder.filter(id => id !== movedId);
-      const shownRest = shown.filter(id => id !== movedId);
-      const before = shownRest[destination.index];
-      const to = before !== undefined
-        ? rest.indexOf(before)
-        : shownRest.length > 0 ? rest.indexOf(shownRest[shownRest.length - 1]) + 1 : rest.length;
-      if (to < 0 || to === from) return;
-      reorderItems(selectedDeviceSettings.id, pageId, from, to);
+      moveShown(source.droppableId.split('|')[1], parseInt(result.draggableId, 10), destination.index);
       return;
     }
 
     reorderItems(selectedDeviceSettings.id, source.droppableId, source.index, destination.index);
-  }, [selectedDeviceSettings, reorderItems, menuItems, onInlineAddItems, onInlineRemoveItems, removeItemFromDevice, addToPage]);
+  }, [selectedDeviceSettings, reorderItems, moveShown, menuItems, onInlineAddItems, onInlineRemoveItems, removeItemFromDevice, addToPage]);
 
   if (!showDeviceSettingsModal || !selectedDeviceSettings) return null;
 
@@ -1022,7 +1025,7 @@ export function DeviceSettingsModal({
                         onChange={(e) => setSearchValue(e.target.value)}
                         placeholder="Search products..."
                         aria-label="Search products"
-                        className="w-full h-10 pl-8 pr-3 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+                        className="w-full h-12 pl-8 pr-3 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-sky-600"
                       />
                     </div>
                     {/* Filters already applied from the page and day you're on */}
@@ -1111,7 +1114,7 @@ export function DeviceSettingsModal({
                                         )}
                                       </div>
                                       {onPageIds.has(item.id) && (
-                                        <p className="text-[10px] text-sky-600 dark:text-sky-400 mb-0.5">On this page · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>
+                                        <p className="text-[10px] text-sky-700 dark:text-sky-400 mb-0.5">On this page · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>
                                       )}
                                       {availableDays(item)}
                                     </div>
@@ -1126,7 +1129,7 @@ export function DeviceSettingsModal({
                                         }}
                                         aria-label={`Add ${item.name} to ${currentPage.daypart}`}
                                         title={browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) ? 'You' + "'" + 'll pick the serving location first' : undefined}
-                                        className="flex-shrink-0 w-11 h-11 flex items-center justify-center gap-0.5 rounded-lg border border-sky-300 dark:border-sky-700 text-sky-600 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
+                                        className="flex-shrink-0 w-12 h-12 flex items-center justify-center gap-0.5 rounded-lg border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
                                       >
                                         <Plus className="h-5 w-5" />
                                         {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) && <ChevronDown className="h-3 w-3 -ml-1" />}
@@ -1145,7 +1148,7 @@ export function DeviceSettingsModal({
                                 key={o.daypart}
                                 type="button"
                                 onClick={() => setBrowseDaypart(o.daypart)}
-                                className="text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                                className="text-[11px] font-medium text-sky-700 dark:text-sky-400 hover:underline"
                               >
                                 {o.count} more in {o.daypart}
                               </button>
@@ -1180,7 +1183,7 @@ export function DeviceSettingsModal({
                                 <p className="text-xs font-medium truncate text-gray-700 dark:text-gray-300">{item.name}</p>
                                 <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mb-0.5">
                                   <span className="flex-shrink-0">{onPageIds.has(item.id) ? item.mealStation : browseShown(item).station}</span>
-                                  {onPageIds.has(item.id) && <span className="flex-shrink-0 text-sky-600 dark:text-sky-400">On this page</span>}
+                                  {onPageIds.has(item.id) && <span className="flex-shrink-0 text-sky-700 dark:text-sky-400">On this page</span>}
                                 </div>
                                 {availableDays(item)}
                               </div>
@@ -1192,7 +1195,7 @@ export function DeviceSettingsModal({
                                     setTimeout(() => setRecentlyAddedIds(new Set()), 2000);
                                   }
                                 }}
-                                className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 px-2 py-1 rounded transition-colors"
+                                className="text-[10px] font-semibold text-sky-700 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300 px-2 py-1 rounded transition-colors"
                               >{onPageIds.has(item.id) && dayNum !== null ? `On ${DAY_ABBR[dayNum]}` : 'Add anyway'}</button>
                             </div>
                           ))}
@@ -1275,7 +1278,7 @@ export function DeviceSettingsModal({
                 </button>
                 <button
                   onClick={handleClearPage}
-                  className="flex-1 py-3 text-sm font-semibold text-white rounded-xl bg-red-500 hover:bg-red-600 active:scale-[0.98] transition-all min-h-[48px]"
+                  className="flex-1 py-3 text-sm font-semibold text-white rounded-xl bg-red-600 hover:bg-red-700 active:scale-[0.98] transition-all min-h-[48px]"
                 >
                   Clear Page
                 </button>
@@ -1310,6 +1313,12 @@ export function DeviceSettingsModal({
           onSubstitute={handleStartSubstitution}
           onEndSubstitution={handleEndSubstitution}
           onRemove={handleActionRemove}
+          position={(() => {
+            const shown = (currentPage && shownOrderRef.current[currentPage.id]) || [];
+            const index = shown.indexOf(actionSheetState.resolvedItem.originalItemId);
+            return index < 0 ? null : { index, total: shown.length };
+          })()}
+          onMove={to => currentPage && moveShown(currentPage.id, actionSheetState.resolvedItem!.originalItemId, to)}
           station={(() => {
             const st = actionStation();
             return st ? { label: st.variant ? variantLabel(st.variant) : null, needsChoice: st.action === 'station' } : null;
@@ -1387,13 +1396,13 @@ function RowStatus({ toggle, showing, day, someDays }: { toggle: DisplayToggle |
     return <span className="text-[11px] text-amber-600 dark:text-amber-300">Some days changed</span>;
   }
   if (showing) {
-    return <span className="text-[11px] text-sky-600 dark:text-sky-300">{toggle === 'on' ? `On ${when} · showing` : 'Showing on label'}</span>;
+    return <span className="text-[11px] text-sky-700 dark:text-sky-300">{toggle === 'on' ? `On ${when} · showing` : 'Showing on label'}</span>;
   }
   return <span className="text-[11px] text-amber-600 dark:text-amber-300">Waiting · label is full</span>;
 }
 
 const filterChipClass = (active: boolean) =>
-  `inline-flex items-center h-8 px-3 rounded-full border text-xs ${
+  `tap inline-flex items-center h-8 px-3 rounded-full border text-xs ${
     active
       ? 'border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-200'
       : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'

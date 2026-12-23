@@ -49,8 +49,9 @@ Smart Labels → Schedule → Copy week / Paste week reuses a saved one like any
 
 ## Rules for changes
 
-[CLAUDE.md](CLAUDE.md) is the style guide for anyone (or any AI) changing the UI: colors,
-components, layout patterns and wording. Copy the closest existing pattern before adding anything
+[CLAUDE.md](CLAUDE.md) has the rules for anyone (or any AI) changing the UI. It includes the build
+guide every WAND app shares, [docs/build-guide.md](docs/build-guide.md): a copy, so change it in
+`wand-build-guide` and run `npm run guide:sync`. Copy the closest existing pattern before adding anything
 new. Staff-facing changes also get an entry in the in-app user guide (`src/lib/userGuide.ts`).
 
 ## Deploys

@@ -1,4 +1,4 @@
-// Single source of daypart colors (see CLAUDE.md). Class strings are written out
+// Single source of daypart colors (see docs/build-guide.md). Class strings are written out
 // in full so Tailwind can find them.
 export interface DaypartColor {
   text: string;     // daypart name / icon

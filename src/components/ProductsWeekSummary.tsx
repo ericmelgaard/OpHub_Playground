@@ -62,13 +62,13 @@ export function ProductsWeekSummary({
       {/* The week */}
       <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-center gap-3 flex-1 min-w-0">
-          <CalendarDays className="h-5 w-5 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+          <CalendarDays className="h-5 w-5 text-sky-700 dark:text-sky-400 flex-shrink-0" />
           <p className="text-lg font-semibold text-gray-900 dark:text-white">
             {summary.total.toLocaleString()} {summary.total === 1 ? 'product' : 'products'} {isThisWeek ? 'this week' : 'next week'}
             {weekLabel && <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">{weekLabel}</span>}
           </p>
         </div>
-        <Button variant="outline" onClick={onShowAll} className="h-11 gap-2 flex-shrink-0">
+        <Button variant="outline" onClick={onShowAll} className="h-12 gap-2 flex-shrink-0">
           <List className="h-4 w-4" />
           Show all {summary.total.toLocaleString()}
         </Button>
@@ -81,7 +81,7 @@ export function ProductsWeekSummary({
             onClick={() => applyFilters(isThisWeek
               ? [{ type: 'usage', values: ['not_served'] }, { type: 'date', values: [String(todayDow)] }]
               : [{ type: 'usage', values: ['not_served'] }])}
-            className="w-full min-h-11 flex items-center gap-3 px-3 py-2 rounded-lg border text-left text-sm bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:border-amber-300 dark:hover:border-amber-700 transition-colors"
+            className="w-full min-h-12 flex items-center gap-3 px-3 py-2 rounded-lg border text-left text-sm bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:border-amber-300 dark:hover:border-amber-700 transition-colors"
           >
             <AlertTriangle className="h-4 w-4 flex-shrink-0" />
             <span className="flex-1">
@@ -139,7 +139,7 @@ export function ProductsWeekSummary({
           {moreStations > 0 && onOpenFilters && (
             <button
               onClick={onOpenFilters}
-              className="h-9 px-2 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+              className="tap h-9 px-2 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
             >
               +{moreStations} more in Filters
             </button>
@@ -162,7 +162,7 @@ export function ProductsWeekSummary({
             {retention.archiveSoon > 0 && (
               <button
                 onClick={() => applyFilter('menu_status', 'archive_soon')}
-                className="h-9 px-2 inline-flex items-center gap-1 rounded-lg text-sm font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30"
+                className="tap h-9 px-2 inline-flex items-center gap-1 rounded-lg text-sm font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30"
                 data-guide="products-archiving-soon"
               >
                 Archiving soon ({retention.archiveSoon})
@@ -200,11 +200,11 @@ function CountChip({ label, count, onClick, lead }: {
   return (
     <button
       onClick={onClick}
-      className="h-9 inline-flex items-center gap-1.5 px-2.5 rounded-md border text-xs font-medium max-w-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:border-sky-400 dark:hover:border-sky-600 transition-colors"
+      className="tap h-9 inline-flex items-center gap-1.5 px-2.5 rounded-md border text-xs font-medium max-w-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:border-sky-400 dark:hover:border-sky-600 transition-colors"
     >
       {lead}
       <span className="truncate">{label}</span>
-      <span className="tabular-nums text-sky-600/80 dark:text-sky-400/80">{count.toLocaleString()}</span>
+      <span className="tabular-nums text-sky-700/80 dark:text-sky-400/80">{count.toLocaleString()}</span>
     </button>
   );
 }

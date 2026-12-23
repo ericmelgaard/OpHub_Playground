@@ -360,7 +360,7 @@ export function Navigation({
                     <button
                       ref={triggerRef}
                       onClick={() => setShowStoreDropdown(!showStoreDropdown)}
-                      className="flex items-center gap-2 px-2 py-2 sm:px-3 text-white font-semibold text-base hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors whitespace-nowrap"
+                      className="tap flex items-center gap-2 px-2 py-2 sm:px-3 text-white font-semibold text-base hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors whitespace-nowrap"
                     >
                       {isWandLevel ? (
                         <img src={`${import.meta.env.BASE_URL}wand-level.webp`} alt="WAND" className="h-5 w-5 flex-shrink-0 object-contain" />
@@ -382,7 +382,7 @@ export function Navigation({
                         {parent && (
                           <button
                             onClick={handleParent}
-                            className="flex w-full items-center gap-2 px-3 py-2 mb-1 text-sm font-medium text-sky-600 dark:text-sky-400 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                            className="flex w-full items-center gap-2 px-3 py-2 mb-1 text-sm font-medium text-sky-700 dark:text-sky-400 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
                           >
                             <ArrowUp className="h-4 w-4 flex-shrink-0" />
                             <span className="truncate">Go to {parent.name}</span>
@@ -487,7 +487,7 @@ export function Navigation({
 
                 <button
                   onClick={() => onLocationModalChange(true)}
-                  className="p-2 text-brand hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors"
+                  className="tap p-2 text-brand hover:bg-white/10 dark:hover:bg-gray-900 rounded-lg transition-colors"
                   title="All locations"
                   aria-label="All locations"
                 >
@@ -573,7 +573,7 @@ export function Navigation({
                 type="button"
                 aria-label="Settings menu"
                 aria-expanded={showSettingsMenu}
-                className="flex items-center gap-2 rounded-lg p-1 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:hover:bg-gray-900"
+                className="tap flex items-center gap-2 rounded-lg p-1 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:hover:bg-gray-900"
                 onClick={() => setShowSettingsMenu(!showSettingsMenu)}
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white">
@@ -601,7 +601,7 @@ export function Navigation({
                           }}
                           className={`flex justify-start gap-2 w-full px-3 py-2 text-sm rounded-md ${
                             theme === value
-                              ? 'text-white bg-brand hover:bg-brand-dark'
+                              ? 'text-brand-navy bg-brand hover:bg-sky-400'
                               : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                           }`}
                         >

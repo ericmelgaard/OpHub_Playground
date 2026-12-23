@@ -151,7 +151,7 @@ function SheetHeader({ title, subtitle, onClose, closeLabel = 'Close' }: {
       <button
         onClick={onClose}
         aria-label={closeLabel}
-        className="h-11 w-11 -mr-2 -mt-1 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+        className="h-12 w-12 -mr-2 -mt-1 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
       >
         <X className="h-5 w-5" />
       </button>
@@ -280,7 +280,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
                   Price
                   {variantValues(item, variant).price.from !== 'product' && <FromTag from={variantValues(item, variant).price.from} />}
                 </div>
-                <div className="text-lg font-semibold text-sky-600 dark:text-sky-400 tabular-nums">{money(variantValues(item, variant).price.value)}</div>
+                <div className="text-lg font-semibold text-sky-700 dark:text-sky-400 tabular-nums">{money(variantValues(item, variant).price.value)}</div>
               </div>
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 px-3 py-2.5">
                 <div className="text-xs text-gray-500 dark:text-gray-400">Calories</div>
@@ -295,7 +295,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 px-3 py-2.5">
                 <div className="text-xs text-gray-500 dark:text-gray-400">Price</div>
-                <div className="text-lg font-semibold text-sky-600 dark:text-sky-400 tabular-nums">${parseFloat(item.price || '0').toFixed(2)}</div>
+                <div className="text-lg font-semibold text-sky-700 dark:text-sky-400 tabular-nums">${parseFloat(item.price || '0').toFixed(2)}</div>
               </div>
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 px-3 py-2.5">
                 <div className="text-xs text-gray-500 dark:text-gray-400">Calories</div>
@@ -341,7 +341,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
             <p className="text-sm text-gray-600 dark:text-gray-300 leading-6">
               {(showAllIngredients ? ingredientList : ingredientList.slice(0, 10)).join(', ')}
               {ingredientList.length > 10 && (
-                <button type="button" onClick={() => setShowAllIngredients(!showAllIngredients)} className="ml-1.5 text-sm font-medium text-sky-600 dark:text-sky-400 hover:underline">
+                <button type="button" onClick={() => setShowAllIngredients(!showAllIngredients)} className="ml-1.5 text-sm font-medium text-sky-700 dark:text-sky-400 hover:underline">
                   {showAllIngredients ? 'Show less' : `+${ingredientList.length - 10} more`}
                 </button>
               )}
@@ -415,7 +415,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
           // Edit asks what to edit: this variant, or the product (every variant)
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" data-guide="product-edit" className="h-11 gap-2">
+              <Button variant="outline" data-guide="product-edit" className="h-12 gap-2">
                 <Pencil className="h-4 w-4" />Edit
                 <ChevronDown className="h-4 w-4 -mr-1" />
               </Button>
@@ -441,7 +441,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Button variant="outline" onClick={onEdit} data-guide="product-edit" className="h-11 gap-2">
+          <Button variant="outline" onClick={onEdit} data-guide="product-edit" className="h-12 gap-2">
             <Pencil className="h-4 w-4" />Edit
           </Button>
         ))}
@@ -450,7 +450,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
           // daypart (visible filters), so it's added as that one unless the filters are changed
           onClick={() => onAddToLabel(variant ? { ...item, variant: placed(variant, 'user') } : item)}
           title={variant ? `Opens the label filtered to ${variant.station} (${variant.daypart})` : undefined}
-          className="flex-1 h-11 gap-2"
+          className="flex-1 h-12 gap-2"
         >
           <Plus className="h-5 w-5" />Add to label
         </Button>
@@ -514,7 +514,7 @@ function DisplayNameRow({ item, editable, onSave }: {
         </div>
       </div>
       {editable && (
-        <button type="button" onClick={() => setEditingName(true)} className="text-sm font-medium text-sky-600 dark:text-sky-400 hover:underline flex-shrink-0">
+        <button type="button" onClick={() => setEditingName(true)} className="text-sm font-medium text-sky-700 dark:text-sky-400 hover:underline flex-shrink-0">
           {custom ? 'Change' : 'Set display name'}
         </button>
       )}

@@ -16,7 +16,7 @@ export function PageActionBar({ onQuickAdd, onClearPage, hasItems, canQuickAdd }
           variant="outline"
           size="sm"
           onClick={onQuickAdd}
-          className="flex-1 flex items-center justify-center gap-1.5 text-xs h-8 border-sky-300 dark:border-sky-700 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20"
+          className="flex-1 flex items-center justify-center gap-1.5 text-xs h-8 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20"
         >
           <Plus className="h-3.5 w-3.5" />
           Quick Add

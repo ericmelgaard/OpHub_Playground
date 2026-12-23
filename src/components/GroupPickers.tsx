@@ -97,7 +97,7 @@ export function AddDevicesModal({ isOpen, onClose, devices, selectedIds, onConfi
                   : 'border-gray-300 dark:border-gray-600'
               }`}
             >
-              {(allFiltered || someFiltered) && <Check className="h-3.5 w-3.5 text-white" />}
+              {(allFiltered || someFiltered) && <Check className="h-3.5 w-3.5 text-brand-navy" />}
             </div>
             {allFiltered ? 'Deselect all' : 'Select all'} ({filtered.length})
           </button>
@@ -125,7 +125,7 @@ export function AddDevicesModal({ isOpen, onClose, devices, selectedIds, onConfi
                           : 'border-gray-300 dark:border-gray-600'
                       }`}
                     >
-                      {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
+                      {isSelected && <Check className="h-3.5 w-3.5 text-brand-navy" />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -150,7 +150,6 @@ export function AddDevicesModal({ isOpen, onClose, devices, selectedIds, onConfi
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button
               onClick={handleConfirm}
-              className="bg-brand hover:bg-brand-dark text-white"
             >
               Confirm
             </Button>
@@ -248,7 +247,7 @@ export function AddBrandsModal({ isOpen, onClose, brands, selectedIds, onConfirm
                   : 'border-gray-300 dark:border-gray-600'
               }`}
             >
-              {(allFiltered || someFiltered) && <Check className="h-3.5 w-3.5 text-white" />}
+              {(allFiltered || someFiltered) && <Check className="h-3.5 w-3.5 text-brand-navy" />}
             </div>
             {allFiltered ? 'Deselect all' : 'Select all'} ({filtered.length})
           </button>
@@ -276,7 +275,7 @@ export function AddBrandsModal({ isOpen, onClose, brands, selectedIds, onConfirm
                           : 'border-gray-300 dark:border-gray-600'
                       }`}
                     >
-                      {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
+                      {isSelected && <Check className="h-3.5 w-3.5 text-brand-navy" />}
                     </div>
                     <BrandAvatar brand={b} size="sm" />
                     <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{b.displayName}</span>
@@ -296,7 +295,6 @@ export function AddBrandsModal({ isOpen, onClose, brands, selectedIds, onConfirm
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button
               onClick={handleConfirm}
-              className="bg-brand hover:bg-brand-dark text-white"
             >
               Confirm
             </Button>

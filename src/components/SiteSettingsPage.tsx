@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CalendarDays } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { SaveBar } from './SaveBar';
 import { SaveButton } from './SaveButton';
 import { SiteSettings } from '../lib/siteSettings';
 import { WEEK_ORDER } from '../lib/weekSchedule';
@@ -20,6 +21,7 @@ export function SiteSettingsPage({ settings, onSave, onClose }: SiteSettingsPage
   const [openDays, setOpenDays] = useState<number[]>(settings.openDays);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => { setOpenDays(settings.openDays); }, [settings]);
 
   const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every(d => b.includes(d));
@@ -30,17 +32,22 @@ export function SiteSettingsPage({ settings, onSave, onClose }: SiteSettingsPage
     setOpenDays(prev => (prev.includes(d) ? prev.filter(x => x !== d) : WEEK_ORDER.filter(x => x === d || prev.includes(x))));
 
   const save = async () => {
-    if (!changes || noDays) return;
+    if (!changes || noDays) return false;
     setSaving(true);
     setError(null);
     try {
       await onSave({ ...settings, openDays });
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Settings didn't save.");
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  const discard = () => { setOpenDays(settings.openDays); setError(null); };
+  const close = () => (changes ? setLeaving(true) : onClose());
 
   const closed = WEEK_ORDER.filter(d => !openDays.includes(d));
 
@@ -48,17 +55,11 @@ export function SiteSettingsPage({ settings, onSave, onClose }: SiteSettingsPage
     <div className="fixed inset-x-0 top-16 bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-900" role="dialog" aria-modal="true" aria-label="Site settings">
       <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 safe-area-top">
         <div className="flex items-center gap-3 min-w-0">
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="-ml-2 h-9 w-9 text-gray-500 dark:text-gray-400">
+          <Button variant="ghost" size="icon" onClick={close} aria-label="Close" className="-ml-2 text-gray-500 dark:text-gray-400">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <h1 className="text-xl font-semibold text-gray-900 dark:text-white truncate">Site settings</h1>
         </div>
-        <SaveButton
-          count={noDays ? 0 : changes}
-          saving={saving}
-          onSave={save}
-          onDiscard={() => { setOpenDays(settings.openDays); setError(null); }}
-        />
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -69,6 +70,17 @@ export function SiteSettingsPage({ settings, onSave, onClose }: SiteSettingsPage
                 <div className="flex items-center gap-2">
                   <CalendarDays className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                   <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Business days</h2>
+                  {changes > 0 && (
+                    <>
+                      <span className="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-900/30 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                        Unsaved
+                      </span>
+                      <Button variant="ghost" size="sm" onClick={discard} disabled={saving} className="ml-auto gap-1.5 text-gray-600 dark:text-gray-300">
+                        <Undo2 className="h-4 w-4" />
+                        Undo change
+                      </Button>
+                    </>
+                  )}
                 </div>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                   The days you're open. Empty spots on labels aren't flagged on closed days. You can still add items on any day.
@@ -105,11 +117,38 @@ export function SiteSettingsPage({ settings, onSave, onClose }: SiteSettingsPage
                     ? 'Open every day.'
                     : `Closed ${closed.map(d => DAY_SHORT[d]).join(', ')}.`}
               </p>
-              {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
             </CardContent>
           </Card>
         </div>
       </div>
+
+      <SaveBar error={noDays ? 'Business days: pick at least one day.' : error && `Business days: ${error}`}>
+        <SaveButton count={noDays ? 0 : changes} saving={saving} touch onSave={save} onDiscard={discard} />
+      </SaveBar>
+
+      {leaving && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4" role="dialog" aria-modal="true" aria-label="Settings not saved">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setLeaving(false)} />
+          <div className="relative w-full md:max-w-lg bg-white dark:bg-gray-800 rounded-t-xl md:rounded-xl shadow-xl">
+            <div className="px-4 sm:px-5 py-4">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Settings not saved</h2>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Your change to Business days will be lost if you leave.</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-5 py-3 border-t border-gray-200 dark:border-gray-700 safe-area-bottom">
+              <Button variant="ghost" onClick={() => setLeaving(false)} disabled={saving} className="mr-auto">Keep editing</Button>
+              <Button variant="outline" onClick={onClose} disabled={saving} className="text-red-600 dark:text-red-400">Discard and leave</Button>
+              {!noDays && (
+                <Button
+                  onClick={async () => { if (await save()) onClose(); else setLeaving(false); }}
+                  disabled={saving}
+                >
+                  Save and leave
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

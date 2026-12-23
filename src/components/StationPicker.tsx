@@ -34,7 +34,7 @@ function StationList({ options, selected, multiple, onPick, countLabel, allRow }
           onChange={e => setQuery(e.target.value)}
           placeholder="Search stations..."
           aria-label="Search stations"
-          className="pl-8 h-10"
+          className="pl-8 h-12"
         />
       </div>
       <div role="listbox" aria-multiselectable={multiple} className="max-h-72 overflow-y-auto scrollbar-thin p-1">
@@ -87,7 +87,7 @@ function StationRow({ label, count, selected, multiple, onClick }: {
     >
       {multiple ? (
         <span className={`h-4 w-4 flex-shrink-0 rounded border flex items-center justify-center ${
-          selected ? 'bg-sky-500 border-sky-500 text-white' : 'border-gray-300 dark:border-gray-600'
+          selected ? 'bg-sky-500 border-sky-500 text-brand-navy' : 'border-gray-300 dark:border-gray-600'
         }`}>
           {selected && <Check className="h-3 w-3" />}
         </span>

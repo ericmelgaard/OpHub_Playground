@@ -94,7 +94,7 @@ export function BatchSelectBar({ count, selectable, blocked, summary, daypart, o
       <button
         onClick={onLeave}
         aria-label="Stop selecting"
-        className="h-11 w-11 -ml-2 flex items-center justify-center rounded-full text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50"
+        className="h-12 w-12 -ml-2 flex items-center justify-center rounded-full text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50"
       >
         <X className="h-5 w-5" />
       </button>
@@ -106,15 +106,15 @@ export function BatchSelectBar({ count, selectable, blocked, summary, daypart, o
         </p>
       </div>
       <div className="hidden sm:block w-px h-8 bg-sky-200 dark:bg-sky-800 mx-1" />
-      <Button variant="outline" size="sm" className="h-10" onClick={onSelectAll} disabled={selectable === 0}>
+      <Button variant="outline" size="sm" className="h-12" onClick={onSelectAll} disabled={selectable === 0}>
         Select all {selectable}
       </Button>
-      <Button variant="ghost" size="sm" className="h-10 text-sky-700 dark:text-sky-300" onClick={onClear} disabled={count === 0}>
+      <Button variant="ghost" size="sm" className="h-12 text-sky-700 dark:text-sky-300" onClick={onClear} disabled={count === 0}>
         Clear
       </Button>
       {blocked > 0 && <span className="text-sm text-gray-500 dark:text-gray-400">{blocked} can't take it</span>}
       <div className="flex-1" />
-      <Button className="h-11 px-5" onClick={onNext} disabled={count === 0}>
+      <Button className="h-12 px-5" onClick={onNext} disabled={count === 0}>
         Add to {count} {count === 1 ? 'label' : 'labels'}
       </Button>
     </div>
@@ -163,7 +163,7 @@ function BatchPanel({ label, title, daypart, scope, actions, busy, onClose, chil
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
-            className="h-11 w-11 -mr-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="h-12 w-12 -mr-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -278,7 +278,7 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
                     name="batch-placement"
                     checked={on}
                     onChange={() => onPlacement(p.value)}
-                    className="h-4 w-4 text-sky-500 focus:ring-sky-500"
+                    className="h-4 w-4 text-sky-600 focus:ring-sky-600"
                   />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-gray-900 dark:text-white">{p.title}</span>

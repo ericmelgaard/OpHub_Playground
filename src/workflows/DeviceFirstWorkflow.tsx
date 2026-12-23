@@ -522,7 +522,7 @@ export function DeviceFirstWorkflow({
                   Editing <span className="font-semibold">{weekContextLabel}</span>
                   {weekStart && <span className="font-medium"> · {formatWeekRange(weekStart)}</span>}
                   {' '}— items come from this week’s schedule
-                  {weekContextNote && <span className="text-sky-600/80 dark:text-sky-400/80"> · {weekContextNote}</span>}
+                  {weekContextNote && <span className="text-sky-700/80 dark:text-sky-400/80"> · {weekContextNote}</span>}
                   <span className="inline-flex items-center gap-1.5 ml-1.5 align-middle">
                     · <span className="font-semibold">{formatEditingDay(editingDay, weekStart)}</span>
                     {selectedDaypart && (
@@ -538,7 +538,7 @@ export function DeviceFirstWorkflow({
                       onClick={labelNav.onPrev}
                       disabled={!labelNav.onPrev}
                       aria-label="Previous label"
-                      className="h-7 w-7 flex items-center justify-center rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-gray-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      className="tap h-7 w-7 flex items-center justify-center rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-gray-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -547,7 +547,7 @@ export function DeviceFirstWorkflow({
                       onClick={labelNav.onNext}
                       disabled={!labelNav.onNext}
                       aria-label="Next label"
-                      className="h-7 w-7 flex items-center justify-center rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-gray-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      className="tap h-7 w-7 flex items-center justify-center rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-gray-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>

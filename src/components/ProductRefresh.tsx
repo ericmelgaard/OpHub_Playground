@@ -134,7 +134,7 @@ export function ProductRefreshButton({ refresh }: { refresh: ProductRefreshState
   return (
     <button
       onClick={running || refresh.unseen ? refresh.openSheet : refresh.start}
-      className={`relative overflow-hidden flex items-center gap-2 h-11 px-4 text-sm font-medium rounded-lg border transition-colors ${
+      className={`relative overflow-hidden flex items-center gap-2 h-12 px-4 text-sm font-medium rounded-lg border transition-colors ${
         refresh.unseen
           ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
           : 'border-sky-300 dark:border-sky-700 bg-white dark:bg-gray-800 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30'
@@ -245,7 +245,7 @@ function RunningView({ refresh }: { refresh: ProductRefreshState }) {
             <li key={step.label} className="flex items-center gap-3 text-base">
               <span className={`flex h-7 w-7 items-center justify-center rounded-full ${
                 done ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400'
-                : current ? 'bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400'
+                : current ? 'bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-400'
                 : 'bg-gray-100 dark:bg-gray-800 text-gray-300 dark:text-gray-600'
               }`}>
                 {done ? <Check className="h-4 w-4 sync-pop" /> : current ? <Loader2 className="h-4 w-4 animate-spin" /> : <Circle className="h-2.5 w-2.5" />}
@@ -272,7 +272,7 @@ function Endpoint({ icon: Icon, label, active }: { icon: typeof Cloud; label: st
   return (
     <div className="flex flex-col items-center gap-2 w-24">
       <span className={`relative flex h-16 w-16 items-center justify-center rounded-2xl transition-colors duration-500 ${
-        active ? 'bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-400'
+        active ? 'bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-400'
       }`}>
         {active && <span className="absolute inset-0 rounded-2xl ring-2 ring-sky-400/60 refresh-endpoint-pulse" />}
         <Icon className="h-8 w-8" />
@@ -287,7 +287,7 @@ function CloseButton({ onClick, label }: { onClick: () => void; label: string })
     <button
       onClick={onClick}
       aria-label={label}
-      className="flex-shrink-0 h-11 w-11 -mr-2 -mt-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+      className="flex-shrink-0 h-12 w-12 -mr-2 -mt-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
     >
       <X className="h-5 w-5" />
     </button>
@@ -426,7 +426,7 @@ function ReportView({ refresh, devices, onShowProduct, onPlaceOnLabel }: Omit<Sh
       <div className="p-6 sm:px-8 pt-4 border-t border-gray-100 dark:border-gray-800">
         <button
           onClick={refresh.closeSheet}
-          className="w-full h-12 rounded-xl text-base font-semibold text-white transition-colors hover:bg-brand-dark bg-brand"
+          className="w-full h-12 rounded-xl text-base font-semibold text-brand-navy transition-colors hover:bg-sky-400 bg-brand"
         >
           Done
         </button>
@@ -453,9 +453,9 @@ function RowButton({ onClick, icon: Icon, primary, children }: { onClick: () => 
   return (
     <button
       onClick={onClick}
-      className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-4 rounded-lg text-sm font-medium transition-colors ${
+      className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-12 px-4 rounded-lg text-sm font-medium transition-colors ${
         primary
-          ? 'bg-sky-600 hover:bg-sky-700 text-white'
+          ? 'bg-brand hover:bg-sky-400 text-brand-navy'
           : 'border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
       }`}
     >

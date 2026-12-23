@@ -1477,7 +1477,7 @@ function App() {
                     <button
                       onClick={() => setCreatingProduct(true)}
                       data-guide="create-product"
-                      className="flex items-center gap-2 h-11 px-4 text-sm font-medium text-white rounded-lg hover:bg-brand-dark transition-colors bg-brand"
+                      className="flex items-center gap-2 h-12 px-4 text-sm font-medium text-brand-navy rounded-lg hover:bg-sky-400 transition-colors bg-brand"
                     >
                       <Plus className="h-4 w-4" />
                       <span>Create Product</span>
@@ -1849,7 +1849,7 @@ function App() {
         />
 
         <GuideSpotlight />
-        <PendingChangesBar openDeviceId={showDeviceWorkflow ? selectedDevice?.id : undefined} />
+        {!showSiteSettings && <PendingChangesBar openDeviceId={showDeviceWorkflow ? selectedDevice?.id : undefined} />}
         <PendingChangesSheet
           devices={devices}
           leaving={leaveTarget && {

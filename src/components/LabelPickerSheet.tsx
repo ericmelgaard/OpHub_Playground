@@ -206,7 +206,7 @@ export function LabelPickerSheet({
         <button
           onClick={onClose}
           aria-label="Close"
-          className="h-11 w-11 -ml-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="h-12 w-12 -ml-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
         >
           <X className="h-5 w-5" />
         </button>
@@ -220,7 +220,7 @@ export function LabelPickerSheet({
           </p>
         </div>
         {onSaveToLabels && (
-          <Button variant="outline" className="h-11 gap-2" onClick={() => setSelecting(true)} data-guide="select-several">
+          <Button variant="outline" className="h-12 gap-2" onClick={() => setSelecting(true)} data-guide="select-several">
             <CheckCircle2 className="h-5 w-5" />
             <span className="hidden sm:inline">Select several</span>
           </Button>

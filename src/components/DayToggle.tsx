@@ -11,9 +11,9 @@ export function ThreeStageToggle({ state, onChange, disabledReason, allowAuto = 
   disabledReason?: string;
 }) {
   const states: { value: DisplayToggle; label: string; activeClass: string }[] = [
-    { value: 'off', label: 'Off', activeClass: 'bg-gray-400 text-white' },
-    ...(allowAuto ? [{ value: 'auto' as const, label: 'Auto', activeClass: 'bg-sky-500 text-white' }] : []),
-    { value: 'on', label: 'On', activeClass: 'bg-emerald-500 text-white' },
+    { value: 'off', label: 'Off', activeClass: 'bg-gray-500 text-white' },
+    ...(allowAuto ? [{ value: 'auto' as const, label: 'Auto', activeClass: 'bg-sky-500 text-brand-navy' }] : []),
+    { value: 'on', label: 'On', activeClass: 'bg-emerald-700 text-white' },
   ];
   return (
     <div
@@ -29,7 +29,7 @@ export function ThreeStageToggle({ state, onChange, disabledReason, allowAuto = 
           key={s.value}
           disabled={!!disabledReason}
           onClick={(e) => { e.stopPropagation(); onChange(s.value); }}
-          className={`min-w-[40px] h-9 px-2 text-xs font-semibold rounded transition-all disabled:cursor-not-allowed ${
+          className={`min-w-12 h-12 px-2 text-xs font-semibold rounded transition-all disabled:cursor-not-allowed ${
             state === s.value ? s.activeClass : 'text-gray-500 dark:text-gray-400 enabled:hover:text-gray-700 dark:enabled:hover:text-gray-200'
           }`}
         >{s.label}</button>

@@ -41,7 +41,7 @@ export function ProductWeekPicker({ weeks, value, onChange, onPlanAnother }: Pro
         <button
           type="button"
           title={`${weekName(current)} · ${stateText[current.state]}`}
-          className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm whitespace-nowrap transition-colors ${
+          className={`tap inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm whitespace-nowrap transition-colors ${
             value === 0
               ? 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
               : 'border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300'
