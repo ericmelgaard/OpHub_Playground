@@ -31,7 +31,7 @@ interface AllDaypartsEditorProps {
   // source daypart that has no page on this label (All Day, Salad Bar)
   onAdd?: (item: MenuItem, pageId: string, follows?: string) => void;
   // One add across several pages: asks for the station once, not once per page
-  onAddToPages?: (item: MenuItem, adds: { pageId: string; follows?: string }[]) => void;
+  onAddToPages?: (item: MenuItem, adds: { pageId: string; follows?: string; notServed?: boolean }[]) => void;
   onRemove?: (itemId: number, pageId: string) => void;
   onToggle?: (pageId: string, itemId: number, toggle: DisplayToggle) => void;
   onEditDaypart: (daypart: string) => void;
@@ -39,14 +39,20 @@ interface AllDaypartsEditorProps {
 
 interface Row {
   item: MenuItem;
-  // Pages (dayparts) it's on, in daypart order
+  // Pages it's on and offered in scope (the day, or any day of the week), in daypart order
   pages: DevicePage[];
+  // Pages it's on but not offered in scope: listed under Not available
+  naPages: DevicePage[];
+  // Every page it's on (removing takes it off all of them)
+  allPages: DevicePage[];
 }
 
-// A page adding would put a product on; `follows` = the pageless source daypart it follows there
+// A page adding would put a product on; `follows` = the pageless source daypart it follows there;
+// `notServed` = the page's daypart doesn't serve it (on Auto, so under Not available)
 interface Target {
   page: DevicePage;
   follows?: string;
+  notServed?: boolean;
 }
 
 // All pages on a label page: every item on the label for the day (or week) in scope, once,
@@ -78,26 +84,33 @@ export function AllDaypartsEditor({
   // The item as it is on a page: each page's copy knows the daypart it follows there
   const onPage = (p: DevicePage, item: MenuItem) => p.assignedItems.find(i => i.id === item.id) ?? item;
 
-  // One row per item, in daypart order then each item's place in its first daypart
+  // One row per item, in daypart order then each item's place in its first daypart. Like a day
+  // in Every day, a page can hold an item it doesn't offer: on one day, not offered that day
+  // (or just turned off here, so it can be undone); in Every day, offered on no day of the week
+  // (a page whose daypart doesn't serve it). Those pages list it under Not available.
   const { rows, notAvailable } = useMemo(() => {
     const byId = new Map<number, Row>();
     for (const page of pages) {
       for (const id of page.itemOrder) {
         const item = page.assignedItems.find(i => i.id === id);
         if (!item) continue;
-        const row = byId.get(id) ?? { item, pages: [] };
-        row.pages.push(page);
+        const row = byId.get(id) ?? { item, pages: [], naPages: [], allPages: [] };
+        row.allPages.push(page);
         byId.set(id, row);
       }
     }
-    const all = [...byId.values()];
-    if (dayNum === null) return { rows: all, notAvailable: [] as Row[] };
-    // For one day: items offered that day in any of its dayparts (or just turned off here, so it can be undone)
-    const offered = (r: Row) => r.pages.some(p => {
-      const o = toggles[p.id]?.[r.item.id];
-      return isOfferedOnDay(onPage(p, r.item), p.daypart, dayNum, o) || (o?.[dayNum] === 'off' && justTurnedOff.has(r.item.id));
-    });
-    return { rows: all.filter(offered), notAvailable: all.filter(r => !offered(r)) };
+    const offered = (p: DevicePage, item: MenuItem) => {
+      const o = toggles[p.id]?.[item.id];
+      return dayNum === null
+        ? offeredDays(onPage(p, item), p.daypart, o).length > 0
+        : isOfferedOnDay(onPage(p, item), p.daypart, dayNum, o) || (o?.[dayNum] === 'off' && justTurnedOff.has(item.id));
+    };
+    const all = [...byId.values()].map(r => ({
+      ...r,
+      pages: r.allPages.filter(p => offered(p, r.item)),
+      naPages: r.allPages.filter(p => !offered(p, r.item)),
+    }));
+    return { rows: all.filter(r => r.pages.length > 0), notAvailable: all.filter(r => r.naPages.length > 0) };
   }, [pages, dayNum, toggles, justTurnedOff]);
 
   const assignedIds = useMemo(() => new Set(pages.flatMap(p => p.assignedItems.map(i => i.id))), [pages]);
@@ -117,15 +130,21 @@ export function AllDaypartsEditor({
     return dps.find(d => !pageDayparts.has(d));
   };
 
-  // Where adding puts a product, page by page (pages already holding it are skipped):
+  // Where adding puts a product: every page, like Every day adds to every day (pages already
+  // holding it are skipped):
   // 1. the page's daypart serves it: on it as usual (Auto follows that daypart)
   // 2. it comes from a daypart with no page here: on it, following that daypart
-  // 3. it belongs only to dayparts that have their own page: left off (it'd show at the wrong meal)
+  // 3. it belongs only to dayparts that have their own page: on it on Auto, which never shows it
+  //    at the wrong meal; it waits under Not available, where On shows it anyway.
+  //    Custom products have no Auto (Off / On only), so they go on their own dayparts' pages only.
   const targetsFor = (item: MenuItem, b = browse): Target[] => {
     const follows = pagelessDaypart(item, b);
     return pages
       .filter(p => !p.assignedItems.some(i => i.id === item.id))
-      .flatMap(p => servesDaypart(item, p.daypart) ? [{ page: p }] : follows ? [{ page: p, follows }] : []);
+      .flatMap((p): Target[] => servesDaypart(item, p.daypart) ? [{ page: p }]
+        : follows ? [{ page: p, follows }]
+        : isCustomItem(item) ? []
+        : [{ page: p, notServed: true }]);
   };
   const asAdded = (item: MenuItem, t: Target): MenuItem => t.follows ? { ...item, followsDaypart: t.follows } : item;
   const offeredAt = (item: MenuItem, t: Target) => dayNum === null
@@ -149,7 +168,7 @@ export function AllDaypartsEditor({
     if (againFor(item).some(p => isCustomItem(item) || isBaseOffered(onPage(p, item), p.daypart, dayNum!))) return true;
     const targets = targetsFor(item, b);
     if (targets.length === 0) return false;
-    if (!b && !targets.some(t => !t.follows)) return false;
+    if (!b && !targets.some(t => !t.follows && !t.notServed)) return false;
     // Custom products have no days of their own; adding turns them on for the day in scope
     if (isCustomItem(item)) return true;
     return targets.some(t => offeredAt(item, t));
@@ -177,7 +196,7 @@ export function AllDaypartsEditor({
   // New pages get the item; pages already holding it get this day back
   // (Auto when the source offers it that day, else On)
   const addTo = (item: MenuItem, targets: Target[], again: DevicePage[]) => {
-    const adds = targets.map(t => ({ pageId: t.page.id, follows: t.follows }));
+    const adds = targets.map(t => ({ pageId: t.page.id, follows: t.follows, notServed: t.notServed }));
     if (onAddToPages) onAddToPages(item, adds);
     else adds.forEach(a => onAdd?.(item, a.pageId, a.follows));
     if (dayNum === null || !canToggle) return;
@@ -187,7 +206,9 @@ export function AllDaypartsEditor({
   const rowState = (r: Row) => {
     // Days to follow on a page: linked to a source and offered in that daypart
     const follows = (p: DevicePage) => followsSource(onPage(p, r.item), p.daypart);
-    const linked = r.pages.every(follows);
+    // Auto is there while any page it's on can follow the source (the toggle reaches every page,
+    // Not available ones included); only an item no page can follow has Off / On alone
+    const linked = r.allPages.some(follows);
     const states = new Set(r.pages.map(p => toggleFor(toggles[p.id]?.[r.item.id], dayNum, follows(p))));
     const toggle: DisplayToggle | 'mixed' = states.size === 1 ? [...states][0] : 'mixed';
     const showingIn = r.pages.filter(p => shownByPage.get(p.id)?.has(r.item.id));
@@ -292,14 +313,28 @@ export function AllDaypartsEditor({
                         {p.daypart}
                       </button>
                     ))}
+                    {/* On these pages too, but not offered there in scope: muted, so the add shows */}
+                    {r.naPages.map(p => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => onEditDaypart(p.daypart)}
+                        title={`On ${p.daypart}, not available ${when}: listed under Not available`}
+                        className="h-6 px-2 rounded-full border text-[11px] font-medium border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
+                      >
+                        {p.daypart} · Not available
+                      </button>
+                    ))}
                     {onAdd && missing.map(t => (
                       <button
                         key={t.page.id}
                         type="button"
                         onClick={() => onAddToPages
-                          ? onAddToPages(r.item, [{ pageId: t.page.id, follows: t.follows }])
+                          ? onAddToPages(r.item, [{ pageId: t.page.id, follows: t.follows, notServed: t.notServed }])
                           : onAdd(r.item, t.page.id, t.follows)}
-                        title={t.follows ? `Add to ${t.page.daypart} · follows ${t.follows}` : `Add to ${t.page.daypart}`}
+                        title={t.follows ? `Add to ${t.page.daypart} · follows ${t.follows}`
+                          : t.notServed ? `Add to ${t.page.daypart} · not served at ${t.page.daypart}, so it goes under Not available`
+                          : `Add to ${t.page.daypart}`}
                         className="inline-flex items-center gap-0.5 h-6 px-2 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-[11px] text-gray-500 dark:text-gray-400 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-300"
                       >
                         <Plus className="h-3 w-3" />{t.page.daypart}
@@ -315,7 +350,9 @@ export function AllDaypartsEditor({
                     onChange={state => {
                       if (!canToggle) return;
                       if (state === 'off' && dayNum !== null) setJustTurnedOff(prev => new Set(prev).add(r.item.id));
-                      r.pages.forEach(p => onToggle(p.id, r.item.id, state));
+                      // Every page it's on, Not available ones too: On shows it on all of them,
+                      // Auto puts each back on its own daypart's days
+                      r.allPages.forEach(p => onToggle(p.id, r.item.id, state));
                     }}
                   />
                 )}
@@ -323,7 +360,7 @@ export function AllDaypartsEditor({
                   <button
                     type="button"
                     onClick={() => setConfirmRemove(r)}
-                    title={r.pages.length > 1 ? `Remove from ${r.pages.length} pages` : `Remove from ${r.pages[0].daypart}`}
+                    title={r.allPages.length > 1 ? `Remove from ${r.allPages.length} pages` : `Remove from ${r.allPages[0].daypart}`}
                     aria-label={`Remove ${labelName(r.item)}`}
                     className="h-9 w-9 flex items-center justify-center rounded-md text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex-shrink-0"
                   >
@@ -335,15 +372,16 @@ export function AllDaypartsEditor({
           })}
         </div>
 
-        {/* Items on the label that aren't offered on this day in any of their dayparts */}
-        {notAvailable.length > 0 && dayNum !== null && (
+        {/* Items on a page that doesn't offer them in scope: that day, or (Every day) on any
+            day, as on a page whose daypart doesn't serve it. On shows them there anyway. */}
+        {notAvailable.length > 0 && (
           <div className="border-t border-gray-200 dark:border-gray-700 flex-shrink-0">
             <button
               onClick={() => setShowNotAvailable(!showNotAvailable)}
               className="w-full flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 text-xs font-medium text-gray-500 dark:text-gray-400 transition-colors"
             >
               {showNotAvailable ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-              Not available {DAY_ABBR[dayNum]}
+              Not available
               <span className="inline-flex items-center justify-center h-4 min-w-[16px] px-1 text-[10px] font-semibold text-white rounded-full bg-gray-400 dark:bg-gray-600">
                 {notAvailable.length}
               </span>
@@ -354,16 +392,19 @@ export function AllDaypartsEditor({
                   <div key={r.item.id} className="flex items-center gap-2 px-3 py-2.5">
                     <div className="min-w-0 flex-1 opacity-70">
                       <p className="text-xs font-medium truncate text-gray-700 dark:text-gray-300"><LabelName item={r.item} /></p>
-                      <p className="text-[10px] text-gray-400">{r.pages.map(p => p.daypart).join(', ')}</p>
+                      <p className="text-[10px] text-gray-400">
+                        {r.naPages.map(p => p.daypart).join(', ')}{dayNum !== null ? ` · ${DAY_ABBR[dayNum]}` : ''}
+                      </p>
                     </div>
                     {canToggle && (
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => r.pages.forEach(p => onToggle!(p.id, r.item.id, 'on'))}
+                        onClick={() => r.naPages.forEach(p => onToggle!(p.id, r.item.id, 'on'))}
+                        title={`Show it on ${r.naPages.map(p => p.daypart).join(', ')} ${dayNum !== null ? DAY_ABBR[dayNum] : 'every day'} anyway`}
                         className="h-8 px-2.5 text-xs border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 flex-shrink-0"
                       >
-                        On {DAY_ABBR[dayNum]}
+                        On
                       </Button>
                     )}
                   </div>
@@ -406,7 +447,7 @@ export function AllDaypartsEditor({
             />
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Adds to every page that can show it{dayNum !== null ? `, for products offered ${DAY_ABBR[dayNum]}` : ''}.
+            Adds to every page{dayNum !== null ? `, for products offered ${DAY_ABBR[dayNum]}` : ''}. Pages that don't serve it list it under Not available, where On shows it anyway.
           </p>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -418,6 +459,7 @@ export function AllDaypartsEditor({
             const targets = targetsFor(item);
             const all = [...again, ...targets.map(t => t.page)];
             const follows = targets.find(t => t.follows)?.follows;
+            const waitsOn = targets.filter(t => t.notServed).map(t => t.page.daypart);
             const everyPage = all.length === pages.length && pages.length > 1;
             return (
               <div key={item.id} className="flex items-center gap-2 px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800/50">
@@ -428,6 +470,7 @@ export function AllDaypartsEditor({
                   <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">
                     {everyPage ? `Adds to all ${all.length} pages` : `Adds to ${all.map(p => p.daypart).join(', ')}`}
                     {follows && ` · follows ${follows}`}
+                    {waitsOn.length > 0 && ` · Not available at ${waitsOn.join(', ')}`}
                   </p>
                   {again.length > 0 && (
                     <p className="text-[10px] text-sky-600 dark:text-sky-400 mt-0.5">On this label · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>
@@ -468,7 +511,7 @@ export function AllDaypartsEditor({
                 Remove {labelName(confirmRemove.item)}?
               </h3>
               <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-                It comes off {confirmRemove.pages.map(p => p.daypart).join(', ')} for the whole week.
+                It comes off {confirmRemove.allPages.map(p => p.daypart).join(', ')} for the whole week.
               </p>
               <div className="flex gap-3 w-full">
                 <Button variant="outline" className="flex-1 h-12" onClick={() => setConfirmRemove(null)}>Cancel</Button>
@@ -476,11 +519,11 @@ export function AllDaypartsEditor({
                   variant="destructive"
                   className="flex-1 h-12"
                   onClick={() => {
-                    confirmRemove.pages.forEach(p => onRemove?.(confirmRemove.item.id, p.id));
+                    confirmRemove.allPages.forEach(p => onRemove?.(confirmRemove.item.id, p.id));
                     setConfirmRemove(null);
                   }}
                 >
-                  {confirmRemove.pages.length > 1 ? `Remove from ${confirmRemove.pages.length}` : 'Remove'}
+                  {confirmRemove.allPages.length > 1 ? `Remove from ${confirmRemove.allPages.length}` : 'Remove'}
                 </Button>
               </div>
             </div>

@@ -500,12 +500,19 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   first ("Remove from 3"). A capacity strip at the top ("Lunch 3 of 4 · 1 open", amber when
   empty) opens a page. **Reorder, substitutions, Auto Fill and Clear page stay inside one page**
   — they belong to that page's list.
-  - **Adding, page by page (2026-12-22)** (`targetsFor()`): (1) the page's daypart serves the
-    product → on it as usual (Auto follows that daypart); (2) the product comes from a source
-    daypart with **no page on this label** (All Day, Salad Bar) → on it, **following that
-    daypart** ("Follows Salad Bar", its days); (3) it belongs only to dayparts that have their own
-    page (Lunch-only, with a Lunch page) → left off, so it never shows at the wrong meal. Custom
-    products never follow a daypart. Pages already holding it are skipped.
+  - **Adding goes to every page (2026-12-23), like Every day adds to every day** (`targetsFor()`),
+    page by page: (1) the page's daypart serves the product → on it as usual (Auto follows that
+    daypart); (2) the product comes from a source daypart with **no page on this label** (All Day,
+    Salad Bar) → on it, **following that daypart** ("Follows Salad Bar", its days); (3) the page's
+    daypart doesn't serve it (Lunch-only product, Breakfast page) → on it **on Auto** (`notServed`),
+    which never shows it at the wrong meal: it waits under **Not available**, where **On** shows it
+    anyway. The add itself never forces On. Custom products have no Auto (Off / On only), so they
+    go on their own dayparts' pages only, and never follow a daypart. Pages already holding it
+    are skipped. Available Items rows say where it waits ("· Not available at Breakfast").
+  - **Not available** (one collapsed section, both Every day and a single day; titled just "Not
+    available"): each item with the pages that hold it but don't offer it in scope (that day; in
+    Every day, no day of the week). **On** turns it on for those pages (that day, or every day).
+    An item showing on one page and waiting on another is in both the list and Not available.
   - **One add, one question at most** (`addToPages()` in `DeviceSettingsModal.tsx`): the daypart
     is already settled, so the station chooser opens only when that daypart has several stations,
     once per daypart for all its pages, never once per page. The dashed `+ Lunch` chips do the same.

@@ -296,8 +296,10 @@ export function DeviceSettingsModal({
   // Added from another source daypart (the daypart picked in Available Items), the item follows
   // that daypart's days: a Brunch item on the Breakfast page is Auto on Brunch's days.
   // Custom products have no days to follow, so they're On, not Auto, for the days they're added
-  // to (or Auto would leave them hidden). So are products from another daypart added from
-  // All pages, which has no daypart to follow.
+  // to (or Auto would leave them hidden).
+  // All pages adds to every page, like Every day adds to every day. A page whose daypart doesn't
+  // serve the product gets it on Auto (`notServed`): it isn't shown there and sits under Not
+  // available, where On shows it anyway. Never forced On by the add itself.
   // The Default Week can't hold day settings, so there it always follows the product.
   // Turn a day back on for an item already on the page: Auto when its source offers that day, else On
   const dayBackState = (item: MenuItem, daypart: string, day: number): DisplayToggle =>
@@ -324,7 +326,7 @@ export function DeviceSettingsModal({
   // All pages: one add across several pages. The daypart each page takes it from is already
   // settled (its own, or the pageless one picked), so the station is asked at most once per
   // daypart, never once per page.
-  const addToPages = (target: Device, product: MenuItem, adds: { pageId: string; follows?: string }[]) => {
+  const addToPages = (target: Device, product: MenuItem, adds: { pageId: string; follows?: string; notServed?: boolean }[]) => {
     if (!onInlineAddItems) return;
     const groups = new Map<string, { pageId: string; pageDaypart: string; follows?: string }[]>();
     for (const a of adds) {
@@ -333,6 +335,11 @@ export function DeviceSettingsModal({
       // Already on the page or custom: nothing to choose
       if (isCustomItem(product) || page.assignedItems.some(i => i.id === product.id)) {
         commitAdd(target, product, a.pageId, a.follows);
+        continue;
+      }
+      // Its daypart doesn't serve it: no station there to pick; on Auto, under Not available
+      if (a.notServed) {
+        commitAdd(target, product, a.pageId, undefined, true);
         continue;
       }
       const dp = a.follows || page.daypart;
@@ -352,7 +359,8 @@ export function DeviceSettingsModal({
     }
   };
 
-  const commitAdd = (target: Device, product: MenuItem, pageId: string, fromDaypart?: string) => {
+  // `autoOnly`: the days added stay Auto (All pages on a page whose daypart doesn't serve it)
+  const commitAdd = (target: Device, product: MenuItem, pageId: string, fromDaypart?: string, autoOnly = false) => {
     if (!onInlineAddItems) return;
     const page = target.pages.find(p => p.id === pageId);
     // Already on the page (not showing this day): adding it here turns this day on
@@ -372,6 +380,7 @@ export function DeviceSettingsModal({
     for (const d of [0, 1, 2, 3, 4, 5, 6]) {
       const added = selectedDay === 'every-day' || d === selectedDay;
       if (!added) days[d] = 'off';
+      else if (autoOnly) continue;
       else if (noDaysHere) days[d] = 'on';
       // Added on a day its source doesn't offer ("Add anyway"): On, or Auto would hide it
       else if (selectedDay !== 'every-day' && !isBaseOffered(item, pageDaypart, d)) days[d] = 'on';
