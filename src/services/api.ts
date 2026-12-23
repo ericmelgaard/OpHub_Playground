@@ -421,9 +421,12 @@ export const api = {
       const mealPeriodIds: number[] = custom ? [] : item.meal_period_ids || [];
       const stationIds: number[] = custom ? [] : item.station_ids || [];
 
-      // Custom products carry their own dayparts; an empty list means all dayparts
+      // A daypart isn't a product attribute (decided 2026-12-23): where a source product is served
+      // comes from its schedule, and a custom product is offered at every daypart, its dayparts
+      // being wherever labels use it. Stored product_dayparts rows are no longer read.
       // By name, once each: the source has two meal periods named Breakfast (and two Lunch)
-      const mealPeriodNames: string[] = custom ? customDayparts.get(item.mrn) ?? [] : [...new Set(mealPeriodIds.map(id => mpMap.get(id) || 'All Day'))];
+      void customDayparts;
+      const mealPeriodNames: string[] = custom ? [] : [...new Set(mealPeriodIds.map(id => mpMap.get(id) || 'All Day'))];
       const stationNames: string[] = [...new Set(stationIds.map(id => stMap.get(id) || 'Uncategorized'))];
 
       // Availability is tracked per source MRN (every size of it)

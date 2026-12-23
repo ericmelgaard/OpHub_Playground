@@ -31,7 +31,7 @@ interface AllDaypartsEditorProps {
   // source daypart that has no page on this label (All Day, Salad Bar)
   onAdd?: (item: MenuItem, pageId: string, follows?: string) => void;
   // One add across several pages: asks for the station once, not once per page
-  onAddToPages?: (item: MenuItem, adds: { pageId: string; follows?: string; notServed?: boolean }[]) => void;
+  onAddToPages?: (item: MenuItem, adds: { pageId: string; follows?: string }[]) => void;
   onRemove?: (itemId: number, pageId: string) => void;
   onToggle?: (pageId: string, itemId: number, toggle: DisplayToggle) => void;
   onEditDaypart: (daypart: string) => void;
@@ -47,12 +47,10 @@ interface Row {
   allPages: DevicePage[];
 }
 
-// A page adding would put a product on; `follows` = the pageless source daypart it follows there;
-// `notServed` = the page's daypart doesn't serve it (on Auto, so under Not available)
+// A page adding would put a product on; `follows` = the product's own daypart it follows there
 interface Target {
   page: DevicePage;
   follows?: string;
-  notServed?: boolean;
 }
 
 // All pages on a label page: every item on the label for the day (or week) in scope, once,
@@ -121,30 +119,29 @@ export function AllDaypartsEditor({
   const inBrowse = (item: MenuItem, b: string) =>
     !b || (isCustomItem(item) ? servesDaypart(item, b) : itemDayparts(item).includes(b));
 
-  // A source daypart of the product with no page on this label (All Day, Salad Bar): the one
-  // browsed when it's one, else its first. Custom products never follow a daypart.
-  const pagelessDaypart = (item: MenuItem, b: string) => {
+  // The product's own daypart it follows on a page whose daypart doesn't serve it, the same as
+  // adding from another daypart on one page: the daypart browsed when it's one of the product's,
+  // else one with no page on this label (All Day, Salad Bar), else its first. Custom products
+  // never follow a daypart.
+  const followedFor = (item: MenuItem, b: string) => {
     if (isCustomItem(item)) return undefined;
     const dps = itemDayparts(item);
-    if (b && !pageDayparts.has(b) && dps.includes(b)) return b;
-    return dps.find(d => !pageDayparts.has(d));
+    if (b && dps.includes(b)) return b;
+    return dps.find(d => !pageDayparts.has(d)) ?? sortDayparts(dps)[0];
   };
 
   // Where adding puts a product: every page, like Every day adds to every day (pages already
-  // holding it are skipped):
+  // holding it are skipped). Each page takes it the way adding on that page would:
   // 1. the page's daypart serves it: on it as usual (Auto follows that daypart)
-  // 2. it comes from a daypart with no page here: on it, following that daypart
-  // 3. it belongs only to dayparts that have their own page: on it on Auto, which never shows it
-  //    at the wrong meal; it waits under Not available, where On shows it anyway.
-  //    Custom products have no Auto (Off / On only), so they go on their own dayparts' pages only.
+  // 2. it doesn't: on it following the product's own daypart ("Follows Breakfast", its days)
+  // Custom products have no days to follow, so they go on their own dayparts' pages only.
   const targetsFor = (item: MenuItem, b = browse): Target[] => {
-    const follows = pagelessDaypart(item, b);
+    const follows = followedFor(item, b);
     return pages
       .filter(p => !p.assignedItems.some(i => i.id === item.id))
       .flatMap((p): Target[] => servesDaypart(item, p.daypart) ? [{ page: p }]
         : follows ? [{ page: p, follows }]
-        : isCustomItem(item) ? []
-        : [{ page: p, notServed: true }]);
+        : []);
   };
   const asAdded = (item: MenuItem, t: Target): MenuItem => t.follows ? { ...item, followsDaypart: t.follows } : item;
   const offeredAt = (item: MenuItem, t: Target) => dayNum === null
@@ -168,7 +165,7 @@ export function AllDaypartsEditor({
     if (againFor(item).some(p => isCustomItem(item) || isBaseOffered(onPage(p, item), p.daypart, dayNum!))) return true;
     const targets = targetsFor(item, b);
     if (targets.length === 0) return false;
-    if (!b && !targets.some(t => !t.follows && !t.notServed)) return false;
+    if (!b && !targets.some(t => !t.follows)) return false;
     // Custom products have no days of their own; adding turns them on for the day in scope
     if (isCustomItem(item)) return true;
     return targets.some(t => offeredAt(item, t));
@@ -196,7 +193,7 @@ export function AllDaypartsEditor({
   // New pages get the item; pages already holding it get this day back
   // (Auto when the source offers it that day, else On)
   const addTo = (item: MenuItem, targets: Target[], again: DevicePage[]) => {
-    const adds = targets.map(t => ({ pageId: t.page.id, follows: t.follows, notServed: t.notServed }));
+    const adds = targets.map(t => ({ pageId: t.page.id, follows: t.follows }));
     if (onAddToPages) onAddToPages(item, adds);
     else adds.forEach(a => onAdd?.(item, a.pageId, a.follows));
     if (dayNum === null || !canToggle) return;
@@ -330,11 +327,9 @@ export function AllDaypartsEditor({
                         key={t.page.id}
                         type="button"
                         onClick={() => onAddToPages
-                          ? onAddToPages(r.item, [{ pageId: t.page.id, follows: t.follows, notServed: t.notServed }])
+                          ? onAddToPages(r.item, [{ pageId: t.page.id, follows: t.follows }])
                           : onAdd(r.item, t.page.id, t.follows)}
-                        title={t.follows ? `Add to ${t.page.daypart} · follows ${t.follows}`
-                          : t.notServed ? `Add to ${t.page.daypart} · not served at ${t.page.daypart}, so it goes under Not available`
-                          : `Add to ${t.page.daypart}`}
+                        title={t.follows ? `Add to ${t.page.daypart} · follows ${t.follows}` : `Add to ${t.page.daypart}`}
                         className="inline-flex items-center gap-0.5 h-6 px-2 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-[11px] text-gray-500 dark:text-gray-400 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-300"
                       >
                         <Plus className="h-3 w-3" />{t.page.daypart}
@@ -447,7 +442,7 @@ export function AllDaypartsEditor({
             />
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Adds to every page{dayNum !== null ? `, for products offered ${DAY_ABBR[dayNum]}` : ''}. Pages that don't serve it list it under Not available, where On shows it anyway.
+            Adds to every page{dayNum !== null ? `, for products offered ${DAY_ABBR[dayNum]}` : ''}. Pages of another daypart show it on its own daypart's days.
           </p>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -459,7 +454,6 @@ export function AllDaypartsEditor({
             const targets = targetsFor(item);
             const all = [...again, ...targets.map(t => t.page)];
             const follows = targets.find(t => t.follows)?.follows;
-            const waitsOn = targets.filter(t => t.notServed).map(t => t.page.daypart);
             const everyPage = all.length === pages.length && pages.length > 1;
             return (
               <div key={item.id} className="flex items-center gap-2 px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800/50">
@@ -470,7 +464,6 @@ export function AllDaypartsEditor({
                   <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">
                     {everyPage ? `Adds to all ${all.length} pages` : `Adds to ${all.map(p => p.daypart).join(', ')}`}
                     {follows && ` · follows ${follows}`}
-                    {waitsOn.length > 0 && ` · Not available at ${waitsOn.join(', ')}`}
                   </p>
                   {again.length > 0 && (
                     <p className="text-[10px] text-sky-600 dark:text-sky-400 mt-0.5">On this label · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>

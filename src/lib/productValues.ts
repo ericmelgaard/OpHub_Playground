@@ -6,8 +6,10 @@ import { parseIngredients } from './richText';
 // fields changed here: those are local values (product_local_values), laid over the source when
 // products load. The sync never touches them, and editing never changes the source.
 
+// Dayparts aren't one: a daypart isn't a product attribute (2026-12-23, spec D72). A source
+// product's come from the source's schedule; a custom product is offered at every daypart.
 export const PRODUCT_FIELDS: ProductField[] = [
-  'name', 'description', 'price', 'calories', 'ingredients', 'allergens', 'icons', 'nutrition', 'dayparts',
+  'name', 'description', 'price', 'calories', 'ingredients', 'allergens', 'icons', 'nutrition',
 ];
 
 export const FIELD_LABELS: Record<ProductField, string> = {
@@ -103,12 +105,6 @@ export function applyLocalValues(item: MenuItem, local: Partial<ProductValues> |
     out.calories = cal;
     out.nutrition = { ...out.nutrition, calories: { value: cal, dailyValue: null, displayValue: cal } };
   }
-  if ('dayparts' in local) {
-    // Changing a product's dayparts changes where it's offered (Available Items, Auto)
-    const d = local.dayparts ?? [];
-    out.activeMealPeriods = d;
-    out.mealPeriods = d;
-    out.mealPeriod = d[0] ?? '';
-  }
+  // Local dayparts saved before 2026-12-23 are ignored: the source's schedule decides
   return out;
 }

@@ -48,16 +48,6 @@ interface ProductEditPageProps {
   onSave: (input: ProductInput) => Promise<MenuItem | null>;
 }
 
-// Dayparts a product can be offered at: WAND's dayparts plus any the data uses (the source may
-// send ones labels don't, like Brunch). All Day isn't a choice: an All Day page takes any product.
-const WAND_DAYPARTS = ['Breakfast', 'Lunch', 'Dinner', 'Late Night'];
-function daypartChoices(menuItems: MenuItem[], item?: MenuItem | null): string[] {
-  const seen = new Set<string>([...WAND_DAYPARTS, ...(item ? productDayparts(item) : [])]);
-  menuItems.forEach(i => productDayparts(i).forEach(p => seen.add(p)));
-  seen.delete('All Day');
-  return sortDayparts(seen);
-}
-
 const NUTRIENTS = [
   { key: 'protein', label: 'Protein' },
   { key: 'carbohydrates', label: 'Carbs' },
@@ -84,13 +74,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
   // The API it's linked to (name and ID label come from lib/sources); unlinked ones would link to the default
   const linkedTo = item ? productSource(item) : null;
   const sourceName = (linkedTo ?? sourceSystem()).name;
-  // Custom products tick each daypart they're offered at ("All" ticks every one); older ones with
-  // none stored are offered at every daypart, so they open with every box ticked
-  const [dayparts, setDayparts] = useState<Set<string>>(() => {
-    if (item && source) return new Set(valuesOf(item).dayparts);
-    const own = item ? productDayparts(item) : [];
-    return new Set(own.length > 0 ? own : daypartChoices(menuItems, item));
-  });
   const [icons, setIcons] = useState<Set<string>>(new Set(item?.iconImages?.map(i => i.name) ?? []));
   const [allergens, setAllergens] = useState<Set<string>>(new Set(splitAllergens(item?.allergens)));
   const [nutrition, setNutrition] = useState<Record<NutrientKey, string>>(() => ({
@@ -110,9 +93,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
     menuItems.forEach(i => i.iconImages?.forEach(icon => { if (!byName.has(icon.name)) byName.set(icon.name, icon); }));
     return [...byName.values()].sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
   }, [menuItems]);
-  const daypartOptions = useMemo(() => daypartChoices(menuItems, item), [menuItems, item]);
-  const allDayparts = daypartOptions.every(p => dayparts.has(p));
-  const noDaypart = !source && dayparts.size === 0;
+  // Custom products have no dayparts to set: offered at every daypart (see the Dayparts card)
+  const noDaypart = false;
   const ingredientOptions = useMemo(() => {
     const byKey = new Map<string, string>();
     menuItems.forEach(i => parseIngredients(i.ingredients).forEach(g => { if (!byKey.has(g.toLowerCase())) byKey.set(g.toLowerCase(), g); }));
@@ -142,7 +124,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       protein: nutrient(nutrition.protein, 'g'), carbohydrates: nutrient(nutrition.carbohydrates, 'g'),
       fat: nutrient(nutrition.fat, 'g'), sugar: nutrient(nutrition.sugar, 'g'),
     },
-    dayparts: [...dayparts],
   };
   // What the page opened with: Save stays off until something changes (see "Saving changes")
   const [initial] = useState(() => ({ values: current, displayName }));
@@ -166,7 +147,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       fat: v.nutrition?.fat?.value === '0' ? '' : v.nutrition?.fat?.value ?? '',
       sugar: v.nutrition?.sugar?.value === '0' ? '' : v.nutrition?.sugar?.value ?? '',
     });
-    setDayparts(new Set(v.dayparts ?? []));
     setTriedSave(false);
     setError(null);
   };
@@ -185,7 +165,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       fat: source!.nutrition?.fat?.value ?? '',
       sugar: source!.nutrition?.sugar?.value ?? '',
     }),
-    dayparts: () => setDayparts(new Set(source!.dayparts)),
+    dayparts: () => {}, // view only
   };
   const isLocal = (field: ProductField) => !!source && !sameValue(field, current[field] as never, source[field] as never);
   const localFields = PRODUCT_FIELDS.filter(isLocal);
@@ -220,7 +200,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
         description: !description ? null : item?.enticingDescription ? item.description : description,
         enticingDescription: !description ? null : item?.enticingDescription ? description : null,
         ingredients: ingredients.join(', '),
-        dayparts: sortDayparts(dayparts),
         icons: iconOptions.filter(i => icons.has(i.name)),
         allergens: [...allergens].join(', '),
         nutrition: {
@@ -432,53 +411,27 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
               </div>
             </Card>
 
-            {/* Dayparts it may be offered at; stations and days come from labels */}
-            <Card id="dayparts" icon={Clock} title="Dayparts" aside={localMark('dayparts')}>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Dayparts">
-                {/* Ticks every daypart (or clears them all); not a daypart of its own */}
-                <button
-                  type="button"
-                  aria-pressed={allDayparts}
-                  onClick={() => setDayparts(new Set(allDayparts ? [] : daypartOptions))}
-                  className={`h-9 px-3 rounded-full border text-sm font-medium transition-colors ${
-                    allDayparts
-                      ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
-                      : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}
-                >
-                  All
-                </button>
-                {daypartOptions.map(p => {
-                  const on = dayparts.has(p);
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setDayparts(toggle(dayparts, p))}
-                      className={`h-9 px-3 rounded-full border text-sm font-medium transition-colors ${
-                        on ? daypartColor(p).chip : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {source
-                  ? (dayparts.size === 0
-                    ? `Offered at every daypart on the days ${sourceName} offers it.`
-                    : `Offered at ${sortDayparts(dayparts).join(', ')} on the days ${sourceName} offers it.`)
-                  : dayparts.size === 0
-                  ? null
-                  : `Can be added at ${allDayparts ? 'every daypart' : sortDayparts(dayparts).join(', ')}. Stations and days come from the labels it's added to.`}
-              </p>
-              {noDaypart && (
-                <p className={`text-xs ${triedSave ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                  Pick at least one daypart
+            {/* Dayparts are view only (a daypart isn't a product attribute, spec D72): a source
+                product's come from the source's schedule; a custom product is offered at every one */}
+            <Card id="dayparts" icon={Clock} title="Dayparts">
+              {!source ? (
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  Every daypart. It shows at the dayparts of the label pages it's added to; see Schedule for where it is.
                 </p>
-              )}
+              ) : (<>
+                <div className="flex flex-wrap gap-1.5" aria-label="Dayparts">
+                  {sortDayparts(source.dayparts).map(p => (
+                    <span key={p} className={`h-9 px-3 inline-flex items-center rounded-full border text-sm font-medium ${daypartColor(p).chip}`}>
+                      {p}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {source.dayparts.length === 0
+                    ? `Every daypart, on the days ${sourceName} offers it.`
+                    : `From ${sourceName}'s schedule: offered at these dayparts on the days it serves them.`}
+                </p>
+              </>)}
             </Card>
 
             {item && (

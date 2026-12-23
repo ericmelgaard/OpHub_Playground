@@ -310,7 +310,9 @@ the only choice when adding. Custom products have no variants.
 - **Adding to a label names the variant**, chosen by logic whenever it can (`pickVariant()`): one
   station in the page's daypart is picked for you (`inferred`). Otherwise the **chooser** opens:
   Daypart chips (preselected, "This page" marked, changeable) and Meal station rows with their own
-  name, price and day letters. Adding from another daypart asks, unless the filters settle it.
+  name, price and day letters. **One serving location is never asked** (2026-12-23, spec D71),
+  from any daypart: from another daypart the item follows that daypart and its one station there
+  is picked for you; the chooser opens only when there are several.
   **The filters are the choice (2026-11-26):** Available Items' **Station** filter matches products
   served at that station *in the daypart being browsed* (their variants), and only those list. When
   the filtered station leaves one serving location, adding picks it (`inferred`) with no question.
@@ -471,6 +473,10 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     `device_schedule_items.follows_daypart`; `followedDaypart()` / `followsSource()` /
     `followsLabel()` in `src/lib/labelDisplay.ts`) and the row shows a gray **Follows Brunch** tag.
     Existing items follow their page's daypart. Week copies, paste and recurring carry the link.
+    **An item on a page whose daypart its source doesn't serve always follows its own daypart**
+    (2026-12-23, `followedDaypart()`), however it got there (any add, paste, copy, or an older
+    item with no link): first of its source dayparts in daypart order, tagged "Follows Breakfast",
+    on that daypart's days. A recorded link (`followsDaypart`) wins. Custom products have none.
     If the source stops sending a daypart, items following it go to Not available.
   - A search with matches in other dayparts shows "2 more in Breakfast" under the results;
     tapping it switches the daypart.
@@ -478,10 +484,8 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     on the page not showing that day), not every other product.
   - **Days are per meal period** (`daysByDaypart` on products): a product on Lunch Mon–Fri and
     Breakfast Sat is on a Lunch page Mon–Fri only. All Day / Custom pages use every day the source
-    offers it. A daypart set here on a linked product (local value: Dinner on a Lunch product) has
-    no days of its own: it uses every day the source offers it and shows "follows Lunch"
-    (`localDaypartSource()`).
-  - Custom products list under each daypart they're ticked for, Off / On (no source days).
+    offers it.
+  - Custom products list under every daypart, Off / On (no source days).
   - All pages editor: adding follows the page-by-page rule below.
 - **The label preview shows one real screen** (`src/components/LabelAnchor.tsx`): one daypart, one
   day. **Every day** previews the **everyday menu** — items on all 7 days, in page order, cut to
@@ -503,12 +507,12 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   - **Adding goes to every page (2026-12-23), like Every day adds to every day** (`targetsFor()`),
     page by page: (1) the page's daypart serves the product → on it as usual (Auto follows that
     daypart); (2) the product comes from a source daypart with **no page on this label** (All Day,
-    Salad Bar) → on it, **following that daypart** ("Follows Salad Bar", its days); (3) the page's
-    daypart doesn't serve it (Lunch-only product, Breakfast page) → on it **on Auto** (`notServed`),
-    which never shows it at the wrong meal: it waits under **Not available**, where **On** shows it
-    anyway. The add itself never forces On. Custom products have no Auto (Off / On only), so they
-    go on their own dayparts' pages only, and never follow a daypart. Pages already holding it
-    are skipped. Available Items rows say where it waits ("· Not available at Breakfast").
+    Salad Bar) or belongs to another page's daypart (a Breakfast product, Lunch page) → on it,
+    **following the product's own daypart** ("Follows Breakfast", its days), **the same as adding
+    it from another daypart on that page** (decided 2026-12-23: one rule for both). The daypart
+    followed is the one browsed when it's the product's, else a pageless one, else its first.
+    Custom products are offered at every daypart, so they go on every page, On (no days to follow). Pages
+    already holding it are skipped. Rows say where it goes ("Adds to all 4 pages · follows Breakfast").
   - **Not available** (one collapsed section, both Every day and a single day; titled just "Not
     available"): each item with the pages that hold it but don't offer it in scope (that day; in
     Every day, no day of the week). **On** turns it on for those pages (that day, or every day).
@@ -605,20 +609,19 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   source when products load (`applyLocalValues()` in `src/lib/productValues.ts`; the source's own
   values stay on `item.source`). The sync never touches them and the source is never changed.
   In the form each changed field shows a gray **Local** tag and **Use source**; the sheet header
-  says "2 local values". Changing a linked product's **dayparts** changes where it's offered
-  (Available Items and Auto) on the days its source offers it. Days stay with the source.
+  says "2 local values". **Dayparts aren't a local value** (2026-12-23): a linked product's come
+  from the source's schedule and are view only; local dayparts saved before then are ignored.
 - **Products:** custom products (`CUSTOM-` MRN) are created and edited in the product sheet.
-  **Dayparts** are set on the product (multi-select, all ticked by default; `product_dayparts`,
-  keyed by MRN) — they decide which dayparts' Available Items list it. **Stations and days** are
+  **A daypart isn't a product attribute (2026-12-23, spec D72):** custom products are offered at
+  every daypart and show "Every daypart"; the dayparts they show at are the label pages they're on
+  (Schedule section). The edit page's Dayparts card is view only for them, and stored
+  `product_dayparts` rows are no longer read. **Stations and days** are
   never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
   `src/lib/weekSchedule.ts`; a label's station is its placement). Any product with no daypart is
   offered at all of them and shows "Every daypart" (`productDayparts()` / `ALL_DAYPARTS` in
   `src/lib/stations.ts`) — not the "All Day" daypart.
-  **Custom products tick each daypart they're offered at** (approved 2026-11-15): "All" ticks
-  every box and isn't a daypart of its own; at least one is required. The choices are WAND's
-  dayparts (Breakfast, Lunch, Dinner, Late Night) plus any the data uses; All Day isn't one.
-  Older custom products with none stored are offered at every daypart and show "Every daypart".
-  Linked products are edited there too, as local values (see above).
+  (Products used to have their dayparts set on the edit page; that was removed 2026-12-23. The
+  Dayparts card shows the source's dayparts for a linked product, "Every daypart" for a custom one.)
 - **Description** is one field: `enticingDescription || description`, shown and edited as one;
   saving writes back to the field it came from. **Display name** and description are the two
   rich text fields: plain text (Webtrition) or a small HTML subset from `RichTextEditor` —

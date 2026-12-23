@@ -1,4 +1,5 @@
 import { MenuItem, PlacedVariant, ProductVariant, VariantField } from '../types';
+import { sortDayparts } from './weekSchedule';
 import { stationKey } from './stations';
 
 // Products and variants (menu platform spec v2.6 §6, F8, D60, D64). Each portion of a source recipe is
@@ -29,22 +30,22 @@ export const placed = (v: ProductVariant, choice: PlacedVariant['choice']): Plac
 
 // What adding the product to a daypart page means (F8):
 // - none: no variants (custom products, or no source station): it's added as the product
-// - inferred: one station serves it in that daypart, or the station filter narrows it to one, so
-//   it's chosen (the filter is a visible choice, so that holds from another daypart too)
-// - choose: a person picks (several stations, or added from another daypart, where nothing is assumed)
+// - inferred: one station serves it in that daypart (its own, or the one it follows from another
+//   daypart), or the station filter narrows it to one, so it's chosen. One is never asked
+//   (decided 2026-12-23).
+// - choose: a person picks (several stations)
 export type VariantPick =
   | { kind: 'none' }
   | { kind: 'inferred'; variant: PlacedVariant }
-  | { kind: 'choose'; reason: 'station' | 'other-daypart' };
+  | { kind: 'choose'; reason: 'station' };
 
-export function pickVariant(item: MenuItem, daypart: string, fromOtherDaypart = false, stationKeys?: Set<string>): VariantPick {
+export function pickVariant(item: MenuItem, daypart: string, stationKeys?: Set<string>): VariantPick {
   const all = variantsIn(item, daypart);
   if (all.length === 0) return { kind: 'none' };
   // Stations picked in Available Items' filter narrow the choice
   const filtered = stationKeys?.size ? all.filter(v => stationKeys.has(stationKey(v.station))) : [];
   if (filtered.length === 1) return { kind: 'inferred', variant: placed(filtered[0], 'inferred') };
   const options = filtered.length > 1 ? filtered : all;
-  if (fromOtherDaypart) return { kind: 'choose', reason: 'other-daypart' };
   if (options.length > 1) return { kind: 'choose', reason: 'station' };
   return { kind: 'inferred', variant: placed(options[0], 'inferred') };
 }
@@ -62,7 +63,12 @@ export function variantStatus(item: MenuItem, pageDaypart: string): VariantStatu
   if (!item.variants?.length) return { action: null };
   const stored = item.variant ? findVariant(item, item.variant) : undefined;
   if (stored) return { variant: stored, action: item.variant!.choice === 'review' ? 'station' : null };
-  const options = variantsIn(item, item.followsDaypart || pageDaypart);
+  // The daypart it follows (followedDaypart() in labelDisplay.ts, kept in step here: that file
+  // imports this one): its recorded link, else its own when the page's daypart doesn't serve it
+  const mps = item.activeMealPeriods ?? [];
+  const own = pageDaypart && pageDaypart !== 'All Day' && pageDaypart !== 'Custom' && mps.length > 0 && !mps.includes(pageDaypart)
+    ? sortDayparts(mps)[0] : undefined;
+  const options = variantsIn(item, item.followsDaypart || own || pageDaypart);
   if (options.length === 1) return { variant: options[0], action: null };
   return { action: options.length > 1 ? 'station' : null };
 }
@@ -144,8 +150,8 @@ export const placedVariantOf = (item: MenuItem): ProductVariant | undefined =>
   item.variant ? findVariant(item, item.variant) : undefined;
 
 // A hint before adding that a choice follows ("2 stations"), or null when it's picked for you
-export function choiceHint(item: MenuItem, daypart: string, fromOtherDaypart = false, stationKeys?: Set<string>): string | null {
-  const pick = pickVariant(item, daypart, fromOtherDaypart, stationKeys);
+export function choiceHint(item: MenuItem, daypart: string, stationKeys?: Set<string>): string | null {
+  const pick = pickVariant(item, daypart, stationKeys);
   if (pick.kind !== 'choose') return null;
   const all = variantsIn(item, daypart);
   const filtered = stationKeys?.size ? all.filter(v => stationKeys.has(stationKey(v.station))) : [];

@@ -2,6 +2,7 @@ import { DevicePage, MenuItem, ResolvedItem, Substitution, SubstitutionKey } fro
 import { resolveItemsForDay } from './substitutions';
 import { plainText } from './richText';
 import { placedVariantOf, variantDays, variantValues } from './variants';
+import { sortDayparts } from './weekSchedule';
 
 export type DisplayToggleState = 'off' | 'auto' | 'on';
 
@@ -65,8 +66,18 @@ function servesDaypart(item: MenuItem, daypart: string): boolean {
   return mps.length === 0 || mps.includes(daypart);
 }
 
-// The source daypart an item on a page follows: the one it was added from, else the page's
-export const followedDaypart = (item: MenuItem, pageDaypart: string) => item.followsDaypart || pageDaypart;
+// On a page whose daypart its source doesn't serve, an item follows the source's own daypart
+// (first in daypart order), however it got there: an add, a paste, a week copy or an older add
+// that didn't record one. The same as adding it from that daypart. Custom products have none.
+function ownDaypart(item: MenuItem, pageDaypart: string): string | undefined {
+  if (isCustomItem(item) || servesDaypart(item, pageDaypart)) return undefined;
+  return sortDayparts(item.activeMealPeriods ?? [])[0];
+}
+
+// The source daypart an item on a page follows: the one it was added from, else its own when
+// the page's daypart doesn't serve it, else the page's
+export const followedDaypart = (item: MenuItem, pageDaypart: string) =>
+  item.followsDaypart || ownDaypart(item, pageDaypart) || pageDaypart;
 
 // A daypart set here on a linked product (a local value, like Dinner on a Lunch product) has no
 // days of its own: it uses the source's. Returns those source dayparts, else null.
@@ -80,12 +91,12 @@ export function localDaypartSource(item: MenuItem, daypart: string): string[] | 
 // What a page's item follows, for its "Follows …" tag: the daypart it was added from, or the
 // source dayparts behind a local daypart; null when it follows the page's own daypart
 export const followsLabel = (item: MenuItem, pageDaypart: string): string | null =>
-  item.followsDaypart || localDaypartSource(item, pageDaypart)?.join(', ') || null;
+  item.followsDaypart || ownDaypart(item, pageDaypart) || localDaypartSource(item, pageDaypart)?.join(', ') || null;
 
 // Has days to follow on this page (Auto): linked to a source and offered in the daypart it
-// follows. Custom products and products from another daypart added without a link are Off / On.
+// follows (its own, on a page of another daypart). Custom products are Off / On.
 export const followsSource = (item: MenuItem, pageDaypart: string) =>
-  !isCustomItem(item) && (!!item.followsDaypart || servesDaypart(item, pageDaypart));
+  !isCustomItem(item) && (!!item.followsDaypart || servesDaypart(item, pageDaypart) || !!ownDaypart(item, pageDaypart));
 
 // Base availability: the product is offered this weekday in this daypart, by the source.
 // Days are per meal period: a product on Lunch Mon–Fri and Breakfast Sat is on a Lunch page

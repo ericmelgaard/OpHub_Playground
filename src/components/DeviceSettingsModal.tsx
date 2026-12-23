@@ -297,16 +297,15 @@ export function DeviceSettingsModal({
   // that daypart's days: a Brunch item on the Breakfast page is Auto on Brunch's days.
   // Custom products have no days to follow, so they're On, not Auto, for the days they're added
   // to (or Auto would leave them hidden).
-  // All pages adds to every page, like Every day adds to every day. A page whose daypart doesn't
-  // serve the product gets it on Auto (`notServed`): it isn't shown there and sits under Not
-  // available, where On shows it anyway. Never forced On by the add itself.
+  // All pages adds to every page, like Every day adds to every day; a page whose daypart doesn't
+  // serve the product gets it following the product's own daypart, as adding it there would.
   // The Default Week can't hold day settings, so there it always follows the product.
   // Turn a day back on for an item already on the page: Auto when its source offers that day, else On
   const dayBackState = (item: MenuItem, daypart: string, day: number): DisplayToggle =>
     !isCustomItem(item) && isBaseOffered(item, daypart, day) ? 'auto' : 'on';
 
   // Adding a source product names its variant first: chosen by logic when only one fits the
-  // daypart, otherwise the person picks (always when it's from another daypart)
+  // daypart (its own, or the one it follows), otherwise the person picks
   const addToPage = (target: Device, product: MenuItem, pageId: string, fromDaypart?: string) => {
     if (!onInlineAddItems) return;
     const page = target.pages.find(p => p.id === pageId);
@@ -317,7 +316,7 @@ export function DeviceSettingsModal({
     }
     // The station filter narrows it: one serving location left is picked, no question
     const daypart = fromDaypart || page.daypart;
-    const pick = pickVariant(product, daypart, daypart !== page.daypart, filterStationKeys);
+    const pick = pickVariant(product, daypart, filterStationKeys);
     if (pick.kind === 'none') commitAdd(target, product, pageId, fromDaypart);
     else if (pick.kind === 'inferred') commitAdd(target, { ...product, variant: pick.variant }, pageId, fromDaypart);
     else setChoosing(q => [...q, { target, product, pageId, daypart, pageDaypart: page.daypart, mode: 'add' }]);
@@ -326,7 +325,7 @@ export function DeviceSettingsModal({
   // All pages: one add across several pages. The daypart each page takes it from is already
   // settled (its own, or the pageless one picked), so the station is asked at most once per
   // daypart, never once per page.
-  const addToPages = (target: Device, product: MenuItem, adds: { pageId: string; follows?: string; notServed?: boolean }[]) => {
+  const addToPages = (target: Device, product: MenuItem, adds: { pageId: string; follows?: string }[]) => {
     if (!onInlineAddItems) return;
     const groups = new Map<string, { pageId: string; pageDaypart: string; follows?: string }[]>();
     for (const a of adds) {
@@ -335,11 +334,6 @@ export function DeviceSettingsModal({
       // Already on the page or custom: nothing to choose
       if (isCustomItem(product) || page.assignedItems.some(i => i.id === product.id)) {
         commitAdd(target, product, a.pageId, a.follows);
-        continue;
-      }
-      // Its daypart doesn't serve it: no station there to pick; on Auto, under Not available
-      if (a.notServed) {
-        commitAdd(target, product, a.pageId, undefined, true);
         continue;
       }
       const dp = a.follows || page.daypart;
@@ -359,8 +353,7 @@ export function DeviceSettingsModal({
     }
   };
 
-  // `autoOnly`: the days added stay Auto (All pages on a page whose daypart doesn't serve it)
-  const commitAdd = (target: Device, product: MenuItem, pageId: string, fromDaypart?: string, autoOnly = false) => {
+  const commitAdd = (target: Device, product: MenuItem, pageId: string, fromDaypart?: string) => {
     if (!onInlineAddItems) return;
     const page = target.pages.find(p => p.id === pageId);
     // Already on the page (not showing this day): adding it here turns this day on
@@ -380,7 +373,6 @@ export function DeviceSettingsModal({
     for (const d of [0, 1, 2, 3, 4, 5, 6]) {
       const added = selectedDay === 'every-day' || d === selectedDay;
       if (!added) days[d] = 'off';
-      else if (autoOnly) continue;
       else if (noDaysHere) days[d] = 'on';
       // Added on a day its source doesn't offer ("Add anyway"): On, or Auto would hide it
       else if (selectedDay !== 'every-day' && !isBaseOffered(item, pageDaypart, d)) days[d] = 'on';
@@ -509,7 +501,7 @@ export function DeviceSettingsModal({
   // every station. The same pick adding makes (pickVariant), so what's listed is what's added.
   const browseAs = (item: MenuItem): MenuItem => {
     if (!browseDp || !effectiveStationFilter || isCustomItem(item)) return item;
-    const pick = pickVariant(item, browseDp, false, filterStationKeys);
+    const pick = pickVariant(item, browseDp, filterStationKeys);
     return pick.kind === 'inferred' ? { ...item, variant: pick.variant } : item;
   };
   // Station and price shown in Available Items: the browsed station's when the filter settles it
@@ -1109,8 +1101,8 @@ export function DeviceSettingsModal({
                                       <p className="text-xs font-medium truncate text-gray-900 dark:text-white">{item.name}{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</p>
                                       <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mb-0.5">
                                         <span className="flex-shrink-0">{browseShown(item).station}</span>
-                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, !!browseFollow, filterStationKeys) && (
-                                          <span className="flex-shrink-0 text-gray-500 dark:text-gray-400">· {choiceHint(item, browseDp, !!browseFollow, filterStationKeys)}</span>
+                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) && (
+                                          <span className="flex-shrink-0 text-gray-500 dark:text-gray-400">· {choiceHint(item, browseDp, filterStationKeys)}</span>
                                         )}
                                         {browseDp && localDaypartSource(item, browseDp) && (
                                           <span className="flex-shrink-0" title={`${browseDp} was added here; it uses the source's days`}>
@@ -1133,11 +1125,11 @@ export function DeviceSettingsModal({
                                           setTimeout(() => setRecentlyAddedIds(new Set()), 2000);
                                         }}
                                         aria-label={`Add ${item.name} to ${currentPage.daypart}`}
-                                        title={browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, !!browseFollow, filterStationKeys) ? 'You' + "'" + 'll pick the serving location first' : undefined}
+                                        title={browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) ? 'You' + "'" + 'll pick the serving location first' : undefined}
                                         className="flex-shrink-0 w-11 h-11 flex items-center justify-center gap-0.5 rounded-lg border border-sky-300 dark:border-sky-700 text-sky-600 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
                                       >
                                         <Plus className="h-5 w-5" />
-                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, !!browseFollow, filterStationKeys) && <ChevronDown className="h-3 w-3 -ml-1" />}
+                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) && <ChevronDown className="h-3 w-3 -ml-1" />}
                                       </button>
                                     )}
                                   </div>
