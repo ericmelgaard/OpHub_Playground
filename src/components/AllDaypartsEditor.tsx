@@ -7,6 +7,7 @@ import { daypartColor } from '../lib/daypartColors';
 import {
   getShownItems, isBaseOffered, isCustomItem, isItemOfferedOn, isOfferedEveryDay, isOfferedOnDay, offeredDays, toggleFor, labelName, followsSource,
   type LabelDayOverrides,
+  customOfferedOn,
 } from '../lib/labelDisplay';
 import { servesDaypart, productDayparts } from '../lib/stations';
 import { itemDayparts } from '../lib/productValues';
@@ -166,8 +167,8 @@ export function AllDaypartsEditor({
     const targets = targetsFor(item, b);
     if (targets.length === 0) return false;
     if (!b && !targets.some(t => !t.follows)) return false;
-    // Custom products have no days of their own; adding turns them on for the day in scope
-    if (isCustomItem(item)) return true;
+    // Custom products are offered on the days set on them; adding turns those on
+    if (isCustomItem(item)) return dayNum === null || customOfferedOn(item, dayNum);
     return targets.some(t => offeredAt(item, t));
   };
 

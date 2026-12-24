@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-24-custom-dayparts-days',
+    date: '2026-12-24',
+    title: 'Pick dayparts and days for custom products',
+    text: 'Products you create are offered at every daypart, every day. To narrow one, open it, tap Edit and untick dayparts or days. Labels it\'s already on don\'t change.',
+    section: 'products',
+  },
+  {
     id: '2026-12-23-move-up-down',
     date: '2026-12-23',
     title: 'Move items without dragging',
@@ -334,7 +341,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'New and updated', text: 'After Refresh products, Last refresh in the summary and in Filters counts the products the refresh added (New) or changed (Updated). Tap one to see them.' },
       { term: 'Custom products', text: 'Create and edit them from the product sheet.' },
       { term: 'Editing products from a source', text: 'Tap Edit in the product sheet. Your changes are kept here and the source isn\'t changed. Changed fields are marked "Local"; tap "Use source" to go back to the source\'s value.' },
-      { term: 'Dayparts', text: 'Custom products are offered at every daypart. The dayparts they show at are the label pages they\'re on; the product page lists them.' },
+      { term: 'Dayparts', text: 'Custom products are offered at every daypart and day unless you untick some in Edit. The dayparts they show at are the label pages they\'re on; the product page lists them.' },
       { term: 'Display name', text: 'A product can have a display name for labels. Lists and search use its own name.' },
     ],
   },

@@ -97,8 +97,9 @@ variant is from the **followed** daypart (a Breakfast station for an item follow
 - `device_schedule_items.follows_daypart`: the recorded link. Null = follows the page's daypart,
   or (unmatched) is inferred at read time as above. Copies and paste carry it.
 - `device_schedule_items.variant`: station, meal period, `user` / `inferred` / `review`.
-- Source days: `daysByDaypart` per product. Custom products have no dayparts of their own
-  (`product_dayparts` is no longer read). A linked product's dayparts come from the source's
+- Source days: `daysByDaypart` per product. Custom products have their own dayparts
+  (`product_dayparts`) and days, all by default; they decide where it's offered, never what a label
+  it's already on shows. A linked product's dayparts come from the source's
   schedule only; they aren't a local value (older local dayparts are ignored).
 
 ## Edge cases to test

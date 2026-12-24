@@ -160,10 +160,10 @@ the only choice when adding. Custom products have no variants.
   line and a small `ChevronDown` beside the `+` (`choiceHint()`); products settled by logic or the
   filters keep the plain `+`.
 - **From a product (product-first):** the sheet shows one variant (the card's, or the one tapped).
-  **Add to label** opens the label page with Available Items **filtered to that variant's station and
-  daypart** (`initialFilters`; visible and clearable, never a hidden value), so it adds as that variant
-  with a plain `+`. Clearing the station filter brings the normal choice back. The label picker opens
-  on its daypart.
+  **Add to label** opens the label page on that variant's daypart (`initialFilters`), and that product
+  adds as the variant picked, with a plain `+`. **The Station filter always opens on All stations**
+  (2026-12-24, spec D128): only the person narrows it, since picking a station hides custom products.
+  The label picker opens on its daypart.
 - **Days follow the variant:** an item that names its variant uses that variant's days (the days
   the source served it at that station and daypart) for Auto, the day pills and Not available.
 - **Auto Fill** knows the station: the item gets that station's variant (`inferred`); when several
@@ -297,7 +297,8 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   - **Days are per meal period** (`daysByDaypart` on products): a product on Lunch Mon–Fri and
     Breakfast Sat is on a Lunch page Mon–Fri only. All Day / Custom pages use every day the source
     offers it.
-  - Custom products list under every daypart, Off / On (no source days).
+  - Custom products list under their own dayparts and days (all unless narrowed), Off / On (no source
+    days). On a day they're not offered they're under Not available, with Add anyway.
   - All pages editor: adding follows the page-by-page rule below.
 - **The label preview shows one real screen** (`src/components/LabelAnchor.tsx`): one daypart, one
   day. **Every day** previews the **everyday menu** — items on all 7 days, in page order, cut to
@@ -323,7 +324,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     **following the product's own daypart** ("Follows Breakfast", its days), **the same as adding
     it from another daypart on that page** (decided 2026-12-23: one rule for both). The daypart
     followed is the one browsed when it's the product's, else a pageless one, else its first.
-    Custom products are offered at every daypart, so they go on every page, On (no days to follow). Pages
+    Custom products go on the pages of their dayparts (every page unless narrowed), On (no days to follow). Pages
     already holding it are skipped. Rows say where it goes ("Adds to all 4 pages · follows Breakfast").
   - **Not available** (one collapsed section, both Every day and a single day; titled just "Not
     available"): each item with the pages that hold it but don't offer it in scope (that day; in
@@ -370,8 +371,8 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   copies what it shows first.
   Items not linked to a source have no days to follow,
   so their toggle is **Off / On** only (no Auto; a day without an On row is Off). Auto appears once an item
-  is linked. Custom products have no days of their own: adding
-  one to a label turns it On for the day being edited (all 7 in Every day).
+  is linked. Adding a custom product turns it On for the day being edited; in Every day, for the
+  days set on it (`offeredOn`, all 7 unless narrowed).
 - **Product days are view-only.** Each day has two independent parts: an
   **outline** when the product's **source** offers it that day (the API feeding products in —
   Webtrition today; generic text says "source", and where the product's own source is known it
@@ -424,16 +425,16 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   says "2 local values". **Dayparts aren't a local value** (2026-12-23): a linked product's come
   from the source's schedule and are view only; local dayparts saved before then are ignored.
 - **Products:** custom products (`CUSTOM-` MRN) are created and edited in the product sheet.
-  **A daypart isn't a product attribute (2026-12-23, spec D72):** custom products are offered at
-  every daypart and show "Every daypart"; the dayparts they show at are the label pages they're on
-  (Schedule section). The edit page's Dayparts card is view only for them, and stored
-  `product_dayparts` rows are no longer read. **Stations and days** are
+  **Custom products have dayparts and days (2026-12-24, spec D128), all ticked by default, at least
+  one of each** (the edit page's "Dayparts & days" card; `product_dayparts` and
+  `set_custom_product_days`; all ticked is stored as none). They say where it's **offered** and which
+  days an Every day add starts on. Placing it is still its schedule: changing them never changes a
+  label it's already on (days are `offeredOn`, kept apart from `activeDays`). **Stations** are
   never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
   `src/lib/weekSchedule.ts`; a label's station is its placement). Any product with no daypart is
   offered at all of them and shows "Every daypart" (`productDayparts()` / `ALL_DAYPARTS` in
   `src/lib/stations.ts`) — not the "All Day" daypart.
-  (Products used to have their dayparts set on the edit page; that was removed 2026-12-23. The
-  Dayparts card shows the source's dayparts for a linked product, "Every daypart" for a custom one.)
+  A linked product's Dayparts card is view only: its dayparts come from the source's schedule (D72).
 - **Description** is one field: `enticingDescription || description`, shown and edited as one;
   saving writes back to the field it came from. **Display name** and description are the two
   rich text fields: plain text (Webtrition) or a small HTML subset from `RichTextEditor` —

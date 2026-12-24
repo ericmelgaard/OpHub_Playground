@@ -9,8 +9,9 @@ import { Label } from '@/components/ui/label';
 import { daypartColor } from '../lib/daypartColors';
 import { levelIconColor } from '../lib/levelColors';
 import { isCustomItem, wandId, linkedSourceId } from '../lib/labelDisplay';
+import { DAY_ABBR } from '../lib/availability';
 import { parseIngredients } from '../lib/richText';
-import { menuDaysInWeek, getWeekStartString, formatWeekRange, sortDayparts, type LabelUse, type WeekState } from '../lib/weekSchedule';
+import { menuDaysInWeek, getWeekStartString, formatWeekRange, sortDayparts, WEEK_ORDER, type LabelUse, type WeekState } from '../lib/weekSchedule';
 import { productDayparts, ALL_DAYPARTS } from '../lib/stations';
 import { ProductDayRows } from './ProductDays';
 import type { ProductInput } from '../services/api';
@@ -356,6 +357,11 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
               <span key={p} className={`text-xs font-medium px-2 py-0.5 rounded-full border ${daypartColor(p).chip}`}>{p}</span>
             ))}
           </div>}
+          {item.offeredOn && (
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+              Offered {WEEK_ORDER.filter(d => item.offeredOn!.includes(d)).map(d => DAY_ABBR[d]).join(', ')}
+            </p>
+          )}
           <div className="space-y-1.5">
             <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
               <CalendarDays className="h-3.5 w-3.5 flex-shrink-0" />
@@ -446,10 +452,10 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
           </Button>
         ))}
         <Button
-          // The variant shown opens the label page with Available Items filtered to its station and
-          // daypart (visible filters), so it's added as that one unless the filters are changed
+          // The variant shown opens the label page on its daypart and is added as that one, unless
+          // another daypart or station is picked there
           onClick={() => onAddToLabel(variant ? { ...item, variant: placed(variant, 'user') } : item)}
-          title={variant ? `Opens the label filtered to ${variant.station} (${variant.daypart})` : undefined}
+          title={variant ? `Adds it as served at ${variant.station} (${variant.daypart})` : undefined}
           className="flex-1 h-12 gap-2"
         >
           <Plus className="h-5 w-5" />Add to label
