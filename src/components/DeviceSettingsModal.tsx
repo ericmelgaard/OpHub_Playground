@@ -26,13 +26,13 @@ import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import { AllDaypartsEditor } from './AllDaypartsEditor';
 import { LabelAnchor } from './LabelAnchor';
 import { ProductDayStrip } from './ProductDays';
-import { getShownItems, isBaseOffered, isOfferedOnDay, isOfferedEveryDay, isCustomItem, offeredDays, toggleFor, labelName, labelPrice, labelPortion, followsSource, followsLabel, localDaypartSource, LabelDayOverrides, ItemDayOverrides } from '../lib/labelDisplay';
+import { getShownItems, isBaseOffered, isOfferedOnDay, isOfferedEveryDay, isCustomItem, offeredDays, toggleFor, labelName, labelPrice, labelPortion, followsSource, customOfferedOn, followsLabel, localDaypartSource, LabelDayOverrides, ItemDayOverrides } from '../lib/labelDisplay';
 import { daypartColor } from '../lib/daypartColors';
 import { AutoFillPage, autoFillCandidates, inStations, itemStations, servesDaypart, stationKey, stationOptions } from '../lib/stations';
 import { StationFilter, AutoFillPicker, DaypartFilter, type DaypartOption } from './StationPicker';
 import { itemDayparts } from '../lib/productValues';
 import { productDayparts } from '../lib/stations';
-import { sortDayparts } from '../lib/weekSchedule';
+import { sortDayparts, WEEK_ORDER } from '../lib/weekSchedule';
 import { plainText } from '../lib/richText';
 import { LabelName } from './RichText';
 import { useOpenDays } from '../lib/siteSettings';
@@ -60,7 +60,9 @@ interface DeviceSettingsModalProps {
   onSetItemDays?: (device: Device, pageId: string, itemId: number, days: ItemDayOverrides, summary: string, queue?: boolean) => void;
   // Products → product sheet → Add to label: Available Items starts filtered to that variant's
   // station and daypart (visible, clearable filters; adding uses them like any filter)
-  initialFilters?: { station: string; daypart: string } | null;
+  // Opened from a product's sheet: the daypart to browse, and the serving location picked there,
+  // used for that product only. The Station filter itself always opens on All stations.
+  initialFilters?: { mrn: string; station: string; daypart: string } | null;
   // Sets which variant (meal station + daypart, portion) an item on a page stands for
   onSetItemVariant?: (device: Device, pageId: string, itemId: number, variant: PlacedVariant, followsDaypart: string | null) => void;
   recentlyAddedItemIds?: Set<number>;
@@ -177,8 +179,9 @@ export function DeviceSettingsModal({
     return [...byKey.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   }, [menuItems]);
 
-  // Station key, or null for all stations
-  const [stationFilter, setStationFilter] = useState<string | null>(initialFilters ? stationKey(initialFilters.station) : null);
+  // Station key, or null for all stations. Always opens on all: only the person narrows it, since
+  // picking a station hides custom products (they have none)
+  const [stationFilter, setStationFilter] = useState<string | null>(null);
   // Source daypart Available Items lists; null = the page's default (see browseDp)
   const [browseDaypart, setBrowseDaypart] = useState<string | null>(null);
   // Opens on the starting daypart (from a product's sheet) once; after that each page starts on its own
@@ -316,7 +319,7 @@ export function DeviceSettingsModal({
     }
     // The station filter narrows it: one serving location left is picked, no question
     const daypart = fromDaypart || page.daypart;
-    const pick = pickVariant(product, daypart, filterStationKeys);
+    const pick = pickVariant(product, daypart, stationKeysFor(product, daypart));
     if (pick.kind === 'none') commitAdd(target, product, pageId, fromDaypart);
     else if (pick.kind === 'inferred') commitAdd(target, { ...product, variant: pick.variant }, pageId, fromDaypart);
     else setChoosing(q => [...q, { target, product, pageId, daypart, pageDaypart: page.daypart, mode: 'add' }]);
@@ -371,7 +374,8 @@ export function DeviceSettingsModal({
     const noDaysHere = (isCustomItem(item) && !(item.activeDays?.length)) || !followsSource(item, pageDaypart);
     const days: ItemDayOverrides = {};
     for (const d of [0, 1, 2, 3, 4, 5, 6]) {
-      const added = selectedDay === 'every-day' || d === selectedDay;
+      // A custom product added in Every day starts on the days it's offered
+      const added = selectedDay === 'every-day' ? !isCustomItem(item) || customOfferedOn(item, d) : d === selectedDay;
       if (!added) days[d] = 'off';
       else if (noDaysHere) days[d] = 'on';
       // Added on a day its source doesn't offer ("Add anyway"): On, or Auto would hide it
@@ -379,7 +383,9 @@ export function DeviceSettingsModal({
     }
     // One change: "Added Pancakes · Tue only". Its days go in the working copy first (no change of
     // their own); the add writes them when applied.
-    const note = selectedDay === 'every-day' ? undefined : `${DAY_ABBR[selectedDay]} only`;
+    const note = selectedDay === 'every-day'
+      ? (isCustomItem(item) && item.offeredOn ? WEEK_ORDER.filter(d => customOfferedOn(item, d)).map(d => DAY_ABBR[d]).join(', ') : undefined)
+      : `${DAY_ABBR[selectedDay]} only`;
     if (Object.keys(days).length > 0) {
       if (onSetItemDays) onSetItemDays(target, pageId, item.id, days, '', false);
       else if (onToggleItemDisplay) {
@@ -497,14 +503,21 @@ export function DeviceSettingsModal({
   const browseDp: string | null = browseDaypart ?? pageBrowseDp;
   const effectiveStationFilter = pageAutoFill || !stationServesBrowsed(browseDp) ? null : stationFilter;
   const filterStationKeys = new Set(effectiveStationFilter ? [effectiveStationFilter] : []);
+  // What narrows a product's serving location: the Station filter, else the one picked in its sheet
+  const stationKeysFor = (item: MenuItem, dp: string) =>
+    !effectiveStationFilter && initialFilters?.mrn === item.mrn && initialFilters.daypart === dp
+      ? new Set([stationKey(initialFilters.station)])
+      : filterStationKeys;
   // Adding from another daypart links the item to it (follows its days)
   const browseFollow = browseDp && browseDp !== activeDaypart ? browseDp : undefined;
   // With the Station filter on, a product is browsed as what it is at that station in the daypart
   // browsed (its variant there): that station's days, name and price, not the product's across
   // every station. The same pick adding makes (pickVariant), so what's listed is what's added.
   const browseAs = (item: MenuItem): MenuItem => {
-    if (!browseDp || !effectiveStationFilter || isCustomItem(item)) return item;
-    const pick = pickVariant(item, browseDp, filterStationKeys);
+    if (!browseDp || isCustomItem(item)) return item;
+    const keys = stationKeysFor(item, browseDp);
+    if (keys.size === 0) return item;
+    const pick = pickVariant(item, browseDp, keys);
     return pick.kind === 'inferred' ? { ...item, variant: pick.variant } : item;
   };
   // Station and price shown in Available Items: the browsed station's when the filter settles it
@@ -515,13 +528,12 @@ export function DeviceSettingsModal({
       : { station: item.mealStation, price: item.price };
   };
   // Product offered on the selected day (any day this week in Every day) in a daypart ('' = any).
-  // Custom products have no days of their own: they're available wherever their dayparts allow,
-  // and adding one turns it On for the day being edited
+  // Custom products: the dayparts and days set on the product, every one unless narrowed (D128)
   // A source daypart is browsed by its own days, as if the item followed it (All Day here means
   // products the source tags All Day, not "any daypart")
   const offeredIn = (item: MenuItem, dp: string): boolean => {
     if (isCustomItem(item)) {
-      return dp === '' || (dp === 'All Day' || dp === 'Custom' ? itemDayparts(item).includes(dp) : servesDaypart(item, dp));
+      return inDaypart(item, dp) && (dayNum === null || customOfferedOn(item, dayNum));
     }
     if ((dp === 'All Day' || dp === 'Custom') && !itemDayparts(item).includes(dp)) return false;
     const base = dp && dp === browseDp ? browseAs(item) : item;
@@ -531,7 +543,6 @@ export function DeviceSettingsModal({
   const offeredHere = (item: MenuItem) => !!browseDp && offeredIn(item, browseDp);
   // Belongs to a daypart, on any day: its Not available list holds the days it isn't offered
   const inDaypart = (item: MenuItem, dp: string) => {
-    if (isCustomItem(item)) return offeredIn(item, dp);
     const dps = itemDayparts(item);
     return dps.length === 0 || dps.includes(dp);
   };
@@ -1104,8 +1115,8 @@ export function DeviceSettingsModal({
                                       <p className="text-xs font-medium truncate text-gray-900 dark:text-white">{item.name}{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</p>
                                       <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mb-0.5">
                                         <span className="flex-shrink-0">{browseShown(item).station}</span>
-                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) && (
-                                          <span className="flex-shrink-0 text-gray-500 dark:text-gray-400">· {choiceHint(item, browseDp, filterStationKeys)}</span>
+                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, stationKeysFor(item, browseDp)) && (
+                                          <span className="flex-shrink-0 text-gray-500 dark:text-gray-400">· {choiceHint(item, browseDp, stationKeysFor(item, browseDp))}</span>
                                         )}
                                         {browseDp && localDaypartSource(item, browseDp) && (
                                           <span className="flex-shrink-0" title={`${browseDp} was added here; it uses the source's days`}>
@@ -1128,11 +1139,11 @@ export function DeviceSettingsModal({
                                           setTimeout(() => setRecentlyAddedIds(new Set()), 2000);
                                         }}
                                         aria-label={`Add ${item.name} to ${currentPage.daypart}`}
-                                        title={browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) ? 'You' + "'" + 'll pick the serving location first' : undefined}
+                                        title={browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, stationKeysFor(item, browseDp)) ? 'You' + "'" + 'll pick the serving location first' : undefined}
                                         className="flex-shrink-0 w-12 h-12 flex items-center justify-center gap-0.5 rounded-lg border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
                                       >
                                         <Plus className="h-5 w-5" />
-                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, filterStationKeys) && <ChevronDown className="h-3 w-3 -ml-1" />}
+                                        {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, stationKeysFor(item, browseDp)) && <ChevronDown className="h-3 w-3 -ml-1" />}
                                       </button>
                                     )}
                                   </div>
@@ -1381,7 +1392,8 @@ function DayPills({ item, daypart, overrides, onLabel = true }: {
   onLabel?: boolean;
 }) {
   const days = [0, 1, 2, 3, 4, 5, 6];
-  const menuDays = days.filter(d => isBaseOffered(item, daypart, d));
+  // In Available Items a custom product's outline is the days set on it
+  const menuDays = days.filter(d => isCustomItem(item) ? !onLabel && customOfferedOn(item, d) : isBaseOffered(item, daypart, d));
   const labelDays = onLabel ? new Set(days.filter(d => isOfferedOnDay(item, daypart, d, overrides))) : undefined;
   return <ProductDayStrip menuDays={menuDays} labelDays={labelDays} />;
 }

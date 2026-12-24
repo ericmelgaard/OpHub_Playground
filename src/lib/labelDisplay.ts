@@ -133,6 +133,9 @@ export function isBaseOffered(item: MenuItem, daypart: string, day: number): boo
   return (own ?? days).includes(day);
 }
 
+// Custom products: offered this weekday by their own days (every day unless narrowed)
+export const customOfferedOn = (item: MenuItem, day: number): boolean => !item.offeredOn || item.offeredOn.includes(day);
+
 // Offered on this label that day, after its override
 export function isOfferedOnDay(item: MenuItem, daypart: string, day: number, overrides?: ItemDayOverrides): boolean {
   const o = overrides?.[day];

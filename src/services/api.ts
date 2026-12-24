@@ -202,7 +202,7 @@ export interface ProductInput {
   ingredients?: string;
   // Dayparts it may be offered at; empty = all dayparts
   dayparts?: string[];
-  // Weekdays the product is offered (0 = Sunday); omit to leave days unset
+  // Weekdays the product is offered (0 = Sunday); empty = every day, omit to leave as they are
   activeDays?: number[];
 }
 
@@ -415,24 +415,25 @@ export const api = {
     });
 
     const items: MenuItem[] = allData.map((item: any) => {
-      // Custom products have no daypart, station or days of their own; they come from the labels
-      // they're on (see labelUseByMrn). Ignore anything stored on older custom rows.
+      // Custom products have dayparts and days of their own: where they're offered, all of them
+      // unless narrowed (spec D128). Stations come from the labels they're on (see labelUseByMrn).
       const custom = String(item.mrn || '').startsWith('CUSTOM-');
       const mealPeriodIds: number[] = custom ? [] : item.meal_period_ids || [];
       const stationIds: number[] = custom ? [] : item.station_ids || [];
 
-      // A daypart isn't a product attribute (decided 2026-12-23): where a source product is served
-      // comes from its schedule, and a custom product is offered at every daypart, its dayparts
-      // being wherever labels use it. Stored product_dayparts rows are no longer read.
+      // Where a source product is served comes from its schedule; a custom product carries its own
+      // dayparts (no row = every daypart).
       // By name, once each: the source has two meal periods named Breakfast (and two Lunch)
-      void customDayparts;
-      const mealPeriodNames: string[] = custom ? [] : [...new Set(mealPeriodIds.map(id => mpMap.get(id) || 'All Day'))];
+      const mealPeriodNames: string[] = custom ? customDayparts.get(item.mrn) ?? [] : [...new Set(mealPeriodIds.map(id => mpMap.get(id) || 'All Day'))];
       const stationNames: string[] = [...new Set(stationIds.map(id => stMap.get(id) || 'Uncategorized'))];
 
       // Availability is tracked per source MRN (every size of it)
       const sourceMrn: string = item.source_mrn || item.mrn;
       const availability = custom ? [] : availabilityByMrn.get(sourceMrn) || [];
       const activeDays = [...new Set(availability.map((av: any) => av.day_of_week))].sort();
+      const ownDays: number[] = custom
+        ? [...new Set<number>((availabilityByMrn.get(sourceMrn) || []).map((av: any) => av.day_of_week))].sort()
+        : [];
       const activeMealPeriods = custom
         ? mealPeriodNames
         : [...new Set(availability.map((av: any) => av.meal_period?.name).filter(Boolean))];
@@ -507,6 +508,7 @@ export const api = {
         sortOrder: item.sort_order || 0,
         isActive: true,
         activeDays,
+        offeredOn: ownDays.length > 0 && ownDays.length < 7 ? ownDays : undefined,
         hasAvailability: !custom && hasAnyAvailability.has(sourceMrn),
         daysByDaypart,
         activeMealPeriods,
@@ -612,7 +614,6 @@ export const api = {
     if (!rows || rows.length === 0) {
       throw new Error('The database didn\'t accept the change. Apply the "edit custom products" migration in Supabase.');
     }
-    // Days come from labels now; only rewrite them when a caller passes days
     if (data.activeDays) await setCustomDays(mrn, data.activeDays);
     if (data.displayName !== undefined) await saveDisplayName(mrn, data.displayName);
     if (data.dayparts !== undefined) await saveDayparts(mrn, data.dayparts);

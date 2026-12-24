@@ -34,6 +34,20 @@ export interface ProductScheduleRow {
   days: number[];
 }
 
+// Dayparts a custom product can be offered at: WAND's dayparts plus any the data uses (the source
+// may send ones labels don't, like Brunch). All Day isn't a choice: an All Day page takes any product.
+const WAND_DAYPARTS = ['Breakfast', 'Lunch', 'Dinner', 'Late Night'];
+function daypartChoices(menuItems: MenuItem[], item?: MenuItem | null): string[] {
+  const seen = new Set<string>([...WAND_DAYPARTS, ...(item ? productDayparts(item) : [])]);
+  menuItems.forEach(i => productDayparts(i).forEach(p => seen.add(p)));
+  seen.delete('All Day');
+  return sortDayparts(seen);
+}
+
+const chipClass = (on: boolean, color = 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300') =>
+  `h-12 min-w-12 px-4 rounded-full border text-sm font-medium transition-colors ${
+    on ? color : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`;
+
 interface ProductEditPageProps {
   // The product being edited, or null to create one
   item: MenuItem | null;
@@ -74,6 +88,16 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
   // The API it's linked to (name and ID label come from lib/sources); unlinked ones would link to the default
   const linkedTo = item ? productSource(item) : null;
   const sourceName = (linkedTo ?? sourceSystem()).name;
+  // Custom products: the dayparts and days it's offered, all ticked unless narrowed. All ticked is
+  // saved as none stored, so a daypart added later counts too.
+  const daypartOptions = useMemo(() => daypartChoices(menuItems, item), [menuItems, item]);
+  const [dayparts, setDayparts] = useState<Set<string>>(() => {
+    const own = item && !source ? productDayparts(item) : [];
+    return new Set(own.length > 0 ? own : daypartOptions);
+  });
+  const [days, setDays] = useState<Set<number>>(() => new Set(item?.offeredOn ?? WEEK_ORDER));
+  const allDayparts = daypartOptions.every(p => dayparts.has(p));
+  const allDays = days.size === 7;
   const [icons, setIcons] = useState<Set<string>>(new Set(item?.iconImages?.map(i => i.name) ?? []));
   const [allergens, setAllergens] = useState<Set<string>>(new Set(splitAllergens(item?.allergens)));
   const [nutrition, setNutrition] = useState<Record<NutrientKey, string>>(() => ({
@@ -93,8 +117,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
     menuItems.forEach(i => i.iconImages?.forEach(icon => { if (!byName.has(icon.name)) byName.set(icon.name, icon); }));
     return [...byName.values()].sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
   }, [menuItems]);
-  // Custom products have no dayparts to set: offered at every daypart (see the Dayparts card)
-  const noDaypart = false;
+  const noDaypart = !source && dayparts.size === 0;
+  const noDays = !source && days.size === 0;
   const ingredientOptions = useMemo(() => {
     const byKey = new Map<string, string>();
     menuItems.forEach(i => parseIngredients(i.ingredients).forEach(g => { if (!byKey.has(g.toLowerCase())) byKey.set(g.toLowerCase(), g); }));
@@ -124,13 +148,16 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       protein: nutrient(nutrition.protein, 'g'), carbohydrates: nutrient(nutrition.carbohydrates, 'g'),
       fat: nutrient(nutrition.fat, 'g'), sugar: nutrient(nutrition.sugar, 'g'),
     },
+    // A source product's come from its schedule (view only), so they're never a change here
+    ...(source ? {} : { dayparts: [...dayparts] }),
   };
   // What the page opened with: Save stays off until something changes (see "Saving changes")
-  const [initial] = useState(() => ({ values: current, displayName }));
+  const [initial] = useState(() => ({ values: current, displayName, days }));
   const changedFields = item
     ? PRODUCT_FIELDS.filter(f => !sameValue(f, current[f] as never, initial.values[f] as never))
     : [];
-  const changeCount = changedFields.length + (item && displayName.trim() !== initial.displayName.trim() ? 1 : 0);
+  const daysChanged = !!item && WEEK_ORDER.some(d => days.has(d) !== initial.days.has(d));
+  const changeCount = changedFields.length + (daysChanged ? 1 : 0) + (item && displayName.trim() !== initial.displayName.trim() ? 1 : 0);
   const discardChanges = () => {
     const v = initial.values;
     setName(v.name ?? '');
@@ -147,6 +174,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       fat: v.nutrition?.fat?.value === '0' ? '' : v.nutrition?.fat?.value ?? '',
       sugar: v.nutrition?.sugar?.value === '0' ? '' : v.nutrition?.sugar?.value ?? '',
     });
+    if (!source) setDayparts(new Set(v.dayparts ?? []));
+    setDays(initial.days);
     setTriedSave(false);
     setError(null);
   };
@@ -186,7 +215,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
 
   const handleSave = async () => {
     setTriedSave(true);
-    if (nameMissing || noDaypart || (item && changeCount === 0)) return;
+    if (nameMissing || noDaypart || noDays || (item && changeCount === 0)) return;
     setSaving(true);
     setError(null);
     const cal = calories.trim() || '0';
@@ -200,6 +229,10 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
         description: !description ? null : item?.enticingDescription ? item.description : description,
         enticingDescription: !description ? null : item?.enticingDescription ? description : null,
         ingredients: ingredients.join(', '),
+        ...(source ? {} : {
+          dayparts: allDayparts ? [] : sortDayparts(dayparts),
+          activeDays: allDays ? [] : WEEK_ORDER.filter(d => days.has(d)),
+        }),
         icons: iconOptions.filter(i => icons.has(i.name)),
         allergens: [...allergens].join(', '),
         nutrition: {
@@ -219,7 +252,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
   // Sections, in page order; the nav is built from the same list
   const sections: { id: SectionId; label: string; icon: ElementType }[] = [
     { id: 'basics', label: 'Basics', icon: Package },
-    { id: 'dayparts', label: 'Dayparts', icon: Clock },
+    { id: 'dayparts', label: source ? 'Dayparts' : 'Dayparts & days', icon: Clock },
     ...(item ? [
       { id: 'images' as const, label: 'Images', icon: ImageIcon },
       { id: 'variants' as const, label: 'Served at', icon: Layers },
@@ -411,14 +444,41 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
               </div>
             </Card>
 
-            {/* Dayparts are view only (a daypart isn't a product attribute, spec D72): a source
-                product's come from the source's schedule; a custom product is offered at every one */}
-            <Card id="dayparts" icon={Clock} title="Dayparts">
-              {!source ? (
-                <p className="text-sm text-gray-600 dark:text-gray-300">
-                  Every daypart. It shows at the dayparts of the label pages it's added to; see Schedule for where it is.
-                </p>
-              ) : (<>
+            {/* A source product's dayparts come from the source's schedule (view only, spec D72). A
+                custom product sets its own dayparts and days: where it's offered, not its schedule (D128) */}
+            <Card id="dayparts" icon={Clock} title={source ? 'Dayparts' : 'Dayparts & days'}>
+              {!source ? (<>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Dayparts">
+                  {/* Ticks every daypart (or clears them all); not a daypart of its own */}
+                  <button type="button" aria-pressed={allDayparts} onClick={() => setDayparts(new Set(allDayparts ? [] : daypartOptions))} className={chipClass(allDayparts)}>
+                    All
+                  </button>
+                  {daypartOptions.map(p => (
+                    <button key={p} type="button" aria-pressed={dayparts.has(p)} onClick={() => setDayparts(toggle(dayparts, p))} className={chipClass(dayparts.has(p), daypartColor(p).chip)}>
+                      {p}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Days">
+                  <button type="button" aria-pressed={allDays} onClick={() => setDays(new Set(allDays ? [] : WEEK_ORDER))} className={chipClass(allDays)}>
+                    All
+                  </button>
+                  {WEEK_ORDER.map(d => (
+                    <button key={d} type="button" aria-pressed={days.has(d)} onClick={() => setDays(toggle(days, d))} className={chipClass(days.has(d))}>
+                      {DAY_ABBR[d]}
+                    </button>
+                  ))}
+                </div>
+                {noDaypart || noDays ? (
+                  <p className={`text-xs ${triedSave ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                    Pick at least one {noDaypart ? 'daypart' : 'day'}
+                  </p>
+                ) : (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Where it's offered when you add items to a label. Labels it's already on don't change.
+                  </p>
+                )}
+              </>) : (<>
                 <div className="flex flex-wrap gap-1.5" aria-label="Dayparts">
                   {sortDayparts(source.dayparts).map(p => (
                     <span key={p} className={`h-9 px-3 inline-flex items-center rounded-full border text-sm font-medium ${daypartColor(p).chip}`}>

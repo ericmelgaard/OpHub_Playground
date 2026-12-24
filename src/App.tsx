@@ -31,7 +31,7 @@ import { Sidebar, type NavLevel } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
 import { DeviceFirstWorkflow, LabelNav, LocalChange } from './workflows/DeviceFirstWorkflow';
 import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange } from './lib/pendingChanges';
-import { isOfferedOnDay, isCustomItem, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
+import { isOfferedOnDay, isCustomItem, customOfferedOn, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
 import { valuesOf, localDiff } from './lib/productValues';
 import { PendingChangesBar, PendingChangesSheet } from './components/PendingChanges';
 import { LabelPickerSheet } from './components/LabelPickerSheet';
@@ -1219,8 +1219,10 @@ function App() {
         }
         // On another daypart's page (a label's only page), it follows the picked daypart's days
         const toAdd = { ...item, followsDaypart: fit.daypart !== daypart ? daypart : item.followsDaypart };
-        const onDays = isCustomItem(item) ? days : [];
-        await api.addScheduleItems(target, device.id, fit.daypart, [toAdd], days, onDays);
+        // A custom product added for Every day starts on the days it's offered
+        const custom = isCustomItem(item);
+        const addDays = custom && labelDay === 'every-day' ? days.filter(d => customOfferedOn(item, d)) : days;
+        await api.addScheduleItems(target, device.id, fit.daypart, [toAdd], addDays, custom ? addDays : []);
         if (placement === 'top') {
           // The page's whole order (every day), with the new item first
           const order = pageMrns(shown, fit.daypart, [0, 1, 2, 3, 4, 5, 6]);
@@ -1762,7 +1764,7 @@ function App() {
             onSetItemVariant={queueSetVariant}
             initialFilters={(() => {
               const v = labelFromPicker && selectedItem?.variant ? findVariant(selectedItem, selectedItem.variant) : undefined;
-              return v ? { station: v.station, daypart: v.daypart } : null;
+              return v ? { mrn: selectedItem!.mrn, station: v.station, daypart: v.daypart } : null;
             })()}
             onRemoveItem={queueRemoveItem}
             onReorderItems={queueReorder}

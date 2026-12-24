@@ -39,7 +39,7 @@ const useOf = (onLabels: boolean, onSignage: boolean): Use => (onSignage ? 'sign
 
 function describe(d: number, onMenu: boolean, onLabels: boolean, onSignage: boolean) {
   const use = onLabels && onSignage ? 'on labels and signage' : onLabels ? 'on labels' : onSignage ? 'on signage' : 'not used';
-  return `${DAY_ABBR[d]} · ${onMenu ? 'offered by the source' : 'not offered by the source'} · ${use}`;
+  return `${DAY_ABBR[d]} · ${onMenu ? 'offered' : 'not offered'} · ${use}`;
 }
 
 export function dayClass(onMenu: boolean, use: Use) {

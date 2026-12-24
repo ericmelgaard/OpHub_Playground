@@ -118,6 +118,10 @@ export interface MenuItem {
   occurrenceCount?: number;
   // Day-of-week availability tracking (recent imports only; see AVAILABILITY_RECENT_WEEKS)
   activeDays?: number[];
+  // Custom products only: the days it's offered (0 = Sunday), set on the product. Unset = every day.
+  // Decides where Available Items lists it and which days an add starts on; it never changes a
+  // label it's already on, so it's kept apart from activeDays.
+  offeredOn?: number[];
   // Has any imported availability, even if all of it is too old to count
   hasAvailability?: boolean;
   // The source's days per meal period (Breakfast → [1,2,3]); activeDays merges them
