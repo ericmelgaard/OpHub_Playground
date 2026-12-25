@@ -81,16 +81,16 @@ Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and 
   open label: `fixed inset-x-0 top-16 bottom-0` under the top nav, a header bar (close `X`, name,
   "ID · {source} {ID label} · local values", `SaveButton` / Create product), the **Sections** bookmark
   nav on the left (`w-56`, its own scroll, scroll-spy) and the content scrolling beside it.
-- One card per section (`rounded-xl`, icon + sentence-case title), in this order: Basics, Dayparts,
-  Images, Served at, Ingredients, Dietary and nutrition, Schedule, Customizations, Menu source.
+- One card per section (`rounded-xl`, icon + sentence-case title), in this order: Basics, Served at,
+  Images, Ingredients, Dietary and nutrition, Schedule, Customizations, Menu source.
   Sections not built yet show an amber **Not built yet** tag and one line on what goes there.
 - **Schedule** is view only and uses the Smart Labels → Schedule week tiles (Default Week, then a
   scrollable strip with the Default / Override / Recurring bars). Rows are daypart + station, days
   drawn like the product day strip; weeks the source hasn't sent yet are dashed.
 - **Menu source** names the product's API and its item ID ("Webtrition · MRN 13404.3"), with a
   Field / {source} / Here table and **Use source** on local values.
-- **Served at** lists the product's variants (see "Products and variants" below); each one is
-  edited from the product sheet (Edit → Edit for {station} · {daypart}). **Customizations** (direction): only the changes made by levels below
+- **Served at** lists where the product is served (see "Products and variants" below); tap a row to
+  change it there. **Customizations** (direction): only the changes made by levels below
   the one you're at.
 
 ## Site settings (approved 2026-11-17)
@@ -119,8 +119,8 @@ the only choice when adding. Custom products have no variants.
 - **On screen it's "Served at", never "variant" (decided 2026-11-26).** "Variant" is the data and
   code term (types, tables, functions, the spec) and isn't shown to staff. The list is headed
   **Served at**; each one is named by its station · daypart ("Grill · Lunch"); counts read
-  "Served at 3"; the edit choice is **Edit for Grill · Lunch** vs **Edit product** ("Every
-  station"). Don't say "serving" (it means serving size in nutrition).
+  "Served at 3"; changing one is **Edit for Grill · Lunch**.
+  Don't say "serving" (it means serving size in nutrition).
 - **Sizes:** when a recipe comes in more than one size, its products show the size in gray after the
   name ("smoked beef brisket · 1 lb") in product cards and rows, Available Items and label page rows
   (`sizeOf()`). The product sheet shows **Size** chips linking to the other sizes.
@@ -135,10 +135,13 @@ the only choice when adding. Custom products have no variants.
   variant), **At this station** (the source's own value there) or **From product**; its days; the
   labels using it; then the product's shared values (calories, dietary, ingredients).
   Variants are merged by station + daypart name (the source sends two "Lunch" meal periods).
-- **Editing (approved 2026-11-26):** one **Edit** button. With variants it opens a menu: **Edit for
-  {station} · {daypart}** (local count) or **Edit product** ("Every station"); without variants it
-  edits the product directly. Edit for a station opens `VariantEditPage` (same shell as the product edit
-  page): name, portion, price and description only, each with **Local** / **Use product**. Saved in
+- **Editing (2026-12-24, spec 2.16):** one **Edit**, one **Save**. Edit opens the product's page at the
+  station picked in the sheet; tapping a **Served at** row opens `VariantEditPage` over it (same shell):
+  name, portion, price and description only, each with **Local** / **Use product**. **Done** goes back,
+  and Save on the product's page saves everything together.
+- **Price at the top only when it's common:** with one price everywhere, Basics edits it everywhere.
+  When prices differ, Basics shows the range (view only) and links to Served at.
+- **A station's own values** are saved in
   `variant_local_values` (product key + station + meal period, jsonb). Layers, lowest first: source →
   station's own source value → product local value (all variants) → variant local value
   (`variantValues()`). **Portion** is locked on the product (it's what the product is) but a variant
@@ -426,11 +429,15 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   from the source's schedule and are view only; local dayparts saved before then are ignored.
 - **Products:** custom products (`CUSTOM-` MRN) are created and edited in the product sheet.
   **Custom products have dayparts and days (2026-12-24, spec D128), all ticked by default, at least
-  one of each** (the edit page's "Dayparts & days" card; `product_dayparts` and
+  one of each** (set in the edit page's **Served at**; `product_dayparts` and
   `set_custom_product_days`; all ticked is stored as none). They say where it's **offered** and which
   days an Every day add starts on. Placing it is still its schedule: changing them never changes a
-  label it's already on (days are `offeredOn`, kept apart from `activeDays`). **Stations** are
-  never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
+  label it's already on (days are `offeredOn`, kept apart from `activeDays`).
+  **Sections (2026-12-24, spec D129–D135, partly a mockup):** a custom product's Served at has one row per
+  section (**Any section** to start), with its dayparts inside, each with its own days, name, price and
+  description (`ServedAtEditor.tsx`). Say "section" for custom products and "meal station" for the
+  source's. Only the dayparts and days in use are stored; the rest lasts until a refresh, and the card
+  says so. **Stations** on cards are never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
   `src/lib/weekSchedule.ts`; a label's station is its placement). Any product with no daypart is
   offered at all of them and shows "Every daypart" (`productDayparts()` / `ALL_DAYPARTS` in
   `src/lib/stations.ts`) — not the "All Day" daypart.

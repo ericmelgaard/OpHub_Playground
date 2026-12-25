@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from 'react';
 import {
-  X, Plus, Clock, Leaf, Link2, Unlink, PenLine, Loader2, Check, ListChecks, Package, Image as ImageIcon,
+  X, Plus, Leaf, Link2, Unlink, PenLine, Loader2, Check, ListChecks, Package, Image as ImageIcon,
   Layers, CalendarDays, Building2, ChevronLeft, ChevronRight, LayoutTemplate, MapPin, Plug,
 } from 'lucide-react';
 import { SaveButton } from './SaveButton';
-import { MenuItem, ProductField, ProductValues } from '../types';
+import { MenuItem, ProductField, ProductValues, ProductVariant, VariantField } from '../types';
 import { valuesOf, sameValue, FIELD_LABELS, PRODUCT_FIELDS } from '../lib/productValues';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,7 +23,9 @@ import type { ProductInput } from '../services/api';
 import { RichTextEditor } from './RichTextEditor';
 import { productSource, sourceSystem, type ProductSource } from '../lib/sources';
 import { CopyButton } from './CopyButton';
-import { VariantList } from './ProductVariants';
+import { VariantList, money, variantRows } from './ProductVariants';
+import { VariantEditPage } from './VariantEditPage';
+import { ServedAtEditor, activeEntries, newStation, rememberServedAt, rememberedServedAt, stationChoices, type LabelRow, type ServedStation } from './ServedAtEditor';
 
 // One product on one label page in a week: the days it shows there
 export interface ProductScheduleRow {
@@ -44,9 +46,14 @@ function daypartChoices(menuItems: MenuItem[], item?: MenuItem | null): string[]
   return sortDayparts(seen);
 }
 
-const chipClass = (on: boolean, color = 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300') =>
-  `h-12 min-w-12 px-4 rounded-full border text-sm font-medium transition-colors ${
-    on ? color : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`;
+// A custom product's Served at: Any section with its dayparts, plus any sections added (MOCKUP: those,
+// and each daypart's own days and values, are kept until the page is refreshed; spec 2.16, D129)
+export function customServedAt(menuItems: MenuItem[], item?: MenuItem | null): ServedStation[] {
+  const kept = item && rememberedServedAt(item.mrn);
+  if (kept) return kept;
+  const own = item && !productSource(item) ? productDayparts(item) : [];
+  return [newStation(null, daypartChoices(menuItems, item), d => own.length === 0 || own.includes(d), item?.offeredOn ?? WEEK_ORDER)];
+}
 
 interface ProductEditPageProps {
   // The product being edited, or null to create one
@@ -57,9 +64,13 @@ interface ProductEditPageProps {
   weekStateOf?: (weekOffset: number) => WeekState;
   // Where the product is on labels in a week (null = the Default Week)
   loadSchedule?: (mrn: string, weekOffset: number | null) => Promise<ProductScheduleRow[]>;
+  // The station or section picked when Edit was tapped (its key): the page opens there
+  servedKey?: string | null;
   onCancel: () => void;
   // Saves a new (item null) or edited product. Throws on failure.
   onSave: (input: ProductInput) => Promise<MenuItem | null>;
+  // Saves one variant's local values (source products). Throws on failure.
+  onSaveVariant?: (variant: ProductVariant, local: Partial<Record<VariantField, string>>) => Promise<void>;
 }
 
 const NUTRIENTS = [
@@ -72,10 +83,14 @@ type NutrientKey = typeof NUTRIENTS[number]['key'];
 
 export const splitAllergens = (s: string | undefined) => (s ? s.split(',').map(a => a.trim()).filter(Boolean) : []);
 
-type SectionId = 'basics' | 'dayparts' | 'images' | 'variants' | 'ingredients' | 'dietary' | 'schedule' | 'customizations' | 'source';
+type SectionId = 'basics' | 'dayparts' | 'images' | 'ingredients' | 'dietary' | 'schedule' | 'customizations' | 'source';
 
 // Editing or creating a product: a full-screen page like an open label, with a section bookmark nav
-export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, onCancel, onSave }: ProductEditPageProps) {
+export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, servedKey, onCancel, onSave, onSaveVariant }: ProductEditPageProps) {
+  // A source product's variant being edited (its key), over this page so nothing typed here is lost
+  const [editingVariant, setEditingVariant] = useState<string | null>(null);
+  // Variants changed here, saved with the page
+  const [variantLocals, setVariantLocals] = useState<Record<string, Partial<Record<VariantField, string>>>>({});
   const [name, setName] = useState(item?.name.trim() ?? '');
   const [displayName, setDisplayName] = useState(item?.displayName?.trim() ?? '');
   const [price, setPrice] = useState(item ? parseFloat(item.price || '0').toFixed(2) : '');
@@ -88,16 +103,25 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
   // The API it's linked to (name and ID label come from lib/sources); unlinked ones would link to the default
   const linkedTo = item ? productSource(item) : null;
   const sourceName = (linkedTo ?? sourceSystem()).name;
-  // Custom products: the dayparts and days it's offered, all ticked unless narrowed. All ticked is
-  // saved as none stored, so a daypart added later counts too.
+  // Custom products: every daypart on unless narrowed. All on is saved as none stored, so a daypart
+  // added later counts too.
+  const [servedAt, setServedAt] = useState<ServedStation[]>(() => customServedAt(menuItems, item));
   const daypartOptions = useMemo(() => daypartChoices(menuItems, item), [menuItems, item]);
-  const [dayparts, setDayparts] = useState<Set<string>>(() => {
-    const own = item && !source ? productDayparts(item) : [];
-    return new Set(own.length > 0 ? own : daypartOptions);
-  });
-  const [days, setDays] = useState<Set<number>>(() => new Set(item?.offeredOn ?? WEEK_ORDER));
-  const allDayparts = daypartOptions.every(p => dayparts.has(p));
-  const allDays = days.size === 7;
+  const stationOptions = useMemo(() => stationChoices(menuItems, sourceName), [menuItems, sourceName]);
+  const served = activeEntries(servedAt);
+  const servedDayparts = daypartOptions.filter(d => served.some(e => e.daypart === d));
+  const allDayparts = servedDayparts.length === daypartOptions.length;
+  const servedDays = WEEK_ORDER.filter(d => served.some(e => e.days.includes(d)));
+  // Label pages it's on, this week and next
+  const [labelRows, setLabelRows] = useState<LabelRow[]>([]);
+  useEffect(() => {
+    if (!item || source || !loadSchedule) return;
+    let cancelled = false;
+    Promise.all([loadSchedule(item.mrn, 0), loadSchedule(item.mrn, 1)])
+      .then(weeks => { if (!cancelled) setLabelRows(weeks.flat()); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [item, loadSchedule]); // eslint-disable-line react-hooks/exhaustive-deps
   const [icons, setIcons] = useState<Set<string>>(new Set(item?.iconImages?.map(i => i.name) ?? []));
   const [allergens, setAllergens] = useState<Set<string>>(new Set(splitAllergens(item?.allergens)));
   const [nutrition, setNutrition] = useState<Record<NutrientKey, string>>(() => ({
@@ -117,8 +141,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
     menuItems.forEach(i => i.iconImages?.forEach(icon => { if (!byName.has(icon.name)) byName.set(icon.name, icon); }));
     return [...byName.values()].sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
   }, [menuItems]);
-  const noDaypart = !source && dayparts.size === 0;
-  const noDays = !source && days.size === 0;
   const ingredientOptions = useMemo(() => {
     const byKey = new Map<string, string>();
     menuItems.forEach(i => parseIngredients(i.ingredients).forEach(g => { if (!byKey.has(g.toLowerCase())) byKey.set(g.toLowerCase(), g); }));
@@ -149,15 +171,18 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       fat: nutrient(nutrition.fat, 'g'), sugar: nutrient(nutrition.sugar, 'g'),
     },
     // A source product's come from its schedule (view only), so they're never a change here
-    ...(source ? {} : { dayparts: [...dayparts] }),
+    ...(source ? {} : { dayparts: servedDayparts }),
   };
   // What the page opened with: Save stays off until something changes (see "Saving changes")
-  const [initial] = useState(() => ({ values: current, displayName, days }));
+  const [initial] = useState(() => ({ values: current, displayName, servedAt }));
   const changedFields = item
     ? PRODUCT_FIELDS.filter(f => !sameValue(f, current[f] as never, initial.values[f] as never))
     : [];
-  const daysChanged = !!item && WEEK_ORDER.some(d => days.has(d) !== initial.days.has(d));
-  const changeCount = changedFields.length + (daysChanged ? 1 : 0) + (item && displayName.trim() !== initial.displayName.trim() ? 1 : 0);
+  // One change per station touched
+  const servedChanged = item && !source
+    ? servedAt.filter(st => JSON.stringify(st) !== JSON.stringify(initial.servedAt.find(o => o.key === st.key))).length : 0;
+  const productChanges = changedFields.filter(f => source || f !== 'dayparts').length + servedChanged + (item && displayName.trim() !== initial.displayName.trim() ? 1 : 0);
+  const changeCount = productChanges + Object.keys(variantLocals).length;
   const discardChanges = () => {
     const v = initial.values;
     setName(v.name ?? '');
@@ -174,8 +199,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       fat: v.nutrition?.fat?.value === '0' ? '' : v.nutrition?.fat?.value ?? '',
       sugar: v.nutrition?.sugar?.value === '0' ? '' : v.nutrition?.sugar?.value ?? '',
     });
-    if (!source) setDayparts(new Set(v.dayparts ?? []));
-    setDays(initial.days);
+    setServedAt(initial.servedAt);
+    setVariantLocals({});
     setTriedSave(false);
     setError(null);
   };
@@ -198,6 +223,40 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
   };
   const isLocal = (field: ProductField) => !!source && !sameValue(field, current[field] as never, source[field] as never);
   const localFields = PRODUCT_FIELDS.filter(isLocal);
+  // The product as it is on this page, saved or not: what its stations show and inherit
+  const itemNow = item && {
+    ...item, name, price: price || '0.00', enticingDescription: description || undefined, description: description || undefined, localFields,
+    variants: item.variants?.map(v => (variantLocals[v.key] ? { ...v, local: variantLocals[v.key] } : v)),
+  } as MenuItem;
+  const variantToEdit = itemNow?.variants?.find(v => v.key === editingVariant);
+  const setVariantLocal = (key: string, local: Partial<Record<VariantField, string>>) => setVariantLocals(prev => {
+    const { [key]: _was, ...rest } = prev;
+    const saved = item?.variants?.find(v => v.key === key)?.local ?? {};
+    const same = (['name', 'price', 'portion', 'description'] as const).every(f => saved[f] === local[f]);
+    return same ? rest : { ...rest, [key]: local };
+  });
+  // One price everywhere is edited in Basics. Different ones are edited only where they're served
+  const servedPrices = [...new Set((source
+    ? variantRows(itemNow ?? ({ variants: [] } as unknown as MenuItem)).map(row => row.price)
+    : servedAt.filter(s => !s.removed).flatMap(s => s.entries.filter(e => e.on).map(e => e.local.price ?? s.local.price ?? price))
+  ).map(money))];
+  const pricesDiffer = servedPrices.length > 1;
+  const commonPrice = servedPrices.length === 1 && servedPrices[0] !== money(price) ? servedPrices[0].slice(1) : price;
+  const byAmount = [...servedPrices].sort((a, b) => parseFloat(a.slice(1)) - parseFloat(b.slice(1)));
+  const setPriceEverywhere = (value: string) => {
+    setPrice(value);
+    for (const v of itemNow?.variants ?? []) {
+      if (v.local?.price === undefined) continue;
+      const { price: _own, ...rest } = v.local;
+      setVariantLocal(v.key, rest);
+    }
+    if (!source) {
+      const strip = ({ price: _own, ...rest }: ServedStation['local']) => rest;
+      setServedAt(prev => prev.map(s => ({ ...s, local: strip(s.local), entries: s.entries.map(e => ({ ...e, local: strip(e.local) })) })));
+    }
+  };
+  // How many stations or sections share the values in Basics
+  const servedCount = source ? new Set((item?.variants ?? []).map(v => v.station)).size : servedAt.filter(s => !s.removed).length;
   // "Local" plus a way back to the source's value, on fields that differ from the source
   const localMark = (field: ProductField) => isLocal(field) ? (
     <span className="inline-flex items-center gap-1.5 ml-2 text-xs font-normal">
@@ -215,12 +274,19 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
 
   const handleSave = async () => {
     setTriedSave(true);
-    if (nameMissing || noDaypart || noDays || (item && changeCount === 0)) return;
+    if (nameMissing || (item && changeCount === 0)) return;
     setSaving(true);
     setError(null);
     const cal = calories.trim() || '0';
     try {
-      await onSave({
+      // Stations first: saving the product closes the page. One that's saved isn't sent again on a retry
+      for (const v of item?.variants ?? []) {
+        if (!variantLocals[v.key] || !onSaveVariant) continue;
+        await onSaveVariant(v, variantLocals[v.key]);
+        setVariantLocals(({ [v.key]: _saved, ...rest }) => rest);
+      }
+      if (item && productChanges === 0) { onCancel(); return; }
+      const saved = await onSave({
         name,
         displayName: displayName.trim() || null,
         price: price.trim() ? parseFloat(price).toFixed(2) : '0.00',
@@ -230,8 +296,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
         enticingDescription: !description ? null : item?.enticingDescription ? description : null,
         ingredients: ingredients.join(', '),
         ...(source ? {} : {
-          dayparts: allDayparts ? [] : sortDayparts(dayparts),
-          activeDays: allDays ? [] : WEEK_ORDER.filter(d => days.has(d)),
+          dayparts: allDayparts ? [] : sortDayparts(servedDayparts),
+          activeDays: servedDays.length === 7 ? [] : servedDays,
         }),
         icons: iconOptions.filter(i => icons.has(i.name)),
         allergens: [...allergens].join(', '),
@@ -243,6 +309,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
           sugar: nutrient(nutrition.sugar, 'g'),
         },
       });
+      const mrn = saved?.mrn ?? item?.mrn;
+      if (!source && mrn) rememberServedAt(mrn, servedAt);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
       setSaving(false);
@@ -252,10 +320,9 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
   // Sections, in page order; the nav is built from the same list
   const sections: { id: SectionId; label: string; icon: ElementType }[] = [
     { id: 'basics', label: 'Basics', icon: Package },
-    { id: 'dayparts', label: source ? 'Dayparts' : 'Dayparts & days', icon: Clock },
+    { id: 'dayparts', label: 'Served at', icon: Layers },
     ...(item ? [
       { id: 'images' as const, label: 'Images', icon: ImageIcon },
-      { id: 'variants' as const, label: 'Served at', icon: Layers },
     ] : []),
     { id: 'ingredients', label: 'Ingredients', icon: ListChecks },
     { id: 'dietary', label: 'Dietary and nutrition', icon: Leaf },
@@ -290,9 +357,19 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
     setActiveSection(current);
   };
 
+  // Opened for one station or section: start there
+  useEffect(() => {
+    const container = scrollRef.current;
+    const el = servedKey != null && container?.querySelector<HTMLElement>('[data-section="dayparts"]');
+    if (!container || !el) return;
+    container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
+    setActiveSection('dayparts');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const sourceId = item ? linkedSourceId(item) : null;
 
   return (
+    <>
     <div
       className="fixed inset-x-0 top-16 bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-300"
       role="dialog"
@@ -368,8 +445,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
       <div className="flex-1 min-h-0 flex">
         {/* Section bookmarks */}
         <aside className="hidden lg:block w-56 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto scrollbar-thin">
-          <nav aria-label="Sections" className="p-3">
-            <div className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Sections</div>
+          <nav aria-label="On this page" className="p-3">
+            <div className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">On this page</div>
             <div className="space-y-0.5">
               {sections.map(({ id, label, icon: Icon }) => {
                 const active = id === activeSection;
@@ -401,6 +478,11 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
             onSubmit={e => { e.preventDefault(); handleSave(); }}
           >
             <Card id="basics" icon={Package} title="Basics">
+              {servedCount > 1 && (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {source ? 'Changes here apply to' : 'Used at'} {servedCount === 2 ? 'both' : `all ${servedCount}`} {source ? 'stations, unless one has a Local value' : 'sections, unless one has its own'}.
+                </p>
+              )}
               <div className="space-y-1.5">
                 <div className="flex items-center"><Label htmlFor="product-name">Name</Label>{localMark('name')}</div>
                 <Input
@@ -427,11 +509,23 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <div className="flex items-center"><Label htmlFor="product-price">Price</Label>{localMark('price')}</div>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
-                    <Input id="product-price" value={price} onChange={e => setPrice(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0.00" className="pl-6 tabular-nums" />
-                  </div>
+                  <div className="flex items-center"><Label htmlFor={pricesDiffer ? undefined : 'product-price'}>Price</Label>{!pricesDiffer && localMark('price')}</div>
+                  {pricesDiffer ? (
+                    <>
+                      <p id="product-prices" className="h-9 flex items-center text-sm tabular-nums text-gray-900 dark:text-white">
+                        {byAmount[0]} – {byAmount[byAmount.length - 1]}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Differs by {servedCount > 1 ? (source ? 'station' : 'section') : 'daypart'}.{' '}
+                        <button type="button" onClick={() => jumpTo('dayparts')} className="text-sky-700 dark:text-sky-400 hover:underline">Change it in Served at</button>
+                      </p>
+                    </>
+                  ) : (
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
+                      <Input id="product-price" value={commonPrice} onChange={e => setPriceEverywhere(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0.00" className="pl-6 tabular-nums" />
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex items-center"><Label htmlFor="product-calories">Calories</Label>{localMark('calories')}</div>
@@ -444,53 +538,35 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
               </div>
             </Card>
 
-            {/* A source product's dayparts come from the source's schedule (view only, spec D72). A
-                custom product sets its own dayparts and days: where it's offered, not its schedule (D128) */}
-            <Card id="dayparts" icon={Clock} title={source ? 'Dayparts' : 'Dayparts & days'}>
+            {/* A source product's stations, dayparts and days come from the source's schedule (view only,
+                spec D72); its values there can be changed. A custom product's are all made here (D129) */}
+            <Card id="dayparts" icon={Layers} title="Served at" aside={source ? undefined : <MockupTag />}>
               {!source ? (<>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Dayparts">
-                  {/* Ticks every daypart (or clears them all); not a daypart of its own */}
-                  <button type="button" aria-pressed={allDayparts} onClick={() => setDayparts(new Set(allDayparts ? [] : daypartOptions))} className={chipClass(allDayparts)}>
-                    All
-                  </button>
-                  {daypartOptions.map(p => (
-                    <button key={p} type="button" aria-pressed={dayparts.has(p)} onClick={() => setDayparts(toggle(dayparts, p))} className={chipClass(dayparts.has(p), daypartColor(p).chip)}>
-                      {p}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Days">
-                  <button type="button" aria-pressed={allDays} onClick={() => setDays(new Set(allDays ? [] : WEEK_ORDER))} className={chipClass(allDays)}>
-                    All
-                  </button>
-                  {WEEK_ORDER.map(d => (
-                    <button key={d} type="button" aria-pressed={days.has(d)} onClick={() => setDays(toggle(days, d))} className={chipClass(days.has(d))}>
-                      {DAY_ABBR[d]}
-                    </button>
-                  ))}
-                </div>
-                {noDaypart || noDays ? (
-                  <p className={`text-xs ${triedSave ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                    Pick at least one {noDaypart ? 'daypart' : 'day'}
-                  </p>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  Only the dayparts and days it's offered are saved for good. Sections, and any name, price,
+                  description or different days set here, last until you refresh. Removing one doesn't take it off labels.
+                </p>
+                <ServedAtEditor
+                  stations={servedAt}
+                  onChange={setServedAt}
+                  product={{ name, price, description }}
+                  labels={labelRows}
+                  choices={stationOptions}
+                  dayparts={daypartOptions}
+                  highlight={servedKey}
+                />
+              </>) : (<>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  From {sourceName}'s schedule. Each one can have its own name, price, portion and description;
+                  everything else comes from the product. Changes elsewhere on this page apply to all of them.
+                </p>
+                {item?.variants?.length ? (
+                  <VariantList rows={variantRows(itemNow!)} value={servedKey} onEdit={onSaveVariant ? setEditingVariant : undefined} />
                 ) : (
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Where it's offered when you add items to a label. Labels it's already on don't change.
+                  <p className="text-sm text-gray-700 dark:text-gray-300">
+                    {source.dayparts.length ? sortDayparts(source.dayparts).join(', ') : 'Every daypart'}, on the days {sourceName} offers it
                   </p>
                 )}
-              </>) : (<>
-                <div className="flex flex-wrap gap-1.5" aria-label="Dayparts">
-                  {sortDayparts(source.dayparts).map(p => (
-                    <span key={p} className={`h-9 px-3 inline-flex items-center rounded-full border text-sm font-medium ${daypartColor(p).chip}`}>
-                      {p}
-                    </span>
-                  ))}
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {source.dayparts.length === 0
-                    ? `Every daypart, on the days ${sourceName} offers it.`
-                    : `From ${sourceName}'s schedule: offered at these dayparts on the days it serves them.`}
-                </p>
               </>)}
             </Card>
 
@@ -500,14 +576,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
                   <p className="text-sm text-gray-500 dark:text-gray-400">
                     Photos of the product: a main image, more images, and one per variation where it looks different.
                   </p>
-                </Card>
-                <Card id="variants" icon={Layers} title="Served at">
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-                    Each meal station and daypart that serves this recipe. Each one can have its own name,
-                    price, portion and description (in the product: Edit, then Edit for that station);
-                    everything else comes from the recipe. Changes here apply to every station.
-                  </p>
-                  {item ? <VariantList item={item} /> : <p className="text-sm text-gray-500 dark:text-gray-400">A new product isn't served at a meal station.</p>}
                 </Card>
               </>
             )}
@@ -621,6 +689,16 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, on
         </div>
       </div>
     </div>
+    {itemNow && variantToEdit && (
+      <VariantEditPage
+        key={variantToEdit.key}
+        item={itemNow}
+        variant={variantToEdit}
+        onCancel={() => setEditingVariant(null)}
+        onDone={local => { setVariantLocal(variantToEdit.key, local); setEditingVariant(null); }}
+      />
+    )}
+    </>
   );
 }
 
@@ -641,6 +719,16 @@ function Card({ id, icon: Icon, title, aside, children }: {
       </h3>
       {children}
     </section>
+  );
+}
+
+function MockupTag() {
+  return (
+    <span
+      className="text-[11px] font-medium px-2 py-0.5 rounded-full border bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+    >
+      Mockup
+    </span>
   );
 }
 
