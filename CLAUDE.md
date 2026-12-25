@@ -433,11 +433,17 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   `set_custom_product_days`; all ticked is stored as none). They say where it's **offered** and which
   days an Every day add starts on. Placing it is still its schedule: changing them never changes a
   label it's already on (days are `offeredOn`, kept apart from `activeDays`).
-  **Sections (2026-12-24, spec D129–D135, partly a mockup):** a custom product's Served at has one row per
+  **Sections (2026-12-25, spec D129–D135):** a custom product's Served at has one row per
   section (**Any section** to start), with its dayparts inside, each with its own days, name, price and
   description (`ServedAtEditor.tsx`). Say "section" for custom products and "meal station" for the
-  source's. Only the dayparts and days in use are stored; the rest lasts until a refresh, and the card
-  says so. **Stations** on cards are never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
+  source's. They're stored in `custom_served_at` (`src/lib/servedAt.ts`); no row = only the plain Any
+  section. `product_dayparts` and the days still hold every one used by any section.
+  **On labels** a section is a variant like a source station (`sectionVariants()`), kept in
+  `device_schedule_items.variant` as section + daypart. Adding uses the section picked in the product
+  sheet or the Station filter, else Any section, else the only one there; otherwise it asks. An item with
+  none stored, or whose section is gone, uses Any section's values, then the product's
+  (`onPageAs()`, `findVariant()`). Auto Fill skips custom products. **Not built:** taking the product off
+  labels when its section or daypart is removed (D131); the page says so. **Stations** on cards are never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
   `src/lib/weekSchedule.ts`; a label's station is its placement). Any product with no daypart is
   offered at all of them and shows "Every daypart" (`productDayparts()` / `ALL_DAYPARTS` in
   `src/lib/stations.ts`) — not the "All Day" daypart.

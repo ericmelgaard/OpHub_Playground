@@ -1,4 +1,5 @@
 import { Device, DevicePage, DeviceWeekSchedule, MenuItem } from '../types';
+import { onPageAs } from './variants';
 import { ShownOnDay, WEEK_DAYS } from './scheduleCoverage';
 
 // What one page (daypart) of a label shows on the picked day, worked out from the week's
@@ -47,7 +48,11 @@ export function summarizePages(
         const shows = day === 'every-day'
           ? WEEK_DAYS.every(d => showsOn(r.menuItemMrn, d))
           : showsOn(r.menuItemMrn, day);
-        if (shows) items.push({ mrn: r.menuItemMrn, name: r.menuItemName, price: r.menuItemPrice, item: product(r.menuItemMrn) });
+        const item = product(r.menuItemMrn);
+        if (shows) {
+          // As it is on this page: its station's or section's name and price
+          items.push({ mrn: r.menuItemMrn, name: r.menuItemName, price: r.menuItemPrice, item: item && onPageAs(item, page.daypart, r.variant) });
+        }
       }
     }
     const capacity = page.displayCapacity;

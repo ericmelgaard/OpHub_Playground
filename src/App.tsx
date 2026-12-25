@@ -53,7 +53,7 @@ import { DEFAULT_SITE_SETTINGS, SITE_ID, SiteSettings, SiteSettingsContext } fro
 import { SiteSettingsPage } from './components/SiteSettingsPage';
 import { GuideSpotlight, showGuideSpot } from './components/GuideSpotlight';
 import type { GuideShowMe } from './lib/userGuide';
-import { findVariant } from './lib/variants';
+import { customAddDaypart, findVariant, pickVariant } from './lib/variants';
 
 // Each label item replaced by the current product with the same id (or MRN), when there is one
 function withCurrentProducts(devices: Device[], menuItems: MenuItem[]): Device[] {
@@ -750,7 +750,7 @@ function App() {
     const target = deviceWeekContext && { isDefault: deviceWeekContext.isDefault, weekStart: deviceWeekContext.weekStart };
     const daypart = device.pages.find(p => p.id === pageId)?.daypart;
     if (!target || !daypart) return;
-    const station = item.variants?.find(v => v.stationId === variant.stationId && v.mealPeriodId === variant.mealPeriodId)?.station;
+    const station = findVariant(item, variant)?.station;
     queueChange(device.id, {
       summary: `${item.name.trim()}: ${station ?? 'station picked'}`,
       daypart,
@@ -1219,9 +1219,14 @@ function App() {
         }
         // On another daypart's page (a label's only page), it follows the picked daypart's days
         const toAdd = { ...item, followsDaypart: fit.daypart !== daypart ? daypart : item.followsDaypart };
+        // A custom product: the section picked in its sheet, else the one adding it on the page uses
+        if (item.servedAt) {
+          const pick = pickVariant(item, customAddDaypart(item, fit.daypart, daypart), item.variant?.section !== undefined ? new Set([item.variant.section]) : undefined);
+          toAdd.variant = pick.kind === 'inferred' ? pick.variant : null;
+        }
         // A custom product added for Every day starts on the days it's offered
         const custom = isCustomItem(item);
-        const addDays = custom && labelDay === 'every-day' ? days.filter(d => customOfferedOn(item, d)) : days;
+        const addDays = custom && labelDay === 'every-day' ? days.filter(d => customOfferedOn(toAdd, d, fit.daypart)) : days;
         await api.addScheduleItems(target, device.id, fit.daypart, [toAdd], addDays, custom ? addDays : []);
         if (placement === 'top') {
           // The page's whole order (every day), with the new item first
@@ -1763,6 +1768,10 @@ function App() {
             onAddItems={queueAddItems}
             onSetItemVariant={queueSetVariant}
             initialFilters={(() => {
+              // A section picked in a custom product's sheet: used in any daypart
+              if (labelFromPicker && selectedItem?.variant?.section !== undefined) {
+                return { mrn: selectedItem.mrn, station: '', daypart: '', section: selectedItem.variant.section };
+              }
               const v = labelFromPicker && selectedItem?.variant ? findVariant(selectedItem, selectedItem.variant) : undefined;
               return v ? { mrn: selectedItem!.mrn, station: v.station, daypart: v.daypart } : null;
             })()}

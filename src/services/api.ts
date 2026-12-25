@@ -1,4 +1,5 @@
 import { MenuItem, Device, Concept, Company, Store, Brand, DeviceGroup, DeviceWeekSchedule, DeviceScheduleItem, ScheduledState, DaySetting, ProductValues, PlacedVariant, ProductVariant, VariantField } from '../types';
+import { ServedStation, daypartChoices, sectionVariants, sectionsToStore, withDayparts } from '../lib/servedAt';
 import { applyLocalValues } from '../lib/productValues';
 import { mockDevices, mockPlacements } from './mockData';
 import { supabase } from '../lib/supabase';
@@ -204,6 +205,8 @@ export interface ProductInput {
   dayparts?: string[];
   // Weekdays the product is offered (0 = Sunday); empty = every day, omit to leave as they are
   activeDays?: number[];
+  // A custom product's sections; dayparts and activeDays above hold every one used by any of them
+  servedAt?: ServedStation[];
 }
 
 async function findLookupId(table: 'meal_periods' | 'stations', name?: string) {
@@ -231,6 +234,19 @@ async function saveDayparts(mrn: string, dayparts: string[]) {
     ? await supabase.from('product_dayparts').upsert({ mrn, dayparts, updated_at: new Date().toISOString() })
     : await supabase.from('product_dayparts').delete().eq('mrn', mrn);
   if (error) throw new Error(`Saved, but the dayparts didn't save: ${error.message}`);
+}
+
+// No row = only the plain Any section
+async function saveSections(mrn: string, sections: ServedStation[]) {
+  const store = sectionsToStore(sections);
+  const { error } = store
+    ? await supabase.from('custom_served_at').upsert({ mrn, sections: store, updated_at: new Date().toISOString() })
+    : await supabase.from('custom_served_at').delete().eq('mrn', mrn);
+  if (!error) return;
+  const missing = /relation|does not exist|schema cache/i.test(error.message);
+  // Nothing to clear when the table isn't there yet
+  if (missing && !store) return;
+  throw new Error(`Saved, but the sections didn't save: ${missing ? 'apply the "custom served at" migration in Supabase.' : error.message}`);
 }
 
 async function setCustomDays(mrn: string, days: number[]) {
@@ -337,7 +353,7 @@ export const api = {
     }
 
     // Fetch meal periods and stations in parallel for name lookups
-    const [mpResult, stResult, avResult, dnResult, dpResult, lvResult, variantRows, vlvResult] = await Promise.all([
+    const [mpResult, stResult, avResult, dnResult, dpResult, lvResult, variantRows, vlvResult, csResult] = await Promise.all([
       supabase.from('meal_periods').select('id, name'),
       supabase.from('stations').select('id, name'),
       (async () => {
@@ -373,6 +389,8 @@ export const api = {
       })(),
       // Variants' local values; missing until its migration runs
       supabase.from('variant_local_values').select('product_key, station_id, meal_period_id, local_values'),
+      // Custom products' sections; missing until its migration runs
+      supabase.from('custom_served_at').select('mrn, sections'),
     ]);
     const variantLocal = new Map<string, Partial<Record<VariantField, string>>>(
       (vlvResult.data || []).map((d: any) => [`${d.product_key}|${d.station_id}|${d.meal_period_id}`, d.local_values || {}]));
@@ -526,6 +544,17 @@ export const api = {
         occurrenceCount: item.occurrence_count || 1,
       };
     });
+    // Custom products' sections, as the variants labels use
+    const sections = new Map<string, ServedStation[]>((csResult.data || []).map((d: any) => [d.mrn, d.sections || []]));
+    if (sections.size > 0) {
+      const dayparts = daypartChoices(items);
+      for (const item of items) {
+        const stored = sections.get(item.mrn);
+        if (!stored?.length) continue;
+        item.servedAt = withDayparts(stored, dayparts);
+        item.variants = sectionVariants(item, item.servedAt);
+      }
+    }
     // Linked products: local values over the source's (custom products are edited in place)
     const products = items.map(i => (String(i.mrn).startsWith('CUSTOM-') ? i : applyLocalValues(i, localValues.get(i.mrn))));
     // Demo only: a few products made "no longer on the menu" (src/services/demoMenuData.ts)
@@ -579,6 +608,7 @@ export const api = {
     if (data.activeDays) await setCustomDays(`CUSTOM-${-id}`, data.activeDays);
     if (data.displayName?.trim()) await saveDisplayName(`CUSTOM-${-id}`, data.displayName);
     if (data.dayparts?.length) await saveDayparts(`CUSTOM-${-id}`, data.dayparts);
+    if (data.servedAt) await saveSections(`CUSTOM-${-id}`, data.servedAt);
     return id;
   },
 
@@ -617,6 +647,7 @@ export const api = {
     if (data.activeDays) await setCustomDays(mrn, data.activeDays);
     if (data.displayName !== undefined) await saveDisplayName(mrn, data.displayName);
     if (data.dayparts !== undefined) await saveDayparts(mrn, data.dayparts);
+    if (data.servedAt) await saveSections(mrn, data.servedAt);
   },
 
   // Devices

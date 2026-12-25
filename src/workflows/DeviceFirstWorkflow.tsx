@@ -44,7 +44,7 @@ interface DeviceFirstWorkflowProps {
   // Sets which variant an item on a page stands for (a pending change)
   onSetItemVariant?: (device: Device, pageId: string, item: MenuItem, variant: PlacedVariant, followsDaypart: string | null) => void;
   // Opened from a product's sheet: Available Items starts filtered to its station and daypart
-  initialFilters?: { mrn: string; station: string; daypart: string } | null;
+  initialFilters?: { mrn: string; station: string; daypart: string; section?: string } | null;
   onRemoveItem: (itemId: number, deviceId: string, pageId: string) => void;
   onReorderItems: (deviceId: string, pageId: string, itemOrder: number[]) => void;
   onClose: () => void;

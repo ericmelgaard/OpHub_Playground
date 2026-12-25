@@ -1,4 +1,5 @@
 import { Device, MenuItem, DeviceWeekSchedule, PlacedVariant } from '../types';
+import { onPageAs } from './variants';
 import type { LabelDayOverrides } from './labelDisplay';
 
 // Builds a device whose page items reflect a resolved week schedule.
@@ -41,9 +42,7 @@ export function projectScheduleOntoDevice(
       const copy: MenuItem = JSON.parse(JSON.stringify(i));
       const f = follows.get(`${page.daypart}|${i.mrn}`);
       if (f) copy.followsDaypart = f;
-      const v = variants.get(`${page.daypart}|${i.mrn}`);
-      if (v) copy.variant = v;
-      return copy;
+      return onPageAs(copy, page.daypart, variants.get(`${page.daypart}|${i.mrn}`));
     });
     page.itemOrder = items.map(i => i.id);
     for (const i of items) usedItems.set(i.id, i);

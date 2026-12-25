@@ -16,6 +16,7 @@ import { filterLabels } from '../lib/labelFilter';
 import { deviceName } from '../lib/deviceName';
 import { DAY_NAMES } from '../lib/availability';
 import { showSaveNotice, usePendingStore } from '../lib/pendingChanges';
+import { findVariant } from '../lib/variants';
 import { BatchFit, BatchPlacement, batchFit, canTake } from '../lib/batchAdd';
 import { BatchConfirmPanel, BatchLabelList, BatchResult, BatchResultPanel, BatchSelectBar } from './BatchAdd';
 
@@ -63,7 +64,7 @@ export function LabelPickerSheet({
   const dayparts = orderedDayparts(devices);
   // Start on the product's first daypart that labels have; products for all dayparts keep the current one
   // A variant picked in the product sheet decides the daypart; else the product's first one labels have
-  const variantDaypart = item?.variant ? item.variants?.find(v => v.stationId === item.variant!.stationId && v.mealPeriodId === item.variant!.mealPeriodId)?.daypart : undefined;
+  const variantDaypart = item?.variant ? findVariant(item, item.variant)?.daypart : undefined;
   const startDaypart = (variantDaypart && dayparts.includes(variantDaypart) ? variantDaypart : undefined)
     || (item && productDayparts(item).find(p => dayparts.includes(p)))
     || (dayparts.includes(initialDaypart) ? initialDaypart : dayparts[0] ?? initialDaypart);

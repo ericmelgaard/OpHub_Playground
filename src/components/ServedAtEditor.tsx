@@ -7,82 +7,41 @@ import type { MenuItem } from '../types';
 import { DAY_ABBR } from '../lib/availability';
 import { daypartColor } from '../lib/daypartColors';
 import { stationKey } from '../lib/stations';
+import { ANY_SECTION as ANY, newStation, type ServedEntry, type ServedField, type ServedStation, type ServedValues } from '../lib/servedAt';
 import { WEEK_ORDER } from '../lib/weekSchedule';
 import { DayLetters, FromTag, VariantList, money, type ServedRow } from './ProductVariants';
 import { RichText } from './RichText';
 import { RichTextEditor } from './RichTextEditor';
 
 // A custom product's Served at, one per section with its dayparts inside (menu platform spec 2.16,
-// D129–D135). The list looks like a source product's; changes are made in its window.
-// Partly a MOCKUP: only which dayparts and days it's offered on are stored. Sections, and each
-// daypart's own days and values, last until the page is refreshed, and labels aren't changed.
+// D129–D135; the data and its rules are in lib/servedAt.ts). The list looks like a source product's;
+// changes are made in its window. Removing a section or daypart doesn't change labels yet (D131).
 
-export type ServedField = 'name' | 'price' | 'description';
-type Values = Partial<Record<ServedField, string>>;
-
-export interface ServedEntry {
-  daypart: string;
-  // Off = removed; its days and values are kept for when it's ticked again
-  on: boolean;
-  days: number[];
-  // Only what differs from the station (or the product)
-  local: Values;
-  // Unticked while on labels: what happens there on Save
-  onLabels?: 'remove' | 'keep';
-}
-
-export interface ServedStation {
-  // stationKey(name), or '' for Any section
-  key: string;
-  name: string;
-  // The section's own values, for all its dayparts
-  local: Values;
-  entries: ServedEntry[];
-  // Removed: shown until Save, then kept out of sight for when it's added again
-  removed?: 'pending' | 'saved';
-  onLabels?: 'remove' | 'keep';
-}
+type Values = ServedValues;
 
 // source: whose meal station it is; none = Any section, or one made here
 export interface StationChoice { key: string; name: string; dayparts: string[]; source?: string }
 export interface LabelRow { label: string; station?: string; daypart: string }
 
-// People see "section": it covers a place (Outdoor) and a part of the menu (Sides). Only the source's
-// own are called meal stations.
-const ANY = 'Any section';
-
-export const newStation = (name: string | null, dayparts: string[], on: (d: string) => boolean = () => true, days: number[] = WEEK_ORDER): ServedStation => ({
-  key: name ? stationKey(name) : '',
-  name: name ?? ANY,
-  local: {},
-  entries: dayparts.map(d => ({ daypart: d, on: on(d), days: [...days], local: {} })),
-});
-
-// The source's stations with the dayparts each serves, by name
+// The store's sections: the source's stations with the dayparts each serves, then those made here for
+// other products, by name
 export function stationChoices(menuItems: MenuItem[], source: string): StationChoice[] {
   const byKey = new Map<string, StationChoice>();
+  const made = new Map<string, StationChoice>();
+  for (const s of menuItems.flatMap(i => i.servedAt ?? [])) {
+    if (s.key && !s.removed) made.set(s.key, { key: s.key, name: s.name, dayparts: [] });
+  }
   for (const v of menuItems.flatMap(i => i.variants ?? [])) {
+    if (v.section !== undefined) continue;
     const key = stationKey(v.station);
     if (!key) continue;
     const c = byKey.get(key) ?? { key, name: v.station.trim(), dayparts: [], source };
     if (!c.dayparts.includes(v.daypart)) c.dayparts.push(v.daypart);
     byKey.set(key, c);
   }
-  return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const byName = (a: StationChoice, b: StationChoice) => a.name.localeCompare(b.name);
+  return [...[...made.values()].filter(c => !byKey.has(c.key)).sort(byName), ...[...byKey.values()].sort(byName)];
 }
-
-// Kept until the page is refreshed; only the dayparts and days in use are stored
-const memory = new Map<string, ServedStation[]>();
-export const rememberServedAt = (mrn: string, stations: ServedStation[]) => memory.set(mrn, stations.map(s => ({
-  ...s,
-  removed: s.removed ? 'saved' : undefined,
-  onLabels: undefined,
-  entries: s.entries.map(e => ({ ...e, onLabels: undefined })),
-})));
-export const rememberedServedAt = (mrn: string) => memory.get(mrn);
-
-export const activeEntries = (stations: ServedStation[]) =>
-  stations.filter(s => !s.removed).flatMap(s => s.entries.filter(e => e.on));
 
 const plural = (n: number) => `${n} ${n === 1 ? 'label' : 'labels'}`;
 const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every(d => b.includes(d));
@@ -163,7 +122,7 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
 
   // The station a label page uses: the one naming its station, else Any section, else the only one
   const labelsOf = (key: string, daypart?: string) => {
-    const serves = (s: ServedStation, d: string) => s.removed !== 'saved' && s.entries.some(e => e.daypart === d && (e.on || e.onLabels));
+    const serves = (s: ServedStation, d: string) => s.removed !== 'saved' && s.entries.some(e => e.daypart === d && e.on);
     return [...new Set(labels.filter(l => {
       if (daypart && l.daypart !== daypart) return false;
       const fits = stations.filter(s => serves(s, l.daypart));
@@ -184,7 +143,7 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
     const before = stations.find(s => s.key === c.key);
     const known = c.dayparts.some(d => dayparts.includes(d));
     setEditing({
-      station: before ? { ...before, removed: undefined, onLabels: undefined } : newStation(c.key ? c.name : null, dayparts, d => !known || c.dayparts.includes(d)),
+      station: before ? { ...before, removed: undefined } : newStation(c.key ? c.name : null, dayparts, d => !known || c.dayparts.includes(d)),
       isNew: true,
     });
   };
@@ -208,9 +167,9 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
           <div key={s.key} className="flex items-center gap-3 pl-3 pr-1 min-h-[52px] rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-medium text-gray-500 dark:text-gray-400 truncate">{s.name}</span>
-              <span className="block text-xs text-gray-500 dark:text-gray-400">Removed{labelNote(s.onLabels, n)}</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400">Removed{labelNote(n)}</span>
             </span>
-            <Button type="button" variant="ghost" className="h-12 px-4" onClick={() => patch(s.key, { removed: undefined, onLabels: undefined })}>Undo</Button>
+            <Button type="button" variant="ghost" className="h-12 px-4" onClick={() => patch(s.key, { removed: undefined })}>Undo</Button>
           </div>
         );
       })}
@@ -238,15 +197,14 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
           labelsAt={d => editing.isNew ? [] : labelsOf(editing.station.key, d)}
           onCancel={() => setEditing(null)}
           onDone={next => finish(editing.station, next, editing.isNew)}
-          onRemove={onLabels => { patch(editing.station.key, { removed: 'pending', onLabels }); setEditing(null); }}
+          onRemove={() => { patch(editing.station.key, { removed: 'pending' }); setEditing(null); }}
         />
       )}
     </>
   );
 }
 
-const labelNote = (state: 'remove' | 'keep' | undefined, n: number) =>
-  state === 'remove' ? ` · comes off ${plural(n)} when you save` : state === 'keep' ? ` · stays on ${plural(n)}` : '';
+const labelNote = (n: number) => (n ? ` · stays on ${plural(n)}` : '');
 
 const FIELDS = ['name', 'price', 'description'] as const;
 const norm = (f: ServedField, v: string) => f === 'price' ? (v.trim() ? (parseFloat(v) || 0).toFixed(2) : '') : v.trim();
@@ -257,8 +215,8 @@ const fill = (local: Values, inherited: Inherited) =>
 const localOf = (values: Record<ServedField, string>, inherited: Inherited): Values =>
   Object.fromEntries(FIELDS.filter(f => norm(f, values[f]) !== '' && norm(f, values[f]) !== norm(f, inherited(f).value)).map(f => [f, norm(f, values[f])]));
 
-// One station: which one it is, its values, and its dayparts. A daypart's own days and values, choosing
-// the station and what happens on labels each take the window's place and come back to it.
+// One station: which one it is, its values, and its dayparts. A daypart's own days and values, and
+// choosing the station, each take the window's place and come back to it.
 function StationWindow({ station, isNew, product, choices, taken, removable, labelsAt, onCancel, onDone, onRemove }: {
   station: ServedStation;
   isNew?: boolean;
@@ -270,13 +228,15 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
   labelsAt: (daypart?: string) => string[];
   onCancel: () => void;
   onDone: (next: ServedStation) => void;
-  onRemove: (onLabels?: 'remove' | 'keep') => void;
+  onRemove: () => void;
 }) {
   const fromProduct: Inherited = f => ({ value: product[f], from: 'the product' });
   const [which, setWhich] = useState({ key: station.key, name: station.name });
   const [values, setValues] = useState(() => fill(station.local, fromProduct));
   const [entries, setEntries] = useState(station.entries);
-  const [view, setView] = useState<'station' | 'pick' | { edit: string } | { remove: string | null }>('station');
+  const [view, setView] = useState<'station' | 'pick' | { edit: string } >('station');
+  // Dayparts unticked here while on labels (how many)
+  const [unticked, setUnticked] = useState<Record<string, number>>({});
   const local = localOf(values, fromProduct);
   const fromStation: Inherited = f => local[f] !== undefined ? { value: local[f]!, from: which.name } : fromProduct(f);
   const patchEntry = (daypart: string, p: Partial<ServedEntry>) => setEntries(prev => prev.map(e => (e.daypart === daypart ? { ...e, ...p } : e)));
@@ -295,7 +255,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
       </Modal>
     );
   }
-  if (typeof view === 'object' && 'edit' in view) {
+  if (typeof view === 'object') {
     const entry = entries.find(e => e.daypart === view.edit)!;
     return (
       <DaypartView
@@ -307,34 +267,6 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
       />
     );
   }
-  if (typeof view === 'object') {
-    const names = labelsAt(view.remove ?? undefined);
-    const choose = (onLabels: 'remove' | 'keep') => {
-      if (view.remove === null) return onRemove(onLabels);
-      patchEntry(view.remove, { on: false, onLabels });
-      back();
-    };
-    return (
-      <Modal title={`Remove ${view.remove ? `${station.name} · ${view.remove}` : station.name}?`} onClose={back}>
-        <div className="p-4 space-y-3">
-          <p className="text-sm text-gray-700 dark:text-gray-300">It's on {plural(names.length)}{view.remove ? ` at ${view.remove}` : ''}:</p>
-          <ul className={`${panel} max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700/50`}>
-            {names.map(l => <li key={l} className="px-3 py-2 text-sm text-gray-900 dark:text-white">{l}</li>)}
-          </ul>
-        </div>
-        <div className="p-4 pt-0 space-y-2">
-          <Button type="button" className="w-full h-12" onClick={() => choose('remove')}>Remove it there too</Button>
-          <Button type="button" variant="outline" className="w-full h-12" onClick={() => choose('keep')}>
-            Keep it on {names.length === 1 ? 'that label' : 'those labels'}
-          </Button>
-          <p className="text-xs text-center text-gray-500 dark:text-gray-400">
-            Kept, it shows {station.key && taken.includes('') ? "Any section's values" : "the product's own name and price"}.
-          </p>
-        </div>
-      </Modal>
-    );
-  }
-
   const base = fromStation('price').value;
   return (
     <Modal title={isNew ? `Add ${which.name}` : `Edit for ${which.name}`} onClose={onCancel}>
@@ -363,9 +295,8 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
                     disabled={last}
                     title={last ? 'At least one stays. To stop serving it here, remove the section.' : undefined}
                     onClick={() => {
-                      if (!e.on) patchEntry(e.daypart, { on: true, onLabels: undefined });
-                      else if (n) setView({ remove: e.daypart });
-                      else patchEntry(e.daypart, { on: false });
+                      if (e.on && n) setUnticked(prev => ({ ...prev, [e.daypart]: n }));
+                      patchEntry(e.daypart, { on: !e.on });
                     }}
                     className="flex-1 min-w-0 min-h-[60px] pl-3 pr-2 py-2 flex items-center gap-3 text-left disabled:cursor-not-allowed"
                   >
@@ -385,7 +316,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
                             {e.local.name && <span className="truncate">“{e.local.name}”</span>}
                             {n > 0 && <span>On {plural(n)}</span>}
                           </>
-                        ) : `Not served${labelNote(e.onLabels, n)}`}
+                        ) : `Not served${labelNote(unticked[e.daypart] ?? 0)}`}
                       </span>
                     </span>
                   </button>
@@ -413,7 +344,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
             variant="ghost"
             disabled={!removable}
             title={removable ? undefined : 'At least one section stays. Change it, or add another first.'}
-            onClick={() => (labelsAt().length ? setView({ remove: null }) : onRemove())}
+            onClick={onRemove}
             className="h-12 px-4 gap-2"
           >
             <Trash2 className="h-4 w-4" /> Remove

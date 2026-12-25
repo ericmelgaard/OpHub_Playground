@@ -20,6 +20,7 @@ import { ProductDayStrip } from './ProductDays';
 import { labelName, isCustomItem, wandId, linkedSourceId } from '../lib/labelDisplay';
 import { CopyButton } from './CopyButton';
 import { cardPrice, sizeOf } from '../lib/variants';
+import { servedCount } from '../lib/servedAt';
 
 interface MenuItemProps {
   item: MenuItemType;
@@ -373,10 +374,10 @@ function ItemIds({ item }: { item: MenuItemType }) {
         ID {wandId(item)}
         <CopyButton value={wandId(item)} size="xs" />
       </span>
-      {(item.variants?.length ?? 0) > 1 && (
-        <span className="inline-flex items-center gap-1 ml-2 font-normal text-gray-400 dark:text-gray-500" title={item.variants!.map(v => `${v.station} · ${v.daypart}`).join('\n')}>
+      {servedCount(item) > 1 && (
+        <span className="inline-flex items-center gap-1 ml-2 font-normal text-gray-400 dark:text-gray-500" title={item.variants!.filter(v => v.section === undefined || v.daypart !== 'All Day').map(v => `${v.station} · ${v.daypart}`).join('\n')}>
           <Layers className="h-3 w-3 flex-shrink-0" />
-          Served at {item.variants!.length}
+          Served at {servedCount(item)}
         </span>
       )}
       {source && (

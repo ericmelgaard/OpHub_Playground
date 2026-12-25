@@ -1,7 +1,7 @@
 import { DevicePage, MenuItem, ResolvedItem, Substitution, SubstitutionKey } from '../types';
 import { resolveItemsForDay } from './substitutions';
 import { plainText } from './richText';
-import { placedVariantOf, variantDays, variantValues } from './variants';
+import { placedVariantOf, variantDays, variantsIn, variantValues } from './variants';
 import { sortDayparts } from './weekSchedule';
 
 export type DisplayToggleState = 'off' | 'auto' | 'on';
@@ -107,7 +107,7 @@ export const followsSource = (item: MenuItem, pageDaypart: string) =>
 export function isBaseOffered(item: MenuItem, daypart: string, day: number): boolean {
   // An item that names its variant (station + daypart) follows that variant's days
   const variant = placedVariantOf(item);
-  if (variant) {
+  if (variant && !isCustomItem(item)) {
     const own = variantDays(variant);
     if (own.length > 0) return own.includes(day);
   }
@@ -133,8 +133,15 @@ export function isBaseOffered(item: MenuItem, daypart: string, day: number): boo
   return (own ?? days).includes(day);
 }
 
-// Custom products: offered this weekday by their own days (every day unless narrowed)
-export const customOfferedOn = (item: MenuItem, day: number): boolean => !item.offeredOn || item.offeredOn.includes(day);
+// Custom products: offered this weekday by their own days (every day unless narrowed): those of the
+// section it's placed as, else of any section in the daypart, else the product's
+export function customOfferedOn(item: MenuItem, day: number, daypart?: string): boolean {
+  const own = placedVariantOf(item);
+  if (own?.offered) return own.offered.includes(day);
+  const at = daypart ? variantsIn(item, daypart) : [];
+  if (at.length > 0) return at.some(v => v.offered?.includes(day));
+  return !item.offeredOn || item.offeredOn.includes(day);
+}
 
 // Offered on this label that day, after its override
 export function isOfferedOnDay(item: MenuItem, daypart: string, day: number, overrides?: ItemDayOverrides): boolean {

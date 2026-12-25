@@ -1,3 +1,5 @@
+import type { ServedStation } from './lib/servedAt';
+
 // Update RuleAction type to reflect the new action structure
 export interface RuleAction {
   type: 'presentation' | 'replace' | 'components';
@@ -143,8 +145,10 @@ export interface MenuItem {
   source?: ProductValues;
   localFields?: ProductField[];
   // Its variants: each meal station + daypart it's served at (menu platform spec §6).
-  // Custom products have none.
+  // A custom product's come from its sections (servedAt); none while it has only the plain Any section.
   variants?: ProductVariant[];
+  // Custom products only: its sections, when it has more than the plain Any section (lib/servedAt.ts)
+  servedAt?: ServedStation[];
   // Source products are MRN + portion (spec D64). mrn above is the product's key (the MRN, or
   // "MRN|portion" when the MRN comes in several portions); these are what the source sends.
   sourceMrn?: string;
@@ -170,6 +174,10 @@ export interface ProductVariant {
   dates: string[];
   // Values set here for this variant only (variant_local_values); see variantValues()
   local?: Partial<Record<VariantField, string>>;
+  // Custom products: the section it is ('' = Any section) and the days it's offered there. The ids
+  // above are 0; it's matched on section + daypart
+  section?: string;
+  offered?: number[];
 }
 
 // Fields a variant can have a local value for. Portion is how the size is shown there ("slice"),
@@ -182,6 +190,9 @@ export interface PlacedVariant {
   mealPeriodId: number;
   // user: picked; inferred: chosen by logic; review: Auto Fill picked among several, needs a look
   choice: 'user' | 'inferred' | 'review';
+  // Custom products: the section ('' = Any section) and daypart, instead of the ids (0)
+  section?: string;
+  daypart?: string;
 }
 
 // A product's editable values (see src/lib/productValues.ts)
