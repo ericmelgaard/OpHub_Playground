@@ -130,9 +130,6 @@ export function cardPrice(item: MenuItem): string {
   return (parseFloat(v ? variantValues(item, v).price.value : item.price) || 0).toFixed(2);
 }
 
-// How many values a variant has set here
-export const variantLocalCount = (v: ProductVariant) => Object.keys(v.local ?? {}).length;
-
 // Weekdays a variant is served on (from the dates the source served it there), optionally in one week
 export function variantDays(v: ProductVariant, weekStart?: string): number[] {
   let dates = v.dates;

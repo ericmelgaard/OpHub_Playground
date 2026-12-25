@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
-import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, ChevronDown, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers, Package } from 'lucide-react';
+import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers } from 'lucide-react';
 import { Device, MenuItem, ProductVariant, VariantField } from '../types';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { VariantEditPage } from './VariantEditPage';
 import { FIELD_LABELS } from '../lib/productValues';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -18,11 +16,12 @@ import type { ProductInput } from '../services/api';
 import { RichText, LabelName } from './RichText';
 import { RichTextEditor } from './RichTextEditor';
 import { productSource } from '../lib/sources';
-import { ProductEditPage, DietaryIcon, splitAllergens, type ProductScheduleRow } from './ProductEditPage';
+import { ProductEditPage, DietaryIcon, splitAllergens, type ProductScheduleRow, customServedAt } from './ProductEditPage';
+import { ServedAtDetails, servedRows, type ServedStation } from './ServedAtEditor';
 import { deviceName } from '../lib/deviceName';
 import { CopyButton } from './CopyButton';
-import { VariantList, VariantDetails, FromTag, money } from './ProductVariants';
-import { defaultVariant, findVariant, placed, sizeOf, variantDays, variantLocalCount, variantValues } from '../lib/variants';
+import { VariantList, VariantDetails, FromTag, money, variantRows } from './ProductVariants';
+import { defaultVariant, findVariant, placed, sizeOf, variantDays, variantValues } from '../lib/variants';
 
 interface ProductSheetProps {
   // The product being viewed, or null
@@ -57,15 +56,13 @@ interface ProductSheetProps {
 // One product: its details in a right-side sheet. Edit and New product open the full-screen edit page.
 export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, devices, menuItems, onClose, onAddToLabel, onOpenLabel, onOpenProduct, onSave, onSaveDisplayName, onSaveVariant, weekStateOf, loadSchedule }: ProductSheetProps) {
   const [editing, setEditing] = useState(false);
-  // Editing one variant (its key), on its own page
-  const [editingVariant, setEditingVariant] = useState<string | null>(null);
   // The variant picked in the sheet (null = the card's), kept while editing so the sheet comes back to it
   const [viewing, setViewing] = useState<string | null>(null);
   const open = creating || !!item;
   const showForm = creating || editing;
 
   // A different product (or closing) leaves edit mode
-  useEffect(() => { setEditing(false); setEditingVariant(null); setViewing(null); }, [item?.id, creating]);
+  useEffect(() => { setEditing(false); setViewing(null); }, [item?.id, creating]);
 
   useEffect(() => {
     if (!open || showForm) return;
@@ -76,22 +73,6 @@ export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, 
 
   if (!open) return null;
 
-  const variantToEdit = item && editingVariant ? item.variants?.find(v => v.key === editingVariant) : undefined;
-  if (item && variantToEdit && onSaveVariant) {
-    return (
-      <VariantEditPage
-        key={`${item.id}|${variantToEdit.key}`}
-        item={item}
-        variant={variantToEdit}
-        onCancel={() => setEditingVariant(null)}
-        onSave={async local => {
-          await onSaveVariant(item, variantToEdit, local);
-          setEditingVariant(null);
-        }}
-      />
-    );
-  }
-
   // Editing or creating opens a full-screen page, like opening a label
   if (showForm) {
     return (
@@ -101,7 +82,9 @@ export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, 
         menuItems={menuItems}
         weekStateOf={weekStateOf}
         loadSchedule={loadSchedule}
+        servedKey={creating ? null : viewing}
         onCancel={creating ? onClose : () => setEditing(false)}
+        onSaveVariant={item && onSaveVariant ? (v, local) => onSaveVariant(item, v, local) : undefined}
         onSave={async input => {
           const saved = await onSave(input, creating ? null : item);
           setEditing(false);
@@ -118,13 +101,13 @@ export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, 
         {item && (
           <ProductDetails
             item={item}
+            servedAt={productSource(item) ? undefined : customServedAt(menuItems, item)}
             weekOffset={weekOffset}
             labelDays={labelDays}
             labelUse={labelUse}
             devices={devices}
             onClose={onClose}
             onEdit={() => setEditing(true)}
-            onEditVariant={onSaveVariant ? setEditingVariant : undefined}
             viewing={viewing}
             onView={setViewing}
             onAddToLabel={onAddToLabel}
@@ -160,16 +143,16 @@ function SheetHeader({ title, subtitle, onClose, closeLabel = 'Close' }: {
   );
 }
 
-function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClose, onEdit, onEditVariant, viewing, onView: setViewing, onAddToLabel, onOpenLabel, onSaveDisplayName, onOpenSize }: {
+function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devices, onClose, onEdit, viewing, onView: setViewing, onAddToLabel, onOpenLabel, onSaveDisplayName, onOpenSize }: {
   item: MenuItem;
+  // A custom product's stations and dayparts
+  servedAt?: ServedStation[];
   weekOffset: number;
   labelDays?: Set<number>;
   labelUse?: LabelUse;
   devices: Device[];
   onClose: () => void;
   onEdit?: () => void;
-  // Edits one variant (its key)
-  onEditVariant?: (key: string) => void;
   // The variant being viewed (its key); null opens on the one the card stands for
   viewing: string | null;
   onView: (key: string) => void;
@@ -183,6 +166,8 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
   // Always one variant when there are any: the picked one, else the one the card stands for
   const variant = item.variants?.find(v => v.key === viewing) ?? defaultVariant(item) ?? null;
   const hasVariants = (item.variants?.length ?? 0) > 0;
+  // A custom product's: the picked station, else its first
+  const servedStation = servedAt?.find(s => !s.removed && s.key === viewing) ?? servedAt?.find(s => !s.removed);
 
   // Labels showing this product, with the dayparts it's on. Viewing a variant: the labels using it
   // (it's named there, or it's the only one that fits that page's daypart).
@@ -265,7 +250,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
         {/* Which variant you're looking at: preselected on the one the card stands for */}
         {hasVariants && (
           <Section icon={Layers} title={`Served at (${item.variants!.length})`}>
-            <VariantList item={item} value={variant?.key ?? null} onChange={setViewing} weekStart={getWeekStartString(weekOffset)} />
+            <VariantList rows={variantRows(item, getWeekStartString(weekOffset))} value={variant?.key ?? null} onChange={setViewing} />
           </Section>
         )}
 
@@ -293,10 +278,22 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
         ) : (
           <>
             {/* A product with no variants (custom, or not served at a station) */}
+            {servedAt && (
+              <Section icon={Layers} title={`Served at (${servedAt.filter(s => !s.removed).length})`}>
+                <VariantList rows={servedRows(servedAt, item)} value={servedStation?.key ?? null} onChange={setViewing} />
+              </Section>
+            )}
+            {servedStation && (
+              <Section icon={Layers} title={servedStation.name}>
+                <ServedAtDetails station={servedStation} product={{ name: item.name, price: item.price, description: description ?? '' }} />
+              </Section>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 px-3 py-2.5">
-                <div className="text-xs text-gray-500 dark:text-gray-400">Price</div>
-                <div className="text-lg font-semibold text-sky-700 dark:text-sky-400 tabular-nums">${parseFloat(item.price || '0').toFixed(2)}</div>
+                <div className="flex items-center text-xs text-gray-500 dark:text-gray-400">
+                  Price{servedStation?.local.price && <FromTag from="variant" />}
+                </div>
+                <div className="text-lg font-semibold text-sky-700 dark:text-sky-400 tabular-nums">{money(servedStation?.local.price ?? item.price)}</div>
               </div>
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 px-3 py-2.5">
                 <div className="text-xs text-gray-500 dark:text-gray-400">Calories</div>
@@ -307,7 +304,7 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
             {/* Changed in Edit (every product can be edited) */}
             <DisplayNameRow item={item} editable={!onEdit} onSave={value => onSaveDisplayName(item, value)} />
 
-            {description && (
+            {description && !servedStation && (
               <RichText value={description} className="text-sm text-gray-600 dark:text-gray-300 leading-6 space-y-2" />
             )}
           </>
@@ -417,40 +414,11 @@ function ProductDetails({ item, weekOffset, labelDays, labelUse, devices, onClos
       </div>
 
       <div className="flex gap-2 px-4 sm:px-6 py-3 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 safe-area-bottom">
-        {onEdit && (variant && onEditVariant ? (
-          // Edit asks what to edit: this variant, or the product (every variant)
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" data-guide="product-edit" className="h-12 gap-2">
-                <Pencil className="h-4 w-4" />Edit
-                <ChevronDown className="h-4 w-4 -mr-1" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" className="w-72">
-              <DropdownMenuItem onSelect={() => onEditVariant(variant.key)} className="items-start">
-                <Layers className="mt-0.5" />
-                <span className="min-w-0">
-                  <span className="block truncate">Edit for {variant.station} · {variant.daypart}</span>
-                  <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-                    Name, price, portion, description
-                    {variantLocalCount(variant) > 0 && ` · ${variantLocalCount(variant)} local`}
-                  </span>
-                </span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onEdit} className="items-start">
-                <Package className="mt-0.5" />
-                <span className="min-w-0">
-                  <span className="block">Edit product</span>
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">Every station{(item.variants?.length ?? 0) > 1 ? ` (${item.variants!.length})` : ''}</span>
-                </span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
+        {onEdit && (
           <Button variant="outline" onClick={onEdit} data-guide="product-edit" className="h-12 gap-2">
             <Pencil className="h-4 w-4" />Edit
           </Button>
-        ))}
+        )}
         <Button
           // The variant shown opens the label page on its daypart and is added as that one, unless
           // another daypart or station is picked there

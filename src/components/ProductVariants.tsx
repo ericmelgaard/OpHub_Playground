@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, Pencil } from 'lucide-react';
 import { MenuItem, ProductVariant, VariantField } from '../types';
 import { daypartColor } from '../lib/daypartColors';
 import { variantDays, variantValues, type ValueFrom } from '../lib/variants';
@@ -12,9 +12,8 @@ import { RichText } from './RichText';
 
 export const money = (p: string) => `$${(parseFloat(p) || 0).toFixed(2)}`;
 
-// Day letters a variant is served on (outlined), in week order
-function VariantDayLetters({ v, weekStart }: { v: ProductVariant; weekStart?: string }) {
-  const days = variantDays(v, weekStart);
+// Day letters it's served on (outlined), in week order
+export function DayLetters({ days }: { days: number[] }) {
   return (
     <span className="flex gap-0.5 flex-shrink-0" aria-label={`Served ${days.map(d => DAY_ABBR[d]).join(', ') || 'no days'}`}>
       {WEEK_ORDER.map(d => (
@@ -33,17 +32,52 @@ function VariantDayLetters({ v, weekStart }: { v: ProductVariant; weekStart?: st
   );
 }
 
-// The variants as compact rows. With onChange it's the sheet's picker: the picked row in the sky
-// selected style (the sheet always shows one variant; the card's is picked when it opens).
-export function VariantList({ item, value, onChange, weekStart }: {
-  item: MenuItem;
-  // The picked variant's key
+// One line of the list: a station, with the dayparts it's under
+export interface ServedRow {
+  key: string;
+  station: string;
+  dayparts: string[];
+  // Every daypart there is
+  all?: boolean;
+  // Weekdays served; null when its dayparts have different ones
+  days: number[] | null;
+  // Its own name or portion, when it has one
+  own?: string;
+  price: string;
+  // The price isn't the product's
+  ownPrice?: boolean;
+  // Another price at one of its dayparts
+  extra?: string;
+}
+
+// A source product's variants as rows
+export const variantRows = (item: MenuItem, weekStart?: string): ServedRow[] => (item.variants ?? []).map(v => {
+  const vals = variantValues(item, v);
+  return {
+    key: v.key,
+    station: v.station,
+    dayparts: [v.daypart],
+    days: variantDays(v, weekStart),
+    price: vals.price.value,
+    ownPrice: vals.price.from !== 'product',
+    own: [
+      vals.name.from !== 'product' ? `“${vals.name.value}”` : null,
+      vals.portion.from === 'variant' ? vals.portion.value : null,
+    ].filter(Boolean).join(' · ') || undefined,
+  };
+});
+
+// Served at, the same for source and custom products. With onChange it's the sheet's picker: the picked
+// row in the sky selected style (the sheet always shows one; the card's is picked when it opens). With
+// onEdit (the edit page) a row opens its edit.
+export function VariantList({ rows, value, onChange, onEdit }: {
+  rows: ServedRow[];
+  // The picked row's key (on the edit page, the one it was opened for)
   value?: string | null;
   onChange?: (key: string) => void;
-  weekStart?: string;
+  onEdit?: (key: string) => void;
 }) {
-  const variants = item.variants ?? [];
-  if (variants.length === 0) {
+  if (rows.length === 0) {
     return <p className="text-sm text-gray-500 dark:text-gray-400">Not served at a meal station.</p>;
   }
   const picker = !!onChange;
@@ -51,44 +85,49 @@ export function VariantList({ item, value, onChange, weekStart }: {
     `w-full flex items-center gap-3 px-3 py-2 min-h-[48px] rounded-lg border text-left transition-colors ${
       selected
         ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-500'
-        : `bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700/50 ${picker ? 'hover:border-sky-300 dark:hover:border-sky-700' : ''}`
+        : `bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700/50 ${picker || onEdit ? 'hover:border-sky-300 dark:hover:border-sky-700' : ''}`
     }`;
-  const Row = picker ? 'button' : 'div';
+  const Row = picker || onEdit ? 'button' : 'div';
+  const heading = (r: ServedRow) => (r.all ? '*' : r.dayparts.join('|'));
 
   return (
     <div className="space-y-3" role={picker ? 'radiogroup' : undefined} aria-label={picker ? 'Variant' : undefined} data-guide="variant-tabs">
-      {[...new Set(variants.map(v => v.daypart))].map(dp => (
-      <div key={dp}>
-        {/* Each daypart once, its serving stations under it */}
-        <div className="flex items-center gap-1.5 mb-1 text-xs font-semibold text-gray-600 dark:text-gray-300">
-          <span className={`h-2 w-2 rounded-full flex-shrink-0 ${daypartColor(dp).solid}`} />
-          {dp}
+      {[...new Set(rows.map(heading))].map(h => (
+      <div key={h}>
+        {/* Each daypart (or set of them) once, its serving stations under it */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mb-1 text-xs font-semibold text-gray-600 dark:text-gray-300">
+          {h === '*' ? 'Every daypart' : h.split('|').map(dp => (
+            <span key={dp} className="inline-flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full flex-shrink-0 ${daypartColor(dp).solid}`} />
+              {dp}
+            </span>
+          ))}
         </div>
         <div className="space-y-1">
-      {variants.filter(v => v.daypart === dp).map(v => {
-        const vals = variantValues(item, v);
-        const selected = picker && value === v.key;
-        const own = [
-          vals.name.from !== 'product' ? `“${vals.name.value}”` : null,
-          vals.portion.from === 'variant' ? vals.portion.value : null,
-        ].filter(Boolean).join(' · ');
+      {rows.filter(r => heading(r) === h).map(r => {
+        const selected = value != null && value === r.key;
         return (
           <Row
-            key={v.key}
-            {...(picker ? { type: 'button' as const, role: 'radio', 'aria-checked': selected, onClick: () => onChange!(v.key) } : {})}
+            key={r.key}
+            {...(picker ? { type: 'button' as const, role: 'radio', 'aria-checked': selected, onClick: () => onChange!(r.key) }
+              : onEdit ? { type: 'button' as const, 'aria-label': `Edit for ${r.station}${r.dayparts.length === 1 ? ` · ${r.dayparts[0]}` : ''}`, onClick: () => onEdit(r.key) } : {})}
             className={rowClass(selected)}
           >
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">{v.station}</span>
+              <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">{r.station}</span>
               <span className="mt-0.5 flex items-center gap-2 min-w-0">
-                <span className="text-xs text-gray-500 dark:text-gray-400 truncate flex-1 min-w-0">{own || 'Same as the product'}</span>
-                <VariantDayLetters v={v} weekStart={weekStart} />
+                <span className="text-xs text-gray-500 dark:text-gray-400 truncate flex-1 min-w-0">{r.own || (r.extra ? 'Differs by daypart' : r.ownPrice ? 'Own price' : 'Same as the product')}</span>
+                {r.days ? <DayLetters days={r.days} /> : <span className="text-xs text-gray-500 dark:text-gray-400 flex-shrink-0">Days vary</span>}
               </span>
             </span>
-            <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200 flex-shrink-0">{money(vals.price.value)}</span>
+            <span className="text-right flex-shrink-0">
+              <span className="block text-sm tabular-nums text-gray-700 dark:text-gray-200">{money(r.price)}</span>
+              {r.extra && <span className="block text-xs tabular-nums text-gray-500 dark:text-gray-400">{r.extra}</span>}
+            </span>
             {picker && (selected
               ? <Check className="h-4 w-4 text-sky-700 dark:text-sky-400 flex-shrink-0" />
               : <span className="w-4 flex-shrink-0" />)}
+            {onEdit && <Pencil className="h-4 w-4 text-gray-400 flex-shrink-0" />}
           </Row>
         );
       })}

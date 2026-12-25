@@ -4,7 +4,6 @@ import { MenuItem, ProductVariant, VariantField } from '../types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { SaveButton } from './SaveButton';
 import { RichTextEditor } from './RichTextEditor';
 import { CopyButton } from './CopyButton';
 import { daypartColor } from '../lib/daypartColors';
@@ -27,25 +26,23 @@ interface VariantEditPageProps {
   item: MenuItem;
   variant: ProductVariant;
   onCancel: () => void;
-  // Saves the variant's local values (only fields that differ from the product). Throws on failure.
-  onSave: (local: Partial<Record<VariantField, string>>) => Promise<void>;
+  // Its local values (only fields that differ from the product); saved with the product's page
+  onDone: (local: Partial<Record<VariantField, string>>) => void;
 }
 
-export function VariantEditPage({ item, variant, onCancel, onSave }: VariantEditPageProps) {
+export function VariantEditPage({ item, variant, onCancel, onDone }: VariantEditPageProps) {
   // What each field is without a value of its own: the product's (or the station's from the source)
   const inherited = useMemo(() => variantValues(item, { ...variant, local: {} }), [item, variant]);
   const initial = useMemo(() => variantValues(item, variant), [item, variant]);
   const start = (f: VariantField) => f === 'price' ? (parseFloat(initial[f].value) || 0).toFixed(2) : initial[f].value;
   const [values, setValues] = useState<Record<VariantField, string>>(() =>
     Object.fromEntries(FIELDS.map(f => [f, start(f)])) as Record<VariantField, string>);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !saving) onCancel(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel, saving]);
+  }, [onCancel]);
 
   const set = (f: VariantField, v: string) => setValues(prev => ({ ...prev, [f]: v }));
   // A field is local when it differs from what it would inherit (blank = inherit)
@@ -53,18 +50,9 @@ export function VariantEditPage({ item, variant, onCancel, onSave }: VariantEdit
   const changed = FIELDS.filter(f => norm(f, values[f]) !== norm(f, start(f)));
   const localFields = FIELDS.filter(isLocal);
 
-  const save = async () => {
-    if (changed.length === 0) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(Object.fromEntries(localFields.map(f => [f, norm(f, values[f])])));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-      setSaving(false);
-    }
+  const done = () => {
+    if (changed.length > 0) onDone(Object.fromEntries(localFields.map(f => [f, norm(f, values[f])])));
   };
-  const discard = () => setValues(Object.fromEntries(FIELDS.map(f => [f, start(f)])) as Record<VariantField, string>);
 
   const inheritedFrom = (f: VariantField) => inherited[f].from === 'station' ? 'this station (source)' : 'the product';
   const localMark = (f: VariantField) => isLocal(f) ? (
@@ -99,7 +87,6 @@ export function VariantEditPage({ item, variant, onCancel, onSave }: VariantEdit
             variant="ghost"
             size="icon"
             onClick={onCancel}
-            disabled={saving}
             aria-label="Cancel"
             title="Cancel"
             className="flex-shrink-0 -ml-2 h-9 w-9 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
@@ -125,19 +112,15 @@ export function VariantEditPage({ item, variant, onCancel, onSave }: VariantEdit
             </p>
           </div>
         </div>
-        <SaveButton form="variant-form" count={changed.length} saving={saving} onSave={save} onDiscard={discard} />
+        {/* Goes back to the product's page, which saves everything together */}
+        <Button type="submit" form="variant-form" disabled={changed.length === 0} className="h-12 px-6 flex-shrink-0">Done</Button>
       </div>
-      {error && (
-        <p className="flex-shrink-0 px-4 sm:px-5 py-2 text-sm bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-b border-red-200 dark:border-red-800">
-          Couldn't save · {error}
-        </p>
-      )}
 
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
         <form
           id="variant-form"
           className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5 safe-area-bottom"
-          onSubmit={e => { e.preventDefault(); save(); }}
+          onSubmit={e => { e.preventDefault(); done(); }}
         >
           <section className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 sm:p-6 space-y-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
@@ -185,7 +168,7 @@ export function VariantEditPage({ item, variant, onCancel, onSave }: VariantEdit
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Ingredients, nutrition, allergens and images belong to the product and its size, so they're the
-              same at every station. Change them with Edit product.
+              same at every station. Change them on the product's page.
             </p>
           </section>
         </form>
