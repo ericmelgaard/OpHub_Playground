@@ -47,7 +47,7 @@ function daypartChoices(menuItems: MenuItem[], item?: MenuItem | null): string[]
 }
 
 // A custom product's Served at: Any section with its dayparts, plus any sections added (MOCKUP: those,
-// and each daypart's own days and values, are kept until the page is refreshed; spec 2.16 draft, D129)
+// and each daypart's own days and values, are kept until the page is refreshed; spec 2.16, D129)
 export function customServedAt(menuItems: MenuItem[], item?: MenuItem | null): ServedStation[] {
   const kept = item && rememberedServedAt(item.mrn);
   if (kept) return kept;
@@ -541,7 +541,11 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
             {/* A source product's stations, dayparts and days come from the source's schedule (view only,
                 spec D72); its values there can be changed. A custom product's are all made here (D129) */}
             <Card id="dayparts" icon={Layers} title="Served at" aside={source ? undefined : <MockupTag />}>
-              {!source ? (
+              {!source ? (<>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  Only the dayparts and days it's offered are saved for good. Sections, and any name, price,
+                  description or different days set here, last until you refresh. Removing one doesn't take it off labels.
+                </p>
                 <ServedAtEditor
                   stations={servedAt}
                   onChange={setServedAt}
@@ -551,7 +555,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
                   dayparts={daypartOptions}
                   highlight={servedKey}
                 />
-              ) : (<>
+              </>) : (<>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   From {sourceName}'s schedule. Each one can have its own name, price, portion and description;
                   everything else comes from the product. Changes elsewhere on this page apply to all of them.
@@ -721,7 +725,6 @@ function Card({ id, icon: Icon, title, aside, children }: {
 function MockupTag() {
   return (
     <span
-      title="Sections and each daypart's own days and values are kept until you refresh, and labels aren't changed"
       className="text-[11px] font-medium px-2 py-0.5 rounded-full border bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
     >
       Mockup

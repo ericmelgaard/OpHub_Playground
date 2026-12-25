@@ -37,10 +37,18 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-25-served-at',
+    date: '2026-12-25',
+    title: 'One Edit for a product and where it\'s served',
+    text: 'Edit now opens everything about a product on one page. Under Served at, tap a station to change its name, price or portion there, then Save once for all of it. If a product\'s price is the same everywhere, change it at the top; if prices differ, change them under Served at. Products you create have Served at too, with sections like Outdoor or Sides. Sections are a preview: they aren\'t kept after you refresh.',
+    section: 'products',
+    showMe: { open: 'product', target: 'product-edit', note: 'Edit the product and where it\'s served, all on one page.' },
+  },
+  {
     id: '2026-12-24-custom-dayparts-days',
     date: '2026-12-24',
     title: 'Pick dayparts and days for custom products',
-    text: 'Products you create are offered at every daypart, every day. To narrow one, open it, tap Edit and untick dayparts or days. Labels it\'s already on don\'t change.',
+    text: 'Products you create are offered at every daypart, every day. To narrow one, open it, tap Edit, tap Any section under Served at and untick dayparts, or tap a daypart\'s pencil to pick its days. Labels it\'s already on don\'t change.',
     section: 'products',
   },
   {
@@ -117,7 +125,7 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     id: '2026-11-25-variants',
     date: '2026-11-25',
     title: 'One product, served at several stations',
-    text: 'A product from the source can be served at more than one station and daypart, each with its own name, price or portion. Open a product: "Served at" lists each one, with the card\'s picked. Pick another to see its days and price. Edit asks whether to change just that one or the whole product. When you add it to a label and it isn\'t clear which, you\'re asked to pick the station.',
+    text: 'A product from the source can be served at more than one station and daypart, each with its own name, price or portion. Open a product: "Served at" lists each one, with the card\'s picked. Pick another to see its days and price. Edit opens the whole product; tap a station under Served at to change just that one. When you add it to a label and it isn\'t clear which, you\'re asked to pick the station.',
     section: 'items',
     showMe: { open: 'product', target: 'variant-tabs', note: 'Tap a station to see what it serves this product as.' },
   },
@@ -340,8 +348,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Usage filter', text: 'In Filters, Usage finds products that are on labels, not in use, or on labels but not on the menu.' },
       { term: 'New and updated', text: 'After Refresh products, Last refresh in the summary and in Filters counts the products the refresh added (New) or changed (Updated). Tap one to see them.' },
       { term: 'Custom products', text: 'Create and edit them from the product sheet.' },
+      { term: 'Price', text: 'When a product has one price everywhere, change it at the top of Edit. When prices differ by station, section or daypart, the top shows the range: change them under Served at.' },
       { term: 'Editing products from a source', text: 'Tap Edit in the product sheet. Your changes are kept here and the source isn\'t changed. Changed fields are marked "Local"; tap "Use source" to go back to the source\'s value.' },
-      { term: 'Dayparts', text: 'Custom products are offered at every daypart and day unless you untick some in Edit. The dayparts they show at are the label pages they\'re on; the product page lists them.' },
+      { term: 'Dayparts', text: 'Custom products are offered at every daypart and day unless you untick some in Edit, under Served at. The dayparts they show at are the label pages they\'re on; the product page lists them.' },
       { term: 'Display name', text: 'A product can have a display name for labels. Lists and search use its own name.' },
     ],
   },

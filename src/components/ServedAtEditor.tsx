@@ -12,8 +12,10 @@ import { DayLetters, FromTag, VariantList, money, type ServedRow } from './Produ
 import { RichText } from './RichText';
 import { RichTextEditor } from './RichTextEditor';
 
-// MOCKUP (menu platform spec 2.16 draft, D129–D134): a custom product's Served at, one per meal
-// station with its dayparts inside. The list looks like a source product's; changes are made in its window.
+// A custom product's Served at, one per section with its dayparts inside (menu platform spec 2.16,
+// D129–D135). The list looks like a source product's; changes are made in its window.
+// Partly a MOCKUP: only which dayparts and days it's offered on are stored. Sections, and each
+// daypart's own days and values, last until the page is refreshed, and labels aren't changed.
 
 export type ServedField = 'name' | 'price' | 'description';
 type Values = Partial<Record<ServedField, string>>;
@@ -212,7 +214,7 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
           </div>
         );
       })}
-      <Button type="button" variant="outline" className="h-12 px-4 gap-2" onClick={() => setEditing('pick')}>
+      <Button type="button" variant="open" className="h-12 px-4 gap-2" onClick={() => setEditing('pick')}>
         <Plus className="h-4 w-4" /> Add section
       </Button>
       <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -368,7 +370,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
                     className="flex-1 min-w-0 min-h-[60px] pl-3 pr-2 py-2 flex items-center gap-3 text-left disabled:cursor-not-allowed"
                   >
                     <span className={`h-6 w-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
-                      e.on ? 'bg-brand border-brand text-brand-navy' : 'border-gray-300 dark:border-gray-600'} ${last ? 'opacity-50' : ''}`}>
+                      e.on ? 'bg-brand-action border-brand-action text-white' : 'border-gray-300 dark:border-gray-600'} ${last ? 'opacity-50' : ''}`}>
                       {e.on && <Check className="h-4 w-4" />}
                     </span>
                     <span className="flex-1 min-w-0">
