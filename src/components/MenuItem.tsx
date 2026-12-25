@@ -21,6 +21,7 @@ import { labelName, isCustomItem, wandId, linkedSourceId } from '../lib/labelDis
 import { CopyButton } from './CopyButton';
 import { cardPrice, sizeOf } from '../lib/variants';
 import { servedCount } from '../lib/servedAt';
+import { ArchivingSoonBadge } from './ArchivingSoonList';
 
 interface MenuItemProps {
   item: MenuItemType;
@@ -227,6 +228,7 @@ export function MenuItem({
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-gray-900 dark:text-white truncate">{item.name}{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</span>
                 {refreshTag && <RefreshTagBadge tag={refreshTag} />}
+                {item.archiveOn && <ArchivingSoonBadge on={item.archiveOn} />}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                 <ItemIds item={item} />
@@ -314,6 +316,7 @@ export function MenuItem({
               <ItemIds item={item} />
             </span>
             {refreshTag && <RefreshTagBadge tag={refreshTag} />}
+            {item.archiveOn && <ArchivingSoonBadge on={item.archiveOn} />}
           </div>
           <div className="flex items-center gap-2 relative z-10" onClick={e => e.stopPropagation()}>
             {renderAddButton()}

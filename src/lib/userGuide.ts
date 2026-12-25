@@ -37,6 +37,14 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-25-archiving-soon',
+    date: '2026-12-25',
+    title: 'See what\'s archiving soon, and keep it',
+    text: 'Products are now archived 7 days after their last menu ends, unless they\'re in use. Tap Review at the bottom of Products to see which, and when each one goes. Add it to a label, keep it 7 more days, or archive it now. The dates are samples for now, and your choices reset when you refresh the page.',
+    section: 'products',
+    showMe: { open: 'products', target: 'products-archiving-soon', note: 'Tap Review to see what\'s archiving soon.' },
+  },
+  {
     id: '2026-12-25-served-at',
     date: '2026-12-25',
     title: 'One Edit for a product and where it\'s served',
@@ -86,7 +94,7 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     id: '2026-12-03-products-summary',
     date: '2026-12-03',
     title: 'Products opens on the week',
-    text: 'Products now opens on a summary of the week you picked: how many products it has by usage, daypart and station. Tap any of them to see those products, search, or tap Show all for the whole week. If something on a label today isn\'t on today\'s menu, an amber note at the top says so. The bottom line explains when products that stop being served are archived.',
+    text: 'Products now opens on a summary of the week you picked: how many products it has by usage, daypart and station. Tap any of them to see those products, search, or tap Show all for the whole week. If something on a label today isn\'t on today\'s menu, an amber note at the top says so. The bottom line says when products are archiving soon.',
     section: 'products',
     showMe: { open: 'products', target: 'products-summary', note: 'Tap a daypart, station or usage to see those products.' },
   },
@@ -342,7 +350,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     entries: [
       { term: 'The week', text: 'Products shows the week you picked (This week or Next week): what the menu serves that week, what\'s on labels that week, and custom products. It opens on a summary; tap a daypart, station or usage, search, or tap Show all to see products. Search also finds products not on that week\'s menu, listed after the rest.' },
       { term: 'On labels, not on the menu', text: 'Products on a label on a day the menu isn\'t serving them that day. The summary shows today\'s; Usage in Filters finds them for the week (or the days picked in Day).' },
-      { term: 'Not on the menu and archiving', text: 'Products the menu hasn\'t served for 28 days are listed as not on the menu. After 90 days they\'re archived: they leave the list but keep their edits, and come back if the menu serves them again. A year after archiving they\'re deleted. Products on labels are never archived. Archiving soon, at the bottom of the summary, counts the ones archived in the next two weeks: tap it to review them.' },
+      { term: 'Archiving soon', text: 'When a product\'s last menu ends and it isn\'t in use, it\'s archived 7 days later. Until then you can still use it. Tap Review at the bottom of the summary to see these products, the first to go first. Adding one to a label stops it being archived; Keep longer gives it 7 more days; Archive now doesn\'t wait. In use means on a label from today on, in a repeating week or in the Default Week.' },
+      { term: 'Archived products', text: 'Archived products leave Products and can\'t be added to labels. They come back, with your edits, if a new menu has them. Otherwise they\'re deleted after 30 days, or 366 days if you\'ve edited them.' },
       { term: 'IDs', text: 'Every product has its own ID. Products that come from a source also show the source ID next to a link icon.' },
       { term: 'Day letters', text: 'An outline means the source offers it that day. A blue fill means it\'s on a label that day in the week you picked.' },
       { term: 'Usage filter', text: 'In Filters, Usage finds products that are on labels, not in use, or on labels but not on the menu.' },

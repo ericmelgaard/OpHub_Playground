@@ -17,7 +17,7 @@ import { Input } from './ui/input';
 import { levelIconColor } from '@/lib/levelColors';
 import { DAY_ABBR } from '../lib/availability';
 import { getWeekStartDate, WEEK_ORDER } from '../lib/weekSchedule';
-import { OFF_MENU_DAYS, onLabelsNotServed } from '../lib/productsWeek';
+import { onLabelsNotServed } from '../lib/productsWeek';
 import { FilterConfig, FilterType, MenuItem, Placement } from '../types';
 
 interface FilterSidebarProps {
@@ -372,9 +372,7 @@ export function FilterSidebar({
                   } else if (filter.type === 'menu_item_mrn') {
                     label = `ID: ${filter.selectedValues[0]}`;
                   } else if (filter.type === 'menu_status') {
-                    label = filter.selectedValues.includes('archive_soon')
-                      ? 'Archiving soon'
-                      : `Not on the menu ${OFF_MENU_DAYS}+ days`;
+                    label = 'Archiving soon';
                   } else if (filter.type === 'refresh') {
                     label = filter.selectedValues
                       .map(v => REFRESH_OPTIONS.find(o => o.value === v)?.label ?? v)

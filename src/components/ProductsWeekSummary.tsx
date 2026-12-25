@@ -3,22 +3,21 @@ import { AlertTriangle, Archive, CalendarDays, ChevronRight, List } from 'lucide
 import { Button } from './ui/button';
 import { daypartColor } from '../lib/daypartColors';
 import { DAY_NAMES } from '../lib/availability';
-import {
-  ARCHIVE_DAYS, OFF_MENU_DAYS,
-  type RetentionSummary, type WeekSummary,
-} from '../lib/productsWeek';
+import { ARCHIVE_DAYS } from '../lib/retention';
+import type { WeekSummary } from '../lib/productsWeek';
 import { FilterConfig, FilterType } from '../types';
 
 // What Products opens on (docs/PRODUCT_DATA_DELIVERY.md §10.1): the week's products as counts in
 // one compact card instead of a list. Each count is a chip that applies its filter (and becomes
 // that filter's chip in the Filters panel). An amber alert on top for products on labels today
-// that today's menu isn't serving; the retention policy at the bottom.
+// that today's menu isn't serving; what's archiving soon at the bottom.
 
 const TOP_STATIONS = 8;
 
 interface ProductsWeekSummaryProps {
   summary: WeekSummary;
-  retention: RetentionSummary;
+  // Products archiving soon
+  archivingSoon: number;
   // The last refresh's New / Updated tags in the week; the row shows while there are any
   refreshCounts: { new: number; updated: number };
   weekLabel?: string;
@@ -32,7 +31,7 @@ interface ProductsWeekSummaryProps {
 
 export function ProductsWeekSummary({
   summary,
-  retention,
+  archivingSoon,
   refreshCounts,
   weekLabel,
   isThisWeek,
@@ -147,35 +146,29 @@ export function ProductsWeekSummary({
         </ChipRow>
       </div>
 
-      {/* Retention policy (menu platform spec §10.5), always shown so people know what happens */}
-      <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 text-xs text-gray-500 dark:text-gray-400">
-        <div className="flex items-start gap-2 flex-1 min-w-0">
-          <Archive className="h-4 w-4 flex-shrink-0 text-gray-400 dark:text-gray-500" />
-          <p>
-            Products the menu hasn't served for {OFF_MENU_DAYS} days are listed as not on the menu, and archived
-            after {ARCHIVE_DAYS} days. Archived products keep their edits and come back if the menu serves them
-            again; after a year in the archive they're deleted. Products on labels are never archived.
-          </p>
-        </div>
-        {retention.offMenu > 0 && (
-          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-            {retention.archiveSoon > 0 && (
-              <button
-                onClick={() => applyFilter('menu_status', 'archive_soon')}
-                className="tap h-9 px-2 inline-flex items-center gap-1 rounded-lg text-sm font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30"
-                data-guide="products-archiving-soon"
-              >
-                Archiving soon ({retention.archiveSoon})
-                <span className="text-xs font-normal">· Review</span>
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            )}
-            <CountChip
-              label="Not on the menu"
-              count={retention.offMenu}
-              onClick={() => applyFilter('menu_status', 'off_menu')}
-            />
-          </div>
+      {/* Archiving (menu platform spec §10.5): what needs a look, else the rule in one line */}
+      <div className="px-4 py-2 min-h-12 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+        <Archive className={`h-4 w-4 flex-shrink-0 ${archivingSoon > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}`} />
+        {archivingSoon > 0 ? (
+          <>
+            <p className="flex-1 min-w-0">
+              <span className="font-medium text-gray-900 dark:text-white">
+                {archivingSoon.toLocaleString()} {archivingSoon === 1 ? 'product is' : 'products are'} archiving soon.
+              </span>{' '}
+              {archivingSoon === 1 ? "Its menu has ended and it isn't in use." : "Their menu has ended and they aren't in use."}
+            </p>
+            <Button
+              variant="open"
+              onClick={() => applyFilter('menu_status', 'archive_soon')}
+              className="gap-1 flex-shrink-0"
+              data-guide="products-archiving-soon"
+            >
+              Review
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </>
+        ) : (
+          <p>Products are archived {ARCHIVE_DAYS} days after their menu ends, unless they're in use.</p>
         )}
       </div>
     </div>

@@ -6,8 +6,9 @@ import { MenuItem as MenuItemType, Device, FilterConfig } from '../types';
 import { plainText } from '../lib/richText';
 import { isCustomItem, matchesItemId } from '../lib/labelDisplay';
 import { productDayparts } from '../lib/stations';
-import { localDate, menuDaysInWeek, type LabelUse } from '../lib/weekSchedule';
-import { isArchivingSoon, isOffMenu, onLabelsNotServed, retentionSummary, weekSummary } from '../lib/productsWeek';
+import { menuDaysInWeek, type LabelUse } from '../lib/weekSchedule';
+import { onLabelsNotServed, weekSummary } from '../lib/productsWeek';
+import { ArchivingSoonList } from './ArchivingSoonList';
 
 // Rows drawn at first, and added each time the end of the list scrolls into view
 // (docs/PRODUCT_DATA_DELIVERY.md §10)
@@ -72,9 +73,8 @@ export function MenuItems({
   // Days picked in the Day filter, underlined in each product's day strip
   const markDays = activeFilters.find(f => f.type === 'date')?.selectedValues.map(Number);
   const pickedDays = markDays?.length ? markDays : undefined;
-  const today = localDate(new Date());
-  // Reviewing products no longer on the menu reaches past the week (they aren't in it)
-  const reviewingOffMenu = activeFilters.some(f => f.type === 'menu_status');
+  // Archiving soon reaches past the week (they aren't in it)
+  const reviewingArchive = activeFilters.some(f => f.type === 'menu_status');
   const query = searchValue.trim().toLowerCase();
   const hasQuery = query !== '' || activeFilters.length > 0;
 
@@ -112,9 +112,7 @@ export function MenuItems({
               : !onLabels);
         }
         case 'menu_status':
-          return filter.selectedValues.includes('archive_soon')
-            ? isArchivingSoon(item, today, labelDaysByMrn?.get(item.mrn))
-            : isOffMenu(item, today, labelDaysByMrn?.get(item.mrn));
+          return !!item.archiveOn;
         case 'refresh': {
           const tag = refreshTags?.get(item.id);
           return !!tag && filter.selectedValues.includes(tag);
@@ -151,15 +149,16 @@ export function MenuItems({
 
   // The week's matches, then (only when searching) products not on this week's menu, marked
   const { inWeek, notInWeek } = useMemo(() => {
-    const scope = reviewingOffMenu ? menuItems : weekItems;
+    const scope = reviewingArchive ? menuItems : weekItems;
     const weekIds = new Set(scope.map(i => i.id));
-    const inWeek = scope.filter(i => matchesSearch(i) && applyFilters(i)).sort(byName);
-    const notInWeek = query === '' || reviewingOffMenu
+    const inWeek = scope.filter(i => matchesSearch(i) && applyFilters(i))
+      .sort((a, b) => (reviewingArchive ? a.archiveOn!.localeCompare(b.archiveOn!) : 0) || byName(a, b));
+    const notInWeek = query === '' || reviewingArchive
       ? []
       : menuItems.filter(i => !weekIds.has(i.id) && matchesSearch(i) && applyFilters(i)).sort(byName);
     return { inWeek, notInWeek };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menuItems, weekItems, query, activeFilters, labelDaysByMrn, labelUseByMrn, selectedCycleWeek, reviewingOffMenu, today, refreshTags]);
+  }, [menuItems, weekItems, query, activeFilters, labelDaysByMrn, labelUseByMrn, selectedCycleWeek, reviewingArchive, refreshTags]);
 
   // This week's alert is about today; another week's is about any day in it
   const todayDow = new Date().getDay();
@@ -176,7 +175,7 @@ export function MenuItems({
     }
     return counts;
   }, [weekItems, refreshTags]);
-  const retention = useMemo(() => retentionSummary(menuItems, labelDaysByMrn, today), [menuItems, labelDaysByMrn, today]);
+  const archivingSoon = useMemo(() => menuItems.filter(i => i.archiveOn).length, [menuItems]);
 
   const showSummary = !hasQuery && !showAll;
 
@@ -226,7 +225,7 @@ export function MenuItems({
     return (
       <ProductsWeekSummary
         summary={summary}
-        retention={retention}
+        archivingSoon={archivingSoon}
         refreshCounts={refreshCounts}
         weekLabel={weekLabel}
         isThisWeek={selectedCycleWeek === 0}
@@ -235,6 +234,23 @@ export function MenuItems({
         onFiltersChange={onFiltersChange}
         onOpenFilters={onOpenFilters}
         onShowAll={() => setShowAll(true)}
+      />
+    );
+  }
+
+  if (reviewingArchive) {
+    return (
+      <ArchivingSoonList
+        items={inWeek}
+        total={archivingSoon}
+        lastOpenedMrn={lastOpenedMrn}
+        onOpen={onOpen}
+        onAddToLabel={item => {
+          setSelectedItem(item);
+          setWorkflowType('assign');
+          setShowDeviceModal(true);
+        }}
+        onBack={() => onFiltersChange?.(activeFilters.filter(f => f.type !== 'menu_status'))}
       />
     );
   }

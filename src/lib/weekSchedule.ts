@@ -18,6 +18,13 @@ export function startOfWeek(date: Date): Date {
   return start;
 }
 
+// A YYYY-MM-DD date some days later (or earlier)
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}
+
 // First day of the week at the given offset from the current week
 export function getWeekStartDate(weekOffset: number): Date {
   const start = startOfWeek(new Date());

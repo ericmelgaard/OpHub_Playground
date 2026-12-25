@@ -21,6 +21,7 @@ const PRODUCT_WEEKS = 2;
 import { filterLabels } from './lib/labelFilter';
 import { projectScheduleOntoDevice, scheduleDayToggles } from './lib/deviceWeekProjection';
 import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/scheduleCoverage';
+import { productsInUse, useRetentionChoices, withRetention } from './lib/retention';
 import { initLabelSync, recordLabelChange, sendNow } from './lib/labelSync';
 import { BatchFit, BatchPlacement, canTake, pageMrns } from './lib/batchAdd';
 import type { BatchResult } from './components/BatchAdd';
@@ -107,7 +108,12 @@ function App() {
 
 
   // Menu items state
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [loadedItems, setMenuItems] = useState<MenuItem[]>([]);
+  // Products on labels from today on; null until known. Archived products are gone from everywhere,
+  // and ones archiving soon carry their day (src/lib/retention.ts)
+  const [inUse, setInUse] = useState<Set<string> | null>(null);
+  const retentionChoices = useRetentionChoices();
+  const menuItems = useMemo(() => withRetention(loadedItems, retentionChoices, inUse), [loadedItems, retentionChoices, inUse]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -429,6 +435,9 @@ function App() {
     api.getWeekSchedules(getWeekStartString(selectedCycleWeek))
       .then(setProductWeekOverrides)
       .catch(() => setProductWeekOverrides([]));
+    api.getSchedulesInUse(getWeekStartString(0))
+      .then(schedules => setInUse(productsInUse(schedules)))
+      .catch(err => { console.warn('Could not check which products are in use', err); setInUse(null); });
   }, [selectedQuickAction, selectedCycleWeek, refreshScheduleMeta, labelsVersion]);
 
   const deviceIds = useMemo(() => devices.map(d => d.id), [devices]);
@@ -513,6 +522,12 @@ function App() {
   const loadPlacements = useCallback(async (mrn: string) =>
     labelPlacements(mrn, await api.getSchedulesInUse(getWeekStartString(0)), new Map(devices.map(d => [d.id, deviceName(d)]))),
   [devices]);
+  // The open product with its day as it is now (Keep longer, or used since)
+  const openProduct = useMemo(() => {
+    if (!productSheetItem) return null;
+    const archiveOn = menuItems.find(i => i.mrn === productSheetItem.mrn)?.archiveOn;
+    return archiveOn === productSheetItem.archiveOn ? productSheetItem : { ...productSheetItem, archiveOn };
+  }, [productSheetItem, menuItems]);
   const productLabelDays = useMemo(
     () => new Map([...productLabelUse].map(([mrn, use]) => [mrn, use.days])),
     [productLabelUse],
@@ -1149,7 +1164,7 @@ function App() {
   // Product refresh from Webtrition (simulated). Applied to the in-memory list;
   // added/changed products are tagged in the list until the next refresh.
   const [refreshTags, setRefreshTags] = useState<Map<number, 'new' | 'updated'>>(new Map());
-  const productRefresh = useProductRefresh(menuItems, (items, report) => {
+  const productRefresh = useProductRefresh(loadedItems, (items, report) => {
     setMenuItems(items);
     setRefreshTags(new Map([
       ...report.added.map(i => [i.id, 'new'] as const),
@@ -1853,7 +1868,7 @@ function App() {
 
         <ProductSheet
           onOpenProduct={setProductSheetItem}
-          item={productSheetItem}
+          item={openProduct}
           creating={creatingProduct}
           weekOffset={selectedCycleWeek}
           labelDays={productSheetItem ? productLabelDays.get(productSheetItem.mrn) : undefined}
