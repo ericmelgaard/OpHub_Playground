@@ -47,7 +47,7 @@ export function SaveButton({ count, saving = false, onSave, onReview, onDiscard,
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
         <span className={block ? '' : 'hidden sm:inline'}>{saving ? 'Saving…' : 'Save'}</span>
         {!none && (
-          <span className="min-w-5 h-5 px-1.5 rounded-full bg-white/25 text-xs font-semibold tabular-nums flex items-center justify-center">
+          <span className="min-w-5 h-5 px-1.5 rounded-full bg-white text-brand-action-dark text-xs font-semibold tabular-nums flex items-center justify-center">
             {count}
           </span>
         )}
@@ -58,7 +58,7 @@ export function SaveButton({ count, saving = false, onSave, onReview, onDiscard,
             type="button"
             disabled={saving || none}
             aria-label="Save options"
-            className={`${height} rounded-l-none border-l border-brand-navy/30 ${touch ? 'w-12 px-0' : 'px-2'}`}
+            className={`${height} rounded-l-none border-l border-white/30 ${touch ? 'w-12 px-0' : 'px-2'}`}
           >
             <ChevronDown className="h-4 w-4" />
           </Button>

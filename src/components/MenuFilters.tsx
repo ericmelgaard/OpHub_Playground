@@ -88,7 +88,7 @@ export function MenuFilters({
               )}
               Filters
               {totalActiveCount > 0 && (
-                <span className="inline-flex items-center justify-center h-4 min-w-[16px] px-1 text-[10px] font-semibold text-brand-navy rounded-full bg-sky-500">
+                <span className="inline-flex items-center justify-center h-4 min-w-[16px] px-1 text-[10px] font-semibold text-white rounded-full bg-brand-action">
                   {totalActiveCount}
                 </span>
               )}
@@ -125,7 +125,7 @@ export function MenuFilters({
               title={nfcScanning ? "Stop NFC scan" : "Scan NFC tag"}
               className={`tap absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                 nfcScanning
-                  ? 'bg-sky-500 text-brand-navy nfc-pulse-glow'
+                  ? 'bg-brand-action text-white nfc-pulse-glow'
                   : 'text-gray-500 dark:text-gray-400 hover:text-sky-700 dark:hover:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20'
               }`}
             >
