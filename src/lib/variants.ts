@@ -19,12 +19,12 @@ export const variantDayparts = (item: MenuItem): string[] =>
   [...new Set((item.variants ?? []).map(v => v.daypart))];
 
 // A variant matches on its station and any of its meal periods (two with the same name are one variant).
-// A custom product's matches on section + daypart; when that's gone, the next values up are used: Any
-// section's, or the only section left in the daypart (spec D131)
+// A custom product's matches on section + daypart; when that's gone, Any section's values are used, else
+// the product's own (spec D131). Any section changed to a named one takes its labels with it (§15.3)
 export function findVariant(item: MenuItem, placed: Omit<PlacedVariant, 'choice'>): ProductVariant | undefined {
   if (placed.section !== undefined) {
     const at = placed.daypart ? variantsIn(item, placed.daypart).filter(v => v.section !== undefined) : [];
-    return at.find(v => v.section === placed.section) ?? at.find(v => v.section === '') ?? (at.length === 1 ? at[0] : undefined);
+    return at.find(v => v.section === placed.section) ?? at.find(v => v.section === '') ?? (placed.section === '' && at.length === 1 ? at[0] : undefined);
   }
   return item.variants?.find(v => v.section === undefined && v.stationId === placed.stationId &&
     (v.mealPeriodId === placed.mealPeriodId || v.mealPeriodIds?.includes(placed.mealPeriodId)));
