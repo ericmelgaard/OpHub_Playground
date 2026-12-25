@@ -57,7 +57,7 @@ export function BatchLabelList({ labels, fits, selected, onToggle, daypart }: {
             >
               <span className={`h-6 w-6 rounded-full flex items-center justify-center border-2 ${
                 !ok ? 'border-dashed border-gray-300 dark:border-gray-600'
-                  : on ? 'bg-sky-500 border-sky-500' : 'border-gray-300 dark:border-gray-500'
+                  : on ? 'bg-brand-action border-brand-action' : 'border-gray-300 dark:border-gray-500'
               }`}>
                 {on && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
               </span>

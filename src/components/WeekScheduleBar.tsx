@@ -360,7 +360,7 @@ export function WeekScheduleBar({
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     onClick={() => { onSetRecurring(recurN); setRecurOpen(false); }}
-                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg bg-brand text-brand-navy hover:bg-sky-400 transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg bg-brand-action text-white hover:bg-brand-action-dark transition-colors"
                   >
                     <Check className="h-3.5 w-3.5" /> Apply
                   </button>

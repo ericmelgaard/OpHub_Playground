@@ -274,7 +274,7 @@ export function QuickAddModal({
                     onClick={() => toggleDay(d.value)}
                     className={`flex-1 py-2 text-xs font-semibold rounded-lg border transition-all min-w-0 ${
                       isActive
-                        ? 'bg-sky-500 text-brand-navy border-sky-500 shadow-sm'
+                        ? 'bg-brand-action text-white border-brand-action shadow-sm'
                         : 'bg-white dark:bg-gray-800 text-gray-400 dark:text-gray-500 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                     }`}
                   >
@@ -296,7 +296,7 @@ export function QuickAddModal({
               disabled={!name.trim() || activeDays.length === 0}
               className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                 name.trim() && activeDays.length > 0
-                  ? 'bg-brand text-brand-navy hover:bg-sky-400'
+                  ? 'bg-brand-action text-white hover:bg-brand-action-dark'
                   : 'bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
               }`}
             >

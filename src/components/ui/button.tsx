@@ -11,18 +11,20 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-brand text-brand-navy hover:bg-sky-400",
+        default: "bg-brand-action text-white hover:bg-brand-action-dark",
         destructive:
           "bg-red-600 text-white hover:bg-red-700 dark:bg-red-900 dark:text-gray-50 dark:hover:bg-red-900/90",
         outline:
           "border border-gray-200 bg-white hover:bg-gray-100 hover:text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:hover:bg-gray-800 dark:hover:text-gray-50",
+        // Opens or starts something, like Create Product
+        open: "border border-brand bg-white text-brand-action-dark hover:bg-sky-50 dark:bg-gray-800 dark:text-brand-light dark:hover:bg-sky-900/30",
         secondary:
           "bg-gray-100 text-gray-900 hover:bg-gray-100/80 dark:bg-gray-800 dark:text-gray-50 dark:hover:bg-gray-800/80",
         ghost: "hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-gray-50",
         link: "text-gray-900 underline-offset-4 hover:underline dark:text-gray-50",
         success: "bg-emerald-700 text-white hover:bg-emerald-800",
         warning: "bg-amber-500 text-gray-900 hover:bg-amber-400",
-        info: "bg-brand text-brand-navy hover:bg-sky-400",
+        info: "bg-brand-action text-white hover:bg-brand-action-dark",
       },
       size: {
         default: "h-12 px-4 py-2",

@@ -137,7 +137,7 @@ export function ProductRefreshButton({ refresh }: { refresh: ProductRefreshState
       className={`relative overflow-hidden flex items-center gap-2 h-12 px-4 text-sm font-medium rounded-lg border transition-colors ${
         refresh.unseen
           ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
-          : 'border-sky-300 dark:border-sky-700 bg-white dark:bg-gray-800 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30'
+          : 'border-brand bg-white text-brand-action-dark hover:bg-sky-50 dark:bg-gray-800 dark:text-brand-light dark:hover:bg-sky-900/30'
       }`}
     >
       {running && (
@@ -426,7 +426,7 @@ function ReportView({ refresh, devices, onShowProduct, onPlaceOnLabel }: Omit<Sh
       <div className="p-6 sm:px-8 pt-4 border-t border-gray-100 dark:border-gray-800">
         <button
           onClick={refresh.closeSheet}
-          className="w-full h-12 rounded-xl text-base font-semibold text-brand-navy transition-colors hover:bg-sky-400 bg-brand"
+          className="w-full h-12 rounded-xl text-base font-semibold transition-colors bg-brand-action text-white hover:bg-brand-action-dark"
         >
           Done
         </button>
@@ -455,7 +455,7 @@ function RowButton({ onClick, icon: Icon, primary, children }: { onClick: () => 
       onClick={onClick}
       className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-12 px-4 rounded-lg text-sm font-medium transition-colors ${
         primary
-          ? 'bg-brand hover:bg-sky-400 text-brand-navy'
+          ? 'bg-brand-action text-white hover:bg-brand-action-dark'
           : 'border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
       }`}
     >

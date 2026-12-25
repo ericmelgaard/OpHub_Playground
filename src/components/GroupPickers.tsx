@@ -91,13 +91,13 @@ export function AddDevicesModal({ isOpen, onClose, devices, selectedIds, onConfi
             <div
               className={`h-5 w-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
                 allFiltered
-                  ? 'bg-brand border-brand'
+                  ? 'bg-brand-action border-brand-action'
                   : someFiltered
                   ? 'border-brand bg-brand/20'
                   : 'border-gray-300 dark:border-gray-600'
               }`}
             >
-              {(allFiltered || someFiltered) && <Check className="h-3.5 w-3.5 text-brand-navy" />}
+              {(allFiltered || someFiltered) && <Check className={`h-3.5 w-3.5 ${allFiltered ? 'text-white' : 'text-brand-action-dark dark:text-brand-light'}`} />}
             </div>
             {allFiltered ? 'Deselect all' : 'Select all'} ({filtered.length})
           </button>
@@ -121,11 +121,11 @@ export function AddDevicesModal({ isOpen, onClose, devices, selectedIds, onConfi
                     <div
                       className={`h-5 w-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
                         isSelected
-                          ? 'bg-brand border-brand'
+                          ? 'bg-brand-action border-brand-action'
                           : 'border-gray-300 dark:border-gray-600'
                       }`}
                     >
-                      {isSelected && <Check className="h-3.5 w-3.5 text-brand-navy" />}
+                      {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -241,13 +241,13 @@ export function AddBrandsModal({ isOpen, onClose, brands, selectedIds, onConfirm
             <div
               className={`h-5 w-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
                 allFiltered
-                  ? 'bg-brand border-brand'
+                  ? 'bg-brand-action border-brand-action'
                   : someFiltered
                   ? 'border-brand bg-brand/20'
                   : 'border-gray-300 dark:border-gray-600'
               }`}
             >
-              {(allFiltered || someFiltered) && <Check className="h-3.5 w-3.5 text-brand-navy" />}
+              {(allFiltered || someFiltered) && <Check className={`h-3.5 w-3.5 ${allFiltered ? 'text-white' : 'text-brand-action-dark dark:text-brand-light'}`} />}
             </div>
             {allFiltered ? 'Deselect all' : 'Select all'} ({filtered.length})
           </button>
@@ -271,11 +271,11 @@ export function AddBrandsModal({ isOpen, onClose, brands, selectedIds, onConfirm
                     <div
                       className={`h-5 w-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
                         isSelected
-                          ? 'bg-brand border-brand'
+                          ? 'bg-brand-action border-brand-action'
                           : 'border-gray-300 dark:border-gray-600'
                       }`}
                     >
-                      {isSelected && <Check className="h-3.5 w-3.5 text-brand-navy" />}
+                      {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
                     </div>
                     <BrandAvatar brand={b} size="sm" />
                     <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{b.displayName}</span>

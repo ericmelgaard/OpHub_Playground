@@ -312,7 +312,7 @@ export function GroupsPage({ devices }: GroupsPageProps) {
           <Camera className="h-5 w-5" />
           Survey with camera
         </Button>
-        <Button onClick={() => setShowAdd(true)} className="h-12 gap-2">
+        <Button variant="open" onClick={() => setShowAdd(true)} className="h-12 gap-2">
           <Plus className="h-5 w-5" />
           Add group
         </Button>
@@ -624,7 +624,7 @@ function GroupPanel({
             {groupBrands.slice(0, 6).map(b => <BrandAvatar key={b.id} brand={b} size="sm" />)}
           </div>
         )}
-        <Button onClick={onOpen} className="w-full h-12 gap-2">
+        <Button variant="open" onClick={onOpen} className="w-full h-12 gap-2">
           Open details <ArrowRight className="h-4 w-4" />
         </Button>
       </div>

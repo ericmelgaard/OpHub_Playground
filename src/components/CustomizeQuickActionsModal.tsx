@@ -269,7 +269,7 @@ export function CustomizeQuickActionsModal({
           </Button>
           <Button
             onClick={handleSave}
-            className="flex items-center gap-2 px-6 py-2 text-brand-navy rounded-lg hover:bg-sky-400 transition-colors bg-brand"
+            className="flex items-center gap-2 px-6 py-2 rounded-lg transition-colors bg-brand-action text-white hover:bg-brand-action-dark"
           >
             <Save className="h-5 w-5" />
             Save Changes
