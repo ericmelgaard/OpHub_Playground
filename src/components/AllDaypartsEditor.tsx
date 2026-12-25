@@ -168,7 +168,7 @@ export function AllDaypartsEditor({
     if (targets.length === 0) return false;
     if (!b && !targets.some(t => !t.follows)) return false;
     // Custom products are offered on the days set on them; adding turns those on
-    if (isCustomItem(item)) return dayNum === null || customOfferedOn(item, dayNum);
+    if (isCustomItem(item)) return dayNum === null || targets.some(t => customOfferedOn(item, dayNum, t.page.daypart));
     return targets.some(t => offeredAt(item, t));
   };
 

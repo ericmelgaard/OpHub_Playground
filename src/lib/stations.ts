@@ -6,7 +6,10 @@ export const stationKey = (name: string) => name.trim().replace(/\s+/g, ' ').toL
 // The stations a product is served at. With a daypart, only where it's served in that daypart
 // (its variants: station + daypart), so the breakfast grill doesn't list what it serves at Lunch.
 export function itemStations(item: MenuItem, daypart?: string | null): string[] {
-  if (daypart && item.variants?.length) return [...new Set(item.variants.filter(v => v.daypart === daypart).map(v => v.station))];
+  if (daypart && item.variants?.length) {
+    // A custom product's Any section isn't a station to filter by
+    return [...new Set(item.variants.filter(v => v.daypart === daypart).map(v => (v.section === '' ? '' : v.station)))];
+  }
   return item.mealStations?.length ? item.mealStations : [item.mealStation];
 }
 
@@ -68,7 +71,8 @@ export function autoFillCandidates(
 ): MenuItem[] {
   const keys = new Set(stations.map(stationKey));
   return items
-    .filter(i => !assignedIds.has(i.id) && servesDaypart(i, daypart) && inStations(i, keys, daypart))
+    // Custom products aren't auto filled: they have no source days to follow
+    .filter(i => !i.mrn.startsWith('CUSTOM-') && !assignedIds.has(i.id) && servesDaypart(i, daypart) && inStations(i, keys, daypart))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
 }
 

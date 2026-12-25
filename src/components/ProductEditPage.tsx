@@ -25,7 +25,8 @@ import { productSource, sourceSystem, type ProductSource } from '../lib/sources'
 import { CopyButton } from './CopyButton';
 import { VariantList, money, variantRows } from './ProductVariants';
 import { VariantEditPage } from './VariantEditPage';
-import { ServedAtEditor, activeEntries, newStation, rememberServedAt, rememberedServedAt, stationChoices, type LabelRow, type ServedStation } from './ServedAtEditor';
+import { ServedAtEditor, stationChoices, type LabelRow } from './ServedAtEditor';
+import { activeEntries, customServedAt, daypartChoices, type ServedStation } from '../lib/servedAt';
 
 // One product on one label page in a week: the days it shows there
 export interface ProductScheduleRow {
@@ -34,25 +35,6 @@ export interface ProductScheduleRow {
   label: string;
   station?: string;
   days: number[];
-}
-
-// Dayparts a custom product can be offered at: WAND's dayparts plus any the data uses (the source
-// may send ones labels don't, like Brunch). All Day isn't a choice: an All Day page takes any product.
-const WAND_DAYPARTS = ['Breakfast', 'Lunch', 'Dinner', 'Late Night'];
-function daypartChoices(menuItems: MenuItem[], item?: MenuItem | null): string[] {
-  const seen = new Set<string>([...WAND_DAYPARTS, ...(item ? productDayparts(item) : [])]);
-  menuItems.forEach(i => productDayparts(i).forEach(p => seen.add(p)));
-  seen.delete('All Day');
-  return sortDayparts(seen);
-}
-
-// A custom product's Served at: Any section with its dayparts, plus any sections added (MOCKUP: those,
-// and each daypart's own days and values, are kept until the page is refreshed; spec 2.16, D129)
-export function customServedAt(menuItems: MenuItem[], item?: MenuItem | null): ServedStation[] {
-  const kept = item && rememberedServedAt(item.mrn);
-  if (kept) return kept;
-  const own = item && !productSource(item) ? productDayparts(item) : [];
-  return [newStation(null, daypartChoices(menuItems, item), d => own.length === 0 || own.includes(d), item?.offeredOn ?? WEEK_ORDER)];
 }
 
 interface ProductEditPageProps {
@@ -107,7 +89,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
   // added later counts too.
   const [servedAt, setServedAt] = useState<ServedStation[]>(() => customServedAt(menuItems, item));
   const daypartOptions = useMemo(() => daypartChoices(menuItems, item), [menuItems, item]);
-  const stationOptions = useMemo(() => stationChoices(menuItems, sourceName), [menuItems, sourceName]);
+  const stationOptions = useMemo(() => stationChoices(menuItems.filter(i => i.id !== item?.id), sourceName), [menuItems, item, sourceName]);
   const served = activeEntries(servedAt);
   const servedDayparts = daypartOptions.filter(d => served.some(e => e.daypart === d));
   const allDayparts = servedDayparts.length === daypartOptions.length;
@@ -245,7 +227,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
   const byAmount = [...servedPrices].sort((a, b) => parseFloat(a.slice(1)) - parseFloat(b.slice(1)));
   const setPriceEverywhere = (value: string) => {
     setPrice(value);
-    for (const v of itemNow?.variants ?? []) {
+    for (const v of source ? itemNow?.variants ?? [] : []) {
       if (v.local?.price === undefined) continue;
       const { price: _own, ...rest } = v.local;
       setVariantLocal(v.key, rest);
@@ -286,7 +268,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
         setVariantLocals(({ [v.key]: _saved, ...rest }) => rest);
       }
       if (item && productChanges === 0) { onCancel(); return; }
-      const saved = await onSave({
+      await onSave({
         name,
         displayName: displayName.trim() || null,
         price: price.trim() ? parseFloat(price).toFixed(2) : '0.00',
@@ -298,6 +280,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
         ...(source ? {} : {
           dayparts: allDayparts ? [] : sortDayparts(servedDayparts),
           activeDays: servedDays.length === 7 ? [] : servedDays,
+          servedAt,
         }),
         icons: iconOptions.filter(i => icons.has(i.name)),
         allergens: [...allergens].join(', '),
@@ -309,8 +292,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
           sugar: nutrient(nutrition.sugar, 'g'),
         },
       });
-      const mrn = saved?.mrn ?? item?.mrn;
-      if (!source && mrn) rememberServedAt(mrn, servedAt);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
       setSaving(false);
@@ -540,12 +521,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
 
             {/* A source product's stations, dayparts and days come from the source's schedule (view only,
                 spec D72); its values there can be changed. A custom product's are all made here (D129) */}
-            <Card id="dayparts" icon={Layers} title="Served at" aside={source ? undefined : <MockupTag />}>
+            <Card id="dayparts" icon={Layers} title="Served at">
               {!source ? (<>
-                <p className="text-xs text-amber-700 dark:text-amber-300">
-                  Only the dayparts and days it's offered are saved for good. Sections, and any name, price,
-                  description or different days set here, last until you refresh. Removing one doesn't take it off labels.
-                </p>
                 <ServedAtEditor
                   stations={servedAt}
                   onChange={setServedAt}
@@ -555,6 +532,12 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
                   dayparts={daypartOptions}
                   highlight={servedKey}
                 />
+                {labelRows.length > 0 && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Removing a section or daypart doesn't take it off labels yet. There it shows Any section's name and
+                    price, or the product's own.
+                  </p>
+                )}
               </>) : (<>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   From {sourceName}'s schedule. Each one can have its own name, price, portion and description;
@@ -719,16 +702,6 @@ function Card({ id, icon: Icon, title, aside, children }: {
       </h3>
       {children}
     </section>
-  );
-}
-
-function MockupTag() {
-  return (
-    <span
-      className="text-[11px] font-medium px-2 py-0.5 rounded-full border bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-    >
-      Mockup
-    </span>
   );
 }
 

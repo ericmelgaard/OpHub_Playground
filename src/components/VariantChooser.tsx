@@ -3,7 +3,7 @@ import { X, Utensils, Check, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MenuItem, PlacedVariant } from '../types';
 import { daypartColor } from '../lib/daypartColors';
-import { placed, variantDayparts, variantDays, variantValues, variantsIn } from '../lib/variants';
+import { findVariant, placed, variantDayparts, variantDays, variantValues, variantsIn } from '../lib/variants';
 import { DAY_ABBR } from '../lib/availability';
 import { WEEK_ORDER } from '../lib/weekSchedule';
 import { money } from './ProductVariants';
@@ -28,17 +28,19 @@ interface VariantChooserProps {
 
 export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode, current, onPick, onClose }: VariantChooserProps) {
   const dayparts = variantDayparts(item);
-  const [daypart, setDaypart] = useState(dayparts.includes(startDaypart) ? startDaypart : dayparts[0]);
+  // A custom product has sections, and always takes this daypart (it never follows another)
+  const custom = !!item.servedAt;
+  const [daypart, setDaypart] = useState(dayparts.includes(startDaypart) ? startDaypart : custom && startDaypart === 'Custom' ? 'All Day' : dayparts[0]);
   const [stationKey, setStationKey] = useState<string | null>(null);
   const options = useMemo(() => variantsIn(item, daypart), [item, daypart]);
 
   // Start on the current choice (fixing), else on the only station when there's one
   useEffect(() => {
     const cur = current && current.choice !== 'review'
-      ? options.find(v => v.stationId === current.stationId && v.mealPeriodId === current.mealPeriodId)
+      ? options.find(v => v.key === findVariant(item, current)?.key)
       : undefined;
     setStationKey(cur?.key ?? (options.length === 1 ? options[0].key : null));
-  }, [options, current]);
+  }, [options, current, item]);
 
   const station = options.find(v => v.key === stationKey) ?? null;
   const confirm = () => {
@@ -53,17 +55,17 @@ export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode,
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center modal-container md:p-4" role="dialog" aria-modal="true" aria-label={`Choose station for ${item.name}`}>
+    <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center modal-container md:p-4" role="dialog" aria-modal="true" aria-label={`Choose ${custom ? 'section' : 'station'} for ${item.name}`}>
       <div className="absolute inset-0 bg-black/40 refresh-sheet-fade" onClick={onClose} />
       <div className="relative modal-content flex flex-col w-full md:max-w-lg max-h-[85vh] bg-white dark:bg-gray-800 rounded-t-xl md:rounded-xl shadow-xl refresh-sheet-in">
         <div className="modal-header flex items-start gap-3 px-4 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700">
           <div className="flex-1 min-w-0">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white truncate">
-              {mode === 'add' ? `Add ${item.name.trim()}` : `Station for ${item.name.trim()}`}
+              {mode === 'add' ? `Add ${item.name.trim()}` : `${custom ? 'Section' : 'Station'} for ${item.name.trim()}`}
               {item.size && (item.sizes?.length ?? 0) > 1 && <span className="ml-1.5 text-sm font-normal text-gray-500 dark:text-gray-400">{item.size}</span>}
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {mode === 'add' ? 'Pick the station it’s served at, so the label shows the right item.' : 'Which station this item stands for on the label.'}
+              {mode === 'add' ? `Pick the ${custom ? 'section' : 'station'} it’s served at, so the label shows the right ${custom ? 'name and price' : 'item'}.` : `Which ${custom ? 'section' : 'station'} this item stands for on the label.`}
             </p>
           </div>
           <button onClick={onClose} aria-label="Close" className="h-9 w-9 -mr-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
@@ -73,7 +75,7 @@ export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode,
 
         <div className="modal-body flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
           {/* Daypart: preselected, changeable */}
-          <section>
+          {!custom && <section>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white mb-2">
               <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
               Daypart
@@ -100,13 +102,13 @@ export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode,
             {daypart !== pageDaypart && (
               <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">It follows {daypart}’s days on this page.</p>
             )}
-          </section>
+          </section>}
 
           {/* Station */}
           <section>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white mb-2">
               <Utensils className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-              Meal station
+              {custom ? `Section · ${daypart}` : 'Meal station'}
             </h3>
             <div className="space-y-1.5">
               {options.map(v => {
@@ -154,7 +156,7 @@ export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode,
         </div>
 
         <div className="flex items-center gap-3 px-4 sm:px-5 py-3 border-t border-gray-200 dark:border-gray-700 safe-area-bottom">
-          <span className="flex-1 text-xs text-gray-500 dark:text-gray-400">{station ? null : 'Pick the station'}</span>
+          <span className="flex-1 text-xs text-gray-500 dark:text-gray-400">{station ? null : custom ? 'Pick the section' : 'Pick the station'}</span>
           <Button variant="outline" onClick={onClose} className="h-12">Cancel</Button>
           <Button onClick={confirm} disabled={!station} className="h-12">
             {mode === 'add' ? 'Add' : 'Done'}

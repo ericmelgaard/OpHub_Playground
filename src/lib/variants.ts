@@ -1,6 +1,7 @@
 import { MenuItem, PlacedVariant, ProductVariant, VariantField } from '../types';
 import { sortDayparts } from './weekSchedule';
 import { stationKey } from './stations';
+import { activeSections } from './servedAt';
 
 // Products and variants (menu platform spec v2.6 §6, F8, D60, D64). Each portion of a source recipe is
 // its own product (MRN + portion; sizes of one MRN are linked for display only). Each meal station +
@@ -11,21 +12,32 @@ export const variantKey = (stationId: number, mealPeriodId: number) => `${statio
 
 // The product's variants in one daypart (by meal period name)
 export const variantsIn = (item: MenuItem, daypart: string): ProductVariant[] =>
-  (item.variants ?? []).filter(v => v.daypart === daypart);
+  (item.variants ?? []).filter(v => v.daypart === (daypart === 'Custom' && v.section !== undefined ? 'All Day' : daypart));
 
 // Dayparts the product is served in, in the order its variants come
 export const variantDayparts = (item: MenuItem): string[] =>
   [...new Set((item.variants ?? []).map(v => v.daypart))];
 
-// A variant matches on its station and any of its meal periods (two with the same name are one variant)
-export const findVariant = (item: MenuItem, placed: Pick<PlacedVariant, 'stationId' | 'mealPeriodId'>) =>
-  item.variants?.find(v => v.stationId === placed.stationId &&
+// A variant matches on its station and any of its meal periods (two with the same name are one variant).
+// A custom product's matches on section + daypart; when that's gone, Any section's values are used, else
+// the product's own (spec D131). Any section changed to a named one takes its labels with it (§15.3)
+export function findVariant(item: MenuItem, placed: Omit<PlacedVariant, 'choice'>): ProductVariant | undefined {
+  if (placed.section !== undefined) {
+    const at = placed.daypart ? variantsIn(item, placed.daypart).filter(v => v.section !== undefined) : [];
+    return at.find(v => v.section === placed.section) ?? at.find(v => v.section === '') ?? (placed.section === '' && at.length === 1 ? at[0] : undefined);
+  }
+  return item.variants?.find(v => v.section === undefined && v.stationId === placed.stationId &&
     (v.mealPeriodId === placed.mealPeriodId || v.mealPeriodIds?.includes(placed.mealPeriodId)));
+}
+
+// What a station filter matches a variant on
+const filterKey = (v: ProductVariant) => v.section ?? stationKey(v.station);
 
 export const placed = (v: ProductVariant, choice: PlacedVariant['choice']): PlacedVariant => ({
   stationId: v.stationId,
   mealPeriodId: v.mealPeriodId,
   choice,
+  ...(v.section !== undefined ? { section: v.section, daypart: v.daypart } : {}),
 });
 
 // What adding the product to a daypart page means (F8):
@@ -33,6 +45,7 @@ export const placed = (v: ProductVariant, choice: PlacedVariant['choice']): Plac
 // - inferred: one station serves it in that daypart (its own, or the one it follows from another
 //   daypart), or the station filter narrows it to one, so it's chosen. One is never asked
 //   (decided 2026-12-23).
+//   A custom product goes to Any section unless the filter names one of its sections (spec D132).
 // - choose: a person picks (several stations)
 export type VariantPick =
   | { kind: 'none' }
@@ -43,9 +56,11 @@ export function pickVariant(item: MenuItem, daypart: string, stationKeys?: Set<s
   const all = variantsIn(item, daypart);
   if (all.length === 0) return { kind: 'none' };
   // Stations picked in Available Items' filter narrow the choice
-  const filtered = stationKeys?.size ? all.filter(v => stationKeys.has(stationKey(v.station))) : [];
+  const filtered = stationKeys?.size ? all.filter(v => stationKeys.has(filterKey(v))) : [];
   if (filtered.length === 1) return { kind: 'inferred', variant: placed(filtered[0], 'inferred') };
   const options = filtered.length > 1 ? filtered : all;
+  const any = options.find(v => v.section === '');
+  if (any) return { kind: 'inferred', variant: placed(any, 'inferred') };
   if (options.length > 1) return { kind: 'choose', reason: 'station' };
   return { kind: 'inferred', variant: placed(options[0], 'inferred') };
 }
@@ -126,12 +141,15 @@ export function defaultVariant(item: MenuItem): ProductVariant | undefined {
 
 // The price a product card or row shows: its default variant's (with any value set here)
 export function cardPrice(item: MenuItem): string {
+  // A custom product's: its first section's, as its sheet shows
+  if (item.servedAt) return (parseFloat(activeSections(item.servedAt)[0]?.local.price ?? item.price) || 0).toFixed(2);
   const v = defaultVariant(item);
   return (parseFloat(v ? variantValues(item, v).price.value : item.price) || 0).toFixed(2);
 }
 
 // Weekdays a variant is served on (from the dates the source served it there), optionally in one week
 export function variantDays(v: ProductVariant, weekStart?: string): number[] {
+  if (v.offered) return v.offered;
   let dates = v.dates;
   if (weekStart) {
     const start = new Date(`${weekStart}T00:00:00`);
@@ -142,6 +160,19 @@ export function variantDays(v: ProductVariant, weekStart?: string): number[] {
   return [...new Set(dates.map(d => new Date(`${d}T00:00:00`).getDay()))].sort();
 }
 
+// A copy of the item as it is on a page: the variant stored there. A custom product with none stored
+// (on the label before it had sections) uses the one adding it now would, when that's clear
+export function onPageAs(item: MenuItem, pageDaypart: string, stored?: PlacedVariant | null): MenuItem {
+  if (stored) return { ...item, variant: stored };
+  if (!item.servedAt) return item;
+  const pick = pickVariant(item, pageDaypart);
+  return pick.kind === 'inferred' ? { ...item, variant: pick.variant } : item;
+}
+
+// Which daypart a custom product is added as: the page's own when it's offered there, else the one browsed
+export const customAddDaypart = (item: MenuItem, pageDaypart: string, browsed?: string) =>
+  browsed && variantsIn(item, pageDaypart).length === 0 ? browsed : pageDaypart;
+
 // The variant a page item stands for, when it names one that still exists
 export const placedVariantOf = (item: MenuItem): ProductVariant | undefined =>
   item.variant ? findVariant(item, item.variant) : undefined;
@@ -151,9 +182,10 @@ export function choiceHint(item: MenuItem, daypart: string, stationKeys?: Set<st
   const pick = pickVariant(item, daypart, stationKeys);
   if (pick.kind !== 'choose') return null;
   const all = variantsIn(item, daypart);
-  const filtered = stationKeys?.size ? all.filter(v => stationKeys.has(stationKey(v.station))) : [];
+  const filtered = stationKeys?.size ? all.filter(v => stationKeys.has(filterKey(v))) : [];
   const n = (filtered.length > 1 ? filtered : all).length;
-  return n > 1 ? `${n} stations` : 'Pick the station';
+  const word = item.servedAt ? 'section' : 'station';
+  return n > 1 ? `${n} ${word}s` : `Pick the ${word}`;
 }
 
 // The size this product is, shown only when its recipe comes in more than one ("1 lb")

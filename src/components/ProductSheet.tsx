@@ -16,8 +16,9 @@ import type { ProductInput } from '../services/api';
 import { RichText, LabelName } from './RichText';
 import { RichTextEditor } from './RichTextEditor';
 import { productSource } from '../lib/sources';
-import { ProductEditPage, DietaryIcon, splitAllergens, type ProductScheduleRow, customServedAt } from './ProductEditPage';
-import { ServedAtDetails, servedRows, type ServedStation } from './ServedAtEditor';
+import { ProductEditPage, DietaryIcon, splitAllergens, type ProductScheduleRow } from './ProductEditPage';
+import { ServedAtDetails, servedRows } from './ServedAtEditor';
+import { activeSections, customServedAt, type ServedStation } from '../lib/servedAt';
 import { deviceName } from '../lib/deviceName';
 import { CopyButton } from './CopyButton';
 import { VariantList, VariantDetails, FromTag, money, variantRows } from './ProductVariants';
@@ -164,8 +165,9 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
 }) {
   // The variant being viewed (station + daypart)
   // Always one variant when there are any: the picked one, else the one the card stands for
-  const variant = item.variants?.find(v => v.key === viewing) ?? defaultVariant(item) ?? null;
-  const hasVariants = (item.variants?.length ?? 0) > 0;
+  // (a custom product shows its sections instead: servedStation)
+  const variant = servedAt ? null : item.variants?.find(v => v.key === viewing) ?? defaultVariant(item) ?? null;
+  const hasVariants = !servedAt && (item.variants?.length ?? 0) > 0;
   // A custom product's: the picked station, else its first
   const servedStation = servedAt?.find(s => !s.removed && s.key === viewing) ?? servedAt?.find(s => !s.removed);
 
@@ -423,7 +425,9 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
           variant="open"
           // The variant shown opens the label page on its daypart and is added as that one, unless
           // another daypart or station is picked there
-          onClick={() => onAddToLabel(variant ? { ...item, variant: placed(variant, 'user') } : item)}
+          onClick={() => onAddToLabel(variant ? { ...item, variant: placed(variant, 'user') }
+            : servedStation && servedAt && activeSections(servedAt).length > 1 ? { ...item, variant: { stationId: 0, mealPeriodId: 0, choice: 'user', section: servedStation.key } }
+            : item)}
           title={variant ? `Adds it as served at ${variant.station} (${variant.daypart})` : undefined}
           className="flex-1 h-12 gap-2"
         >
