@@ -39,11 +39,16 @@ people filter, then pick from a few.
     A **Last refresh** row (New / Updated, the refresh tags) shows while the last refresh tagged any
     of the week's products; it filters with the panel's **Last refresh** section (filter `refresh`).
     The demo tags 3 New and 12 Updated on load (`demoRefreshTags()`, browser only);
-  - the **retention policy** in one gray line with an `Archive` icon, always shown (28 days → Not on
-    the menu, 90 → archived, a year later deleted; never while on labels). When there are products not
-    on the menu: a count chip (filter `menu_status` `off_menu`, which reaches past the week) and an amber
-    **Archiving soon (N) · Review** when some archive in the next 14 days (filter `menu_status`
-    `archive_soon`). No dates: what matters is that they're close, not the day.
+  - **archiving** (spec §10.5, `src/lib/retention.ts`): "3 products are archiving soon. Their menu has
+    ended and they aren't in use." with **Review**, or the rule in one gray line when there are none.
+- **Archiving soon** (filter `menu_status` `archive_soon`, reaches past the week) is its own list
+  (`ArchivingSoonList.tsx`), the first to go first: the day each is archived, when its menu ended, Edited,
+  and **Add to label**, **Keep longer** (7 more days) and **Archive now** (asks first), for one or several.
+  A source product is archiving soon for 7 days from the day its last menu ended while it isn't in use
+  (Default Week, repeating weeks, or a label from today on), then archived, then deleted after 30 days, or
+  366 with edits. The same tag is on its card, and its day on its sheet. **Sample data:** the menu's end
+  isn't stored, so `applyDemoRetention()` picks six products (fewer show: any in use are left out), and the choices last until a refresh. Not
+  built: the Archived list and Restore, and custom products waiting for approval.
 - **"On labels, not on the menu" is per day:** a label uses it on a day the source doesn't serve it
   that day (`onLabelsNotServed()`); with the Day filter set, only those days count.
 - Searching or filtering shows the list; clearing everything returns to the summary, not the list.

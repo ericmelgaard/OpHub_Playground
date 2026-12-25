@@ -18,6 +18,7 @@ import { RichTextEditor } from './RichTextEditor';
 import { productSource } from '../lib/sources';
 import { ProductEditPage, DietaryIcon, splitAllergens, type ProductScheduleRow } from './ProductEditPage';
 import { ServedAtDetails, servedRows } from './ServedAtEditor';
+import { ArchivingSoonNotice } from './ArchivingSoonList';
 import type { LabelChanges, LabelPlacement } from '../lib/sectionLabels';
 import { activeSections, customServedAt, type ServedStation } from '../lib/servedAt';
 import { deviceName } from '../lib/deviceName';
@@ -229,6 +230,8 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
       />
 
       <div className="flex-1 overflow-y-auto scrollbar-thin px-4 sm:px-6 py-5 space-y-6">
+        {item.archiveOn && <ArchivingSoonNotice item={item} onArchived={onClose} />}
+
         {/* Sizes of the same recipe are separate products; link to the others */}
         {sizeOf(item) && (
           <div className="flex flex-wrap items-center gap-1.5">

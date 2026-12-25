@@ -314,6 +314,10 @@ using it for both would confuse staff and the code.
 | **Purged** | Deleted for good, edits included | No | Automatically **1 year and 1 day (366 days) after it was archived** (§11.5) |
 | Back to **Active** | Served again before it's purged | Yes, tagged **New** (or "Back") | ETL sees it again: same product found by MRN + portion; edits kept |
 
+> **Replaced 2026-12-25:** products are archived 7 days after their last menu ends when they aren't in use,
+> and deleted 30 days later, or 366 with edits (menu platform spec §10.5 and §10.6, `src/lib/retention.ts`).
+> There's no Not on the menu step. The days in the rest of this section are the old ones.
+
 **Retention policy (decided 2026-12-03; platform defaults, not a setting yet):** 28 days unseen →
 Not on the menu; 90 days unseen → Archived; 366 days archived → Purged. Days, not cycles, so the
 rule reads the same at every store whatever its template length. "Seen" = the ETL validated a menu

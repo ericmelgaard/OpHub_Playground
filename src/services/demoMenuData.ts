@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { getWeekStartDate, getWeekEndDate, localDate } from '../lib/weekSchedule';
+import { addDays, getWeekStartDate, getWeekEndDate, localDate } from '../lib/weekSchedule';
 import type { MenuItem } from '../types';
 
 // Demo cases for products served in several sizes and at several stations (the "Products and
@@ -76,31 +76,30 @@ const asSourceItem = (r: any) => ({
   sortOrder: r.sort_order,
 });
 
-// ---- Demo: products no longer on the menu (retention, src/lib/productsWeek.ts) ---------------
-// The stored copy only keeps this week and next (cleanup drops past days, and direct-insert takes
-// dates a week back at most), so no product is ever 28+ days unseen here. In the browser only, a
-// few products the source serves next week but not this week are shown as last served 30–85 days
-// ago: they drop out of the weeks and show under "Not on the menu" in the Products summary, three
-// of them due to archive within 14 days. Nothing is written. Remove this when products keep their
-// last-seen date in storage (docs/PRODUCT_DATA_DELIVERY.md §13 step 4).
+// ---- Demo: products whose menu has ended (src/lib/retention.ts) -------------------------------
+// The stored copy doesn't say when a menu ends. In the browser only, a few products the source serves
+// next week but not this week are shown as if their last menu ended in the last few days: they drop
+// out of the weeks and are Archiving soon. Nothing is written. Remove this when products carry the day
+// their menu ended.
 const DEMO_RETENTION = true;
-const DEMO_DAYS_AGO = [30, 45, 60, 78, 82, 85];
+const DEMO_ENDED_DAYS_AGO = [5, 5, 4, 3, 3, 1];
 
 export function applyDemoRetention(items: MenuItem[]): MenuItem[] {
   if (!DEMO_RETENTION) return items;
   const thisWeek = { from: localDate(getWeekStartDate(0)), to: localDate(getWeekEndDate(getWeekStartDate(0))) };
+  // By the source's name, so editing one doesn't change which are picked
+  const sourceName = (i: MenuItem) => i.source?.name ?? i.name;
   const picks = items
     .filter(i => !i.mrn.startsWith('CUSTOM-') && i.dates?.length
       && !i.dates.some(d => d >= thisWeek.from && d <= thisWeek.to))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .slice(0, DEMO_DAYS_AGO.length);
-  const daysAgo = new Map(picks.map((p, n) => [p.id, DEMO_DAYS_AGO[n]]));
+    .sort((a, b) => sourceName(a).localeCompare(sourceName(b)))
+    .slice(0, DEMO_ENDED_DAYS_AGO.length);
+  const daysAgo = new Map(picks.map((p, n) => [p.id, DEMO_ENDED_DAYS_AGO[n]]));
   return items.map(i => {
     const ago = daysAgo.get(i.id);
     if (ago === undefined) return i;
-    const seen = new Date();
-    seen.setDate(seen.getDate() - ago);
-    return { ...i, dates: [], activeDays: [], availabilityData: [], daysByDaypart: {}, lastSeen: localDate(seen) };
+    const ended = addDays(localDate(new Date()), -ago);
+    return { ...i, dates: [], activeDays: [], availabilityData: [], daysByDaypart: {}, lastSeen: ended, menuEnded: ended };
   });
 }
 
