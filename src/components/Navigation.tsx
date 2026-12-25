@@ -601,7 +601,7 @@ export function Navigation({
                           }}
                           className={`flex justify-start gap-2 w-full px-3 py-2 text-sm rounded-md ${
                             theme === value
-                              ? 'text-brand-navy bg-brand hover:bg-sky-400'
+                              ? 'bg-brand-action text-white hover:bg-brand-action-dark hover:text-white'
                               : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                           }`}
                         >

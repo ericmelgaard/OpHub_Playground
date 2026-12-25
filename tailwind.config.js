@@ -11,6 +11,9 @@ export default {
           dark: '#0088bd',
           light: '#8ed9f8',
           navy: '#002f5e',
+          // Buttons that save or finish something. The cyan above is too light for white text (2.55:1)
+          action: '#1f78b8',
+          'action-dark': '#1b6ca6',
         },
         // Store level color, the same scale as Studio's (tailwind.config.js there)
         wand: {

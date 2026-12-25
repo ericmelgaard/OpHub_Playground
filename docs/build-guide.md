@@ -48,7 +48,8 @@ add Material UI, its icons, its fonts, ripples or its colors. Take these from it
   a moment shows progress where the person clicked or tapped.
 - **Every control has its states:** default, hover, focus, pressed, selected, disabled, and error
   where it applies. They look the same on every screen.
-- **One main action per screen or panel.** It's the filled button; the rest are outline or ghost.
+- **One main action per screen or panel.** When it saves or finishes something it's the filled button;
+  the rest are outline or ghost. A page where nothing gets saved has no filled button (see Button styles).
 - **Size controls for the device the app is made for** (table below). Nothing important needs hover in
   any app.
 - **Dialogs interrupt, so use them only for a decision.** Details open in a sheet, choices in a menu,
@@ -107,15 +108,19 @@ The ones in use live in `tailwind.config.js` under `brand`; don't retype hex val
 
 | Role | Tailwind | Used for |
 |---|---|---|
-| **Primary action** | `bg-brand text-brand-navy hover:bg-sky-400` (`#00ADEF`) | Filled primary buttons, in light and dark mode. Never white text on brand blue: it's too faint to read (2.55:1) |
+| **Save or finish** | `bg-brand-action text-white hover:bg-brand-action-dark` (`#1F78B8`, hover `#1B6CA6`) | Filled buttons, the same in light and dark mode (white text 4.73:1, hover 5.61:1). Also a solid selected state: checked boxes, a chosen toggle, count pills |
+| **Open or start** | `border-brand` (`#00ADEF`); text `brand-action-dark`, dark `brand-light` | Outlined buttons that open or start something |
 | **Primary / accent** | `sky` (text 700, dark 400; soft bg 50, dark 900; focus ring 600, dark 400) | Links, selected state, focus, "in progress", info |
-| Brand navy | `brand-navy` (`#002F5E`) | Brand headers, and text and icons on primary buttons — the top nav bar is `bg-brand-navy` in light mode and `dark:bg-gray-950` in dark mode, with `hover:bg-white/10 dark:hover:bg-gray-900` controls |
+| Brand navy | `brand-navy` (`#002F5E`) | Brand headers — the top nav bar is `bg-brand-navy` in light mode and `dark:bg-gray-950` in dark mode, with `hover:bg-white/10 dark:hover:bg-gray-900` controls |
 | Store magenta | `wand-magenta` (600 light / 400 dark, the same scale as Studio) | Store-level icons only (see Location levels) |
 | Neutrals | `gray` | Surfaces, borders, body text |
 | Success | `emerald` | Synced, done, complete, "New" |
 | Warning | `amber` | Pending, partial, substitution, "Updated", needs attention |
 | Error / destructive | `red` | Failed, delete, errors. Delete buttons are white on `red-600` |
 | Auto Fill | `teal` | System-generated / auto-filled content only |
+
+**Brand blue `#00ADEF`** is for the logo, icons, outlines and highlights. Never put white text on it:
+it's too faint to read (2.55:1).
 
 **Dayparts** (category colors — only on daypart chips, bars, and labels):
 Breakfast `coffee` · Brunch `olive` · Lunch `emerald` · Dinner `blue` · Late Night `violet` ·
@@ -209,6 +214,20 @@ Never use inline `style={{ color }}` or arbitrary values like `bg-[rgb(...)]` fo
   `Select`, `Label`, `Textarea`, `DropdownMenu`, `Popover`). Don't hand-style a `<button>` when `Button` fits.
 - Long pick lists (stations, etc.) use a `Popover` with search, item counts, and large touch rows —
   not a native `<select>`. Reference: `src/components/StationPicker.tsx`.
+- **Button styles.** The style says what the button does, so it's the same in every app:
+
+  | Style | `Button` variant | Use it for | Examples |
+  |---|---|---|---|
+  | Filled blue | `default` | Saves or finishes something | Save, Apply, Done, Send now, "Create product" at the end of the form |
+  | Outlined blue | `open` | Opens or starts something | Create Product, Refresh Products, Quick Add |
+  | Gray outline or plain | `outline`, `ghost` | Everything else | Cancel, Filters |
+  | Filled red | `destructive` | Deletes something | Delete |
+
+  - `open` is `border border-brand bg-white text-brand-action-dark hover:bg-sky-50 dark:bg-gray-800
+    dark:text-brand-light dark:hover:bg-sky-900/30`. Buttons side by side use exactly the same one.
+  - Save stays filled in dark mode too. It has to be easy to find, and it goes from faded to solid
+    when there's something to save.
+  - The outline is lighter than 3:1 on white, so the words must always be there to mark the button.
 - Split button (primary action + chevron menu of related actions): `Button` + `DropdownMenu`,
   as in `PendingChangesButton` (`src/components/PendingChanges.tsx`). Destructive menu items are red.
 - Need a component that doesn't exist yet? Add it from shadcn/ui (new-york style) into
@@ -276,7 +295,7 @@ and `shell/LocationNavigator.tsx`; OpHub playground: the dropdown in `Navigation
 Reference: `src/components/FilterSidebar.tsx` (Products page), opened from the toolbar in
 `src/components/MenuFilters.tsx`. Every list or grid that needs filtering uses this pattern.
 - **Trigger:** an outline `Button` labeled "Filters" in the toolbar, with
-  `PanelLeftOpen` / `PanelLeftClose` icons. Show a `sky-500` count pill with `brand-navy` text when filters are active,
+  `PanelLeftOpen` / `PanelLeftClose` icons. Show a `brand-action` count pill with white text when filters are active,
   and a sky selected state while the panel is open.
 - **Panel:** docks on the left beside the content (`flex gap-6`, content `flex-1 min-w-0`), so
   results update live while it's open. Width `w-80` (`md:w-72 lg:w-80`); it collapses to `w-0`.
@@ -360,7 +379,7 @@ form (`block` for a sheet footer: full width, `h-11`, or `h-12` in OpHub). The c
 Save, Review changes (when there's a list), Discard changes.
 - **Off until something changes.** Save stays visible but disabled with no changes ("No changes
   to save" tooltip), on the label header too. Changing a value back to what it was counts as no change.
-- **Count in the button:** a `bg-white/25` pill with the number of changes (fields for a form,
+- **Count in the button:** a white pill with `brand-action-dark` text and the number of changes (fields for a form,
   pending changes for labels).
 - **Split button** (`Button` + `DropdownMenu`, chevron on the right): the menu holds related actions:
   "Review changes" where there's a list to review, and a red **Discard changes** (puts back what

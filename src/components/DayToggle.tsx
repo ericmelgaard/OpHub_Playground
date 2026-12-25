@@ -12,7 +12,7 @@ export function ThreeStageToggle({ state, onChange, disabledReason, allowAuto = 
 }) {
   const states: { value: DisplayToggle; label: string; activeClass: string }[] = [
     { value: 'off', label: 'Off', activeClass: 'bg-gray-500 text-white' },
-    ...(allowAuto ? [{ value: 'auto' as const, label: 'Auto', activeClass: 'bg-sky-500 text-brand-navy' }] : []),
+    ...(allowAuto ? [{ value: 'auto' as const, label: 'Auto', activeClass: 'bg-brand-action text-white' }] : []),
     { value: 'on', label: 'On', activeClass: 'bg-emerald-700 text-white' },
   ];
   return (

@@ -13,10 +13,10 @@ export function PageActionBar({ onQuickAdd, onClearPage, hasItems, canQuickAdd }
     <div className="flex items-center gap-2 px-3 py-2.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/50 flex-shrink-0">
       {canQuickAdd && (
         <Button
-          variant="outline"
+          variant="open"
           size="sm"
           onClick={onQuickAdd}
-          className="flex-1 flex items-center justify-center gap-1.5 text-xs h-8 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/20"
+          className="flex-1 flex items-center justify-center gap-1.5 text-xs h-8"
         >
           <Plus className="h-3.5 w-3.5" />
           Quick Add

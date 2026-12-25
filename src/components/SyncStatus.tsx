@@ -107,7 +107,7 @@ export function SyncStatus({ deviceId, size = 'sm', showActions = false, compact
           className={`inline-flex items-center gap-1 rounded-full font-medium whitespace-nowrap transition-colors ${
             compact ? 'h-6 w-6 justify-center flex-shrink-0' : sz.button
           } ${
-            view.state === 'failed' ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-brand hover:bg-sky-400 text-brand-navy'
+            view.state === 'failed' ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-brand-action text-white hover:bg-brand-action-dark'
           }`}
         >
           <action.icon className={sz.icon} />

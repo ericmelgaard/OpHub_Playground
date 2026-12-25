@@ -420,6 +420,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
           </Button>
         )}
         <Button
+          variant="open"
           // The variant shown opens the label page on its daypart and is added as that one, unless
           // another daypart or station is picked there
           onClick={() => onAddToLabel(variant ? { ...item, variant: placed(variant, 'user') } : item)}

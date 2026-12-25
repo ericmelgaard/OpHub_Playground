@@ -304,7 +304,7 @@ export function FilterSidebar({
               <Filter className="h-4 w-4 text-gray-600 dark:text-gray-300" />
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">Filters</h3>
               {activeFilterCount > 0 && (
-                <span className="inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 text-xs font-medium text-brand-navy rounded-full bg-sky-500">
+                <span className="inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 text-xs font-medium text-white rounded-full bg-brand-action">
                   {activeFilterCount}
                 </span>
               )}

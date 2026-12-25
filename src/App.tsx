@@ -1479,7 +1479,7 @@ function App() {
                     <button
                       onClick={() => setCreatingProduct(true)}
                       data-guide="create-product"
-                      className="flex items-center gap-2 h-12 px-4 text-sm font-medium text-brand-navy rounded-lg hover:bg-sky-400 transition-colors bg-brand"
+                      className="flex items-center gap-2 h-12 px-4 text-sm font-medium rounded-lg transition-colors border border-brand bg-white text-brand-action-dark hover:bg-sky-50 dark:bg-gray-800 dark:text-brand-light dark:hover:bg-sky-900/30"
                     >
                       <Plus className="h-4 w-4" />
                       <span>Create Product</span>
