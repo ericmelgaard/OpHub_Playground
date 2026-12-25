@@ -7,7 +7,8 @@ import type { MenuItem } from '../types';
 import { DAY_ABBR } from '../lib/availability';
 import { daypartColor } from '../lib/daypartColors';
 import { stationKey } from '../lib/stations';
-import { ANY_SECTION as ANY, newStation, type ServedEntry, type ServedField, type ServedStation, type ServedValues } from '../lib/servedAt';
+import { keptValues, placementsOf, type LabelPlacement } from '../lib/sectionLabels';
+import { ANY_SECTION as ANY, newStation, type OnLabels, type ServedEntry, type ServedField, type ServedStation, type ServedValues } from '../lib/servedAt';
 import { WEEK_ORDER } from '../lib/weekSchedule';
 import { DayLetters, FromTag, VariantList, money, type ServedRow } from './ProductVariants';
 import { RichText } from './RichText';
@@ -15,14 +16,13 @@ import { RichTextEditor } from './RichTextEditor';
 
 // A custom product's Served at, one per section with its dayparts inside (menu platform spec 2.16,
 // D129–D135; the data and its rules are in lib/servedAt.ts). The list looks like a source product's;
-// changes are made in its window. Removing a section or daypart doesn't change labels yet (D131).
+// changes are made in its window. Removing a section or daypart that labels use asks what happens there
+// (D131); labels change when the product is saved (lib/sectionLabels.ts).
 
 type Values = ServedValues;
 
 // source: whose meal station it is; none = Any section, or one made here
 export interface StationChoice { key: string; name: string; dayparts: string[]; source?: string }
-export interface LabelRow { label: string; station?: string; daypart: string }
-
 // The store's sections: the source's stations with the dayparts each serves, then those made here for
 // other products, by name
 export function stationChoices(menuItems: MenuItem[], source: string): StationChoice[] {
@@ -102,12 +102,15 @@ export function ServedAtDetails({ station, product }: { station: ServedStation; 
 
 // ---------- Changing a custom product's: everything is in the edit window ----------
 
-export function ServedAtEditor({ stations, onChange, product, labels, choices, dayparts, highlight }: {
+export function ServedAtEditor({ stations, onChange, product, item, opened, labels, choices, dayparts, highlight }: {
   stations: ServedStation[];
   onChange: (next: ServedStation[]) => void;
   product: Record<ServedField, string>;
   // Label pages the product is on
-  labels: LabelRow[];
+  // The product as saved, with its sections then, and the label pages it's on; null = not known (yet)
+  item: MenuItem | null;
+  opened: ServedStation[];
+  labels: LabelPlacement[] | null;
   // The source's stations
   choices: StationChoice[];
   // Every daypart it can be offered at
@@ -120,16 +123,7 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
   const active = stations.filter(s => !s.removed);
   const pending = stations.filter(s => s.removed === 'pending');
 
-  // The station a label page uses: the one naming its station, else Any section, else the only one
-  const labelsOf = (key: string, daypart?: string) => {
-    const serves = (s: ServedStation, d: string) => s.removed !== 'saved' && s.entries.some(e => e.daypart === d && e.on);
-    return [...new Set(labels.filter(l => {
-      if (daypart && l.daypart !== daypart) return false;
-      const fits = stations.filter(s => serves(s, l.daypart));
-      const used = fits.find(s => s.key && l.station && s.key === stationKey(l.station)) ?? fits.find(s => !s.key) ?? (fits.length === 1 ? fits[0] : undefined);
-      return used?.key === key;
-    }).map(l => l.label))];
-  };
+  const labelsOf = (s: ServedStation, daypart?: string) => (item && labels ? placementsOf(item, opened, labels, s, daypart) : []);
   const patch = (key: string, p: Partial<ServedStation>) => onChange(stations.map(s => (s.key === key ? { ...s, ...p } : s)));
 
   // Stations not in use yet: Any section, its own that aren't the source's, then the source's
@@ -143,11 +137,14 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
     const before = stations.find(s => s.key === c.key);
     const known = c.dayparts.some(d => dayparts.includes(d));
     setEditing({
-      station: before ? { ...before, removed: undefined } : newStation(c.key ? c.name : null, dayparts, d => !known || c.dayparts.includes(d)),
+      station: before ? { ...before, removed: undefined, onLabels: undefined } : newStation(c.key ? c.name : null, dayparts, d => !known || c.dayparts.includes(d)),
       isNew: true,
     });
   };
-  const finish = (was: ServedStation, next: ServedStation, isNew?: boolean) => {
+  const finish = (was: ServedStation, edited: ServedStation, isNew?: boolean) => {
+    // Changed to another section: its labels go along
+    const origin = was.was ?? was.key;
+    const next = isNew ? edited : { ...edited, was: origin === edited.key ? undefined : origin };
     // A removed station with the same name gives way to this one
     const rest = stations.filter(s => s.key !== next.key || (!isNew && s.key === was.key));
     onChange(isNew ? [...rest, next] : rest.map(s => (s.key === was.key ? next : s)));
@@ -162,14 +159,14 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
         onEdit={key => setEditing({ station: stations.find(s => s.key === key && !s.removed)! })}
       />
       {pending.map(s => {
-        const n = labelsOf(s.key).length;
+        const n = countLabels(labelsOf(s));
         return (
           <div key={s.key} className="flex items-center gap-3 pl-3 pr-1 min-h-[52px] rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-medium text-gray-500 dark:text-gray-400 truncate">{s.name}</span>
-              <span className="block text-xs text-gray-500 dark:text-gray-400">Removed{labelNote(n)}</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400">Removed{labelNote(s.onLabels, n)}</span>
             </span>
-            <Button type="button" variant="ghost" className="h-12 px-4" onClick={() => patch(s.key, { removed: undefined })}>Undo</Button>
+            <Button type="button" variant="ghost" className="h-12 px-4" onClick={() => patch(s.key, { removed: undefined, onLabels: undefined })}>Undo</Button>
           </div>
         );
       })}
@@ -194,17 +191,23 @@ export function ServedAtEditor({ stations, onChange, product, labels, choices, d
           choices={free.filter(c => c.key !== editing.station.key)}
           taken={active.map(s => s.key)}
           removable={active.some(s => s.key !== editing.station.key)}
-          labelsAt={d => editing.isNew ? [] : labelsOf(editing.station.key, d)}
+          labelsAt={labelsOf}
+          keptAs={(next, at) => item ? keptValues(item, stations.map(s => (s.key === editing.station.key ? next : s)), at, product) : []}
           onCancel={() => setEditing(null)}
           onDone={next => finish(editing.station, next, editing.isNew)}
-          onRemove={() => { patch(editing.station.key, { removed: 'pending' }); setEditing(null); }}
+          onRemove={next => {
+            onChange(stations.map(s => (s.key === editing.station.key ? { ...s, ...next, removed: 'pending' } : s)));
+            setEditing(null);
+          }}
         />
       )}
     </>
   );
 }
 
-const labelNote = (n: number) => (n ? ` · stays on ${plural(n)}` : '');
+const countLabels = (at: LabelPlacement[]) => new Set(at.map(p => p.deviceId)).size;
+const labelNote = (choice: OnLabels | undefined, n: number) =>
+  !choice || !n ? '' : choice === 'remove' ? ` · comes off ${plural(n)} when you save` : ` · stays on ${plural(n)}`;
 
 const FIELDS = ['name', 'price', 'description'] as const;
 const norm = (f: ServedField, v: string) => f === 'price' ? (v.trim() ? (parseFloat(v) || 0).toFixed(2) : '') : v.trim();
@@ -217,7 +220,7 @@ const localOf = (values: Record<ServedField, string>, inherited: Inherited): Val
 
 // One station: which one it is, its values, and its dayparts. A daypart's own days and values, and
 // choosing the station, each take the window's place and come back to it.
-function StationWindow({ station, isNew, product, choices, taken, removable, labelsAt, onCancel, onDone, onRemove }: {
+function StationWindow({ station, isNew, product, choices, taken, removable, labelsAt, keptAs, onCancel, onDone, onRemove }: {
   station: ServedStation;
   isNew?: boolean;
   product: Record<ServedField, string>;
@@ -225,18 +228,18 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
   taken: string[];
   // Another station is left without this one
   removable: boolean;
-  labelsAt: (daypart?: string) => string[];
+  // The label pages using it (one daypart, or all), and what they'd show once it's gone
+  labelsAt: (station: ServedStation, daypart?: string) => LabelPlacement[];
+  keptAs: (next: ServedStation, at: LabelPlacement[]) => string[];
   onCancel: () => void;
   onDone: (next: ServedStation) => void;
-  onRemove: () => void;
+  onRemove: (next: Partial<ServedStation>) => void;
 }) {
   const fromProduct: Inherited = f => ({ value: product[f], from: 'the product' });
   const [which, setWhich] = useState({ key: station.key, name: station.name });
   const [values, setValues] = useState(() => fill(station.local, fromProduct));
   const [entries, setEntries] = useState(station.entries);
-  const [view, setView] = useState<'station' | 'pick' | { edit: string } >('station');
-  // Dayparts unticked here while on labels (how many)
-  const [unticked, setUnticked] = useState<Record<string, number>>({});
+  const [view, setView] = useState<'station' | 'pick' | { edit: string } | { remove: string | null }>('station');
   const local = localOf(values, fromProduct);
   const fromStation: Inherited = f => local[f] !== undefined ? { value: local[f]!, from: which.name } : fromProduct(f);
   const patchEntry = (daypart: string, p: Partial<ServedEntry>) => setEntries(prev => prev.map(e => (e.daypart === daypart ? { ...e, ...p } : e)));
@@ -253,6 +256,27 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
       <Modal title="Change section" onClose={back}>
         <StationPicker choices={choices.filter(c => c.key !== which.key)} taken={taken} onPick={pick} />
       </Modal>
+    );
+  }
+  if (typeof view === 'object' && 'remove' in view) {
+    // One daypart, or the whole section
+    const daypart = view.remove;
+    const at = labelsAt({ ...station, entries }, daypart ?? undefined);
+    const next: ServedStation = daypart
+      ? { ...station, entries: entries.map(e => (e.daypart === daypart ? { ...e, on: false } : e)) }
+      : { ...station, entries, removed: 'pending' };
+    return (
+      <RemovePrompt
+        title={daypart ? `Remove ${daypart} from ${which.name}?` : `Remove ${which.name}?`}
+        at={at}
+        kept={keptAs(next, at)}
+        onCancel={back}
+        onPick={onLabels => {
+          if (!daypart) { onRemove({ entries, onLabels }); return; }
+          patchEntry(daypart, { on: false, onLabels });
+          back();
+        }}
+      />
     );
   }
   if (typeof view === 'object') {
@@ -284,7 +308,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
           <ul className={`${panel} divide-y divide-gray-100 dark:divide-gray-700/50`}>
             {entries.map(e => {
               const last = e.on && onCount === 1;
-              const n = labelsAt(e.daypart).length;
+              const n = countLabels(labelsAt(station, e.daypart));
               return (
                 <li key={e.daypart} className="flex items-center gap-1 pr-1">
                   <button
@@ -295,8 +319,8 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
                     disabled={last}
                     title={last ? 'At least one stays. To stop serving it here, remove the section.' : undefined}
                     onClick={() => {
-                      if (e.on && n) setUnticked(prev => ({ ...prev, [e.daypart]: n }));
-                      patchEntry(e.daypart, { on: !e.on });
+                      if (e.on && n) setView({ remove: e.daypart });
+                      else patchEntry(e.daypart, { on: !e.on, onLabels: undefined });
                     }}
                     className="flex-1 min-w-0 min-h-[60px] pl-3 pr-2 py-2 flex items-center gap-3 text-left disabled:cursor-not-allowed"
                   >
@@ -316,7 +340,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
                             {e.local.name && <span className="truncate">“{e.local.name}”</span>}
                             {n > 0 && <span>On {plural(n)}</span>}
                           </>
-                        ) : `Not served${labelNote(unticked[e.daypart] ?? 0)}`}
+                        ) : `Not served${labelNote(e.onLabels, n)}`}
                       </span>
                     </span>
                   </button>
@@ -344,7 +368,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
             variant="ghost"
             disabled={!removable}
             title={removable ? undefined : 'At least one section stays. Change it, or add another first.'}
-            onClick={onRemove}
+            onClick={() => (labelsAt({ ...station, entries }).length ? setView({ remove: null }) : onRemove({ entries }))}
             className="h-12 px-4 gap-2"
           >
             <Trash2 className="h-4 w-4" /> Remove
@@ -353,6 +377,63 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
         <span className="flex-1" />
         <Button type="button" variant="outline" onClick={onCancel} className="h-12 px-5">Cancel</Button>
         <Button type="button" onClick={() => onDone({ ...station, ...which, local, entries })} className="h-12 px-6">{isNew ? 'Add' : 'Done'}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+// Removing something labels use (D131): which ones and when, and what either answer does there.
+// Nothing changes until the product is saved.
+function RemovePrompt({ title, at, kept, onCancel, onPick }: {
+  title: string;
+  at: LabelPlacement[];
+  kept: string[];
+  onCancel: () => void;
+  onPick: (choice: OnLabels) => void;
+}) {
+  const byLabel = new Map<string, { label: string; when: Set<string> }>();
+  for (const p of at) {
+    const l = byLabel.get(p.deviceId) ?? { label: p.label, when: new Set<string>() };
+    l.when.add(p.when);
+    byLabel.set(p.deviceId, l);
+  }
+  const pages = (leaves: LabelPlacement['leaves']) => new Set(at.filter(p => p.leaves === leaves).map(p => `${p.deviceId}|${p.page}`)).size;
+  const pageCount = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`;
+  const [empty, gaps] = [pages('empty'), pages('empty days')];
+  const choice = 'w-full h-auto min-h-[64px] px-4 py-3 flex-col items-start gap-0.5 whitespace-normal text-left';
+  return (
+    <Modal title={title} onClose={onCancel}>
+      <div className="p-4 space-y-4 overflow-y-auto min-h-0">
+        <div className="space-y-1.5">
+          <p className="text-sm text-gray-700 dark:text-gray-200">It's on {plural(byLabel.size)}:</p>
+          <ul className={`${panel} max-h-48 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700/50`}>
+            {[...byLabel].map(([id, l]) => (
+              <li key={id} className="px-3 py-2 text-sm text-gray-900 dark:text-white">
+                {l.label}
+                <span className="block text-xs text-gray-500 dark:text-gray-400">{[...l.when].join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="space-y-2">
+          <Button type="button" variant="outline" className={choice} onClick={() => onPick('remove')}>
+            <span className="text-sm font-medium">Remove it there too</span>
+            <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
+              From this week on, when you save.
+              {empty > 0 && ` ${pageCount(empty)} will be left empty.`}
+              {gaps > 0 && ` ${pageCount(gaps)} will be empty on some days.`}
+            </span>
+          </Button>
+          <Button type="button" variant="outline" className={choice} onClick={() => onPick('keep')}>
+            <span className="text-sm font-medium">Keep it on labels</span>
+            <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
+              {byLabel.size === 1 ? 'It shows' : 'They show'} {kept.join(' or ')}.
+            </span>
+          </Button>
+        </div>
+      </div>
+      <div className="flex justify-end gap-2 p-4 border-t border-gray-200 dark:border-gray-700">
+        <Button type="button" variant="outline" onClick={onCancel} className="h-12 px-5">Cancel</Button>
       </div>
     </Modal>
   );

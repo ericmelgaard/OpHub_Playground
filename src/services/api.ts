@@ -1020,6 +1020,44 @@ export const api = {
     return attachDaySettings((data || []).map(mapScheduleRow));
   },
 
+  // Every schedule still in use from a week on: later weeks, repeating ones and the Default Weeks.
+  // Throws on failure, unlike the ones above: what's on labels must not look like nothing is.
+  getSchedulesInUse: async (fromWeekStart: string): Promise<DeviceWeekSchedule[]> => {
+    const { data, error } = await supabase
+      .from('device_week_schedules')
+      .select(`
+        *,
+        device_schedule_items(*)
+      `)
+      .or(`is_default.eq.true,is_recurring.eq.true,week_start.gte.${fromWeekStart}`);
+    if (error) throw new Error(error.message);
+    return (data || []).map(mapScheduleRow);
+  },
+
+  // Takes a product off some days of one page of a stored schedule
+  removePlacement: async (scheduleId: string, daypart: string, mrn: string, days: number[]): Promise<void> => {
+    const { error } = await supabase
+      .from('device_schedule_items')
+      .delete()
+      .eq('schedule_id', scheduleId)
+      .eq('daypart', daypart)
+      .eq('menu_item_mrn', mrn)
+      .in('day_of_week', days);
+    if (error) throw new Error(error.message);
+  },
+
+  // Changes the section it stands for there
+  setPlacementVariant: async (scheduleId: string, daypart: string, mrn: string, days: number[], variant: PlacedVariant): Promise<void> => {
+    const { error } = await supabase
+      .from('device_schedule_items')
+      .update({ variant })
+      .eq('schedule_id', scheduleId)
+      .eq('daypart', daypart)
+      .eq('menu_item_mrn', mrn)
+      .in('day_of_week', days);
+    if (error) throw new Error(error.message);
+  },
+
   // All recurring override weeks, used to resolve which weeks a pattern repeats into
   getRecurringSchedules: async (): Promise<DeviceWeekSchedule[]> => {
     const { data, error } = await supabase

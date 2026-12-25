@@ -442,8 +442,12 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   `device_schedule_items.variant` as section + daypart. Adding uses the section picked in the product
   sheet or the Station filter, else Any section, else the only one there; otherwise it asks. An item with
   none stored, or whose section is gone, uses Any section's values, then the product's
-  (`onPageAs()`, `findVariant()`). Auto Fill skips custom products. **Not built:** taking the product off
-  labels when its section or daypart is removed (D131); the page says so. **Stations** on cards are never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
+  (`onPageAs()`, `findVariant()`). Auto Fill skips custom products.
+  **Removing a section or daypart labels use asks** (D131, `src/lib/sectionLabels.ts`): take it off them
+  too, or keep it. It names the labels and the weeks, counting every stored schedule from this week on and
+  the Default Week (`api.getSchedulesInUse`). Labels change after the product saves; ones showing it today
+  are sent then, and any that fail are named. Changing a section to another one takes its labels along
+  without asking. **Stations** on cards are never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
   `src/lib/weekSchedule.ts`; a label's station is its placement). Any product with no daypart is
   offered at all of them and shows "Every daypart" (`productDayparts()` / `ALL_DAYPARTS` in
   `src/lib/stations.ts`) — not the "All Day" daypart.
