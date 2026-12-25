@@ -9,6 +9,9 @@ import { WEEK_ORDER, sortDayparts } from './weekSchedule';
 export type ServedField = 'name' | 'price' | 'description';
 export type ServedValues = Partial<Record<ServedField, string>>;
 
+// A removed section or daypart's labels: take the product off them, or keep it there
+export type OnLabels = 'remove' | 'keep';
+
 export interface ServedEntry {
   daypart: string;
   // Off = removed; its days and values are kept for when it's ticked again
@@ -16,6 +19,8 @@ export interface ServedEntry {
   days: number[];
   // Only what differs from the section (or the product)
   local: ServedValues;
+  // Until Save: what happens to the labels using it, picked when it was unticked
+  onLabels?: OnLabels;
 }
 
 export interface ServedStation {
@@ -27,6 +32,10 @@ export interface ServedStation {
   entries: ServedEntry[];
   // Removed: shown until Save, then kept out of sight for when it's added again
   removed?: 'pending' | 'saved';
+  // Until Save: what happens to the labels using it (removed), and the key it had before it was
+  // changed to another section
+  onLabels?: OnLabels;
+  was?: string;
 }
 
 // People see "section": it covers a place (Outdoor) and a part of the menu (Sides). Only the source's
@@ -83,7 +92,11 @@ export function sectionsToStore(sections: ServedStation[]): ServedStation[] | nu
   const plain = sections.length === 1 && !only.key && !only.removed
     && Object.keys(only.local).length === 0
     && only.entries.every(e => Object.keys(e.local).length === 0 && daysKey(e.days) === daysKey(only.entries[0].days));
-  return plain ? null : sections.map(s => ({ ...s, removed: s.removed ? 'saved' as const : undefined }));
+  return plain ? null : sections.map(({ onLabels: _l, was: _w, ...s }) => ({
+    ...s,
+    removed: s.removed ? 'saved' as const : undefined,
+    entries: s.entries.map(({ onLabels: _e, ...e }) => e),
+  }));
 }
 
 // The sections as variants, one per section + daypart. Each section also has one for All Day pages,

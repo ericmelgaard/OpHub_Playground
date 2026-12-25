@@ -18,6 +18,7 @@ import { RichTextEditor } from './RichTextEditor';
 import { productSource } from '../lib/sources';
 import { ProductEditPage, DietaryIcon, splitAllergens, type ProductScheduleRow } from './ProductEditPage';
 import { ServedAtDetails, servedRows } from './ServedAtEditor';
+import type { LabelChanges, LabelPlacement } from '../lib/sectionLabels';
 import { activeSections, customServedAt, type ServedStation } from '../lib/servedAt';
 import { deviceName } from '../lib/deviceName';
 import { CopyButton } from './CopyButton';
@@ -44,7 +45,7 @@ interface ProductSheetProps {
   // Opens another product in the sheet (another size of the same recipe)
   onOpenProduct?: (item: MenuItem) => void;
   // Saves a new (item null) or edited custom product; resolves to the saved product. Throws on failure.
-  onSave: (input: ProductInput, item: MenuItem | null) => Promise<MenuItem | null>;
+  onSave: (input: ProductInput, item: MenuItem | null, labels?: LabelChanges) => Promise<MenuItem | null>;
   // Sets (or clears, with blank) what labels show for a product. Throws on failure.
   onSaveDisplayName: (item: MenuItem, displayName: string) => Promise<void>;
   // Saves one variant's local values. Throws on failure.
@@ -52,10 +53,11 @@ interface ProductSheetProps {
   // For the edit page's Schedule: how a week is scheduled, and where the product is on labels that week
   weekStateOf?: (weekOffset: number) => WeekState;
   loadSchedule?: (mrn: string, weekOffset: number | null) => Promise<ProductScheduleRow[]>;
+  loadPlacements?: (mrn: string) => Promise<LabelPlacement[]>;
 }
 
 // One product: its details in a right-side sheet. Edit and New product open the full-screen edit page.
-export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, devices, menuItems, onClose, onAddToLabel, onOpenLabel, onOpenProduct, onSave, onSaveDisplayName, onSaveVariant, weekStateOf, loadSchedule }: ProductSheetProps) {
+export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, devices, menuItems, onClose, onAddToLabel, onOpenLabel, onOpenProduct, onSave, onSaveDisplayName, onSaveVariant, weekStateOf, loadSchedule, loadPlacements }: ProductSheetProps) {
   const [editing, setEditing] = useState(false);
   // The variant picked in the sheet (null = the card's), kept while editing so the sheet comes back to it
   const [viewing, setViewing] = useState<string | null>(null);
@@ -83,11 +85,12 @@ export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, 
         menuItems={menuItems}
         weekStateOf={weekStateOf}
         loadSchedule={loadSchedule}
+        loadPlacements={loadPlacements}
         servedKey={creating ? null : viewing}
         onCancel={creating ? onClose : () => setEditing(false)}
         onSaveVariant={item && onSaveVariant ? (v, local) => onSaveVariant(item, v, local) : undefined}
-        onSave={async input => {
-          const saved = await onSave(input, creating ? null : item);
+        onSave={async (input, labels) => {
+          const saved = await onSave(input, creating ? null : item, labels);
           setEditing(false);
           return saved;
         }}

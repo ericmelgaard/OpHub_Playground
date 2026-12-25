@@ -25,7 +25,8 @@ import { productSource, sourceSystem, type ProductSource } from '../lib/sources'
 import { CopyButton } from './CopyButton';
 import { VariantList, money, variantRows } from './ProductVariants';
 import { VariantEditPage } from './VariantEditPage';
-import { ServedAtEditor, stationChoices, type LabelRow } from './ServedAtEditor';
+import { ServedAtEditor, stationChoices } from './ServedAtEditor';
+import { labelChanges, type LabelChanges, type LabelPlacement } from '../lib/sectionLabels';
 import { activeEntries, customServedAt, daypartChoices, type ServedStation } from '../lib/servedAt';
 
 // One product on one label page in a week: the days it shows there
@@ -46,11 +47,14 @@ interface ProductEditPageProps {
   weekStateOf?: (weekOffset: number) => WeekState;
   // Where the product is on labels in a week (null = the Default Week)
   loadSchedule?: (mrn: string, weekOffset: number | null) => Promise<ProductScheduleRow[]>;
+  // Every label page a custom product is on, from this week on and in the Default Week. Throws on failure.
+  loadPlacements?: (mrn: string) => Promise<LabelPlacement[]>;
   // The station or section picked when Edit was tapped (its key): the page opens there
   servedKey?: string | null;
   onCancel: () => void;
   // Saves a new (item null) or edited product. Throws on failure.
-  onSave: (input: ProductInput) => Promise<MenuItem | null>;
+  // labels: what its section changes do there.
+  onSave: (input: ProductInput, labels?: LabelChanges) => Promise<MenuItem | null>;
   // Saves one variant's local values (source products). Throws on failure.
   onSaveVariant?: (variant: ProductVariant, local: Partial<Record<VariantField, string>>) => Promise<void>;
 }
@@ -68,7 +72,7 @@ export const splitAllergens = (s: string | undefined) => (s ? s.split(',').map(a
 type SectionId = 'basics' | 'dayparts' | 'images' | 'ingredients' | 'dietary' | 'schedule' | 'customizations' | 'source';
 
 // Editing or creating a product: a full-screen page like an open label, with a section bookmark nav
-export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, servedKey, onCancel, onSave, onSaveVariant }: ProductEditPageProps) {
+export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, loadPlacements, servedKey, onCancel, onSave, onSaveVariant }: ProductEditPageProps) {
   // A source product's variant being edited (its key), over this page so nothing typed here is lost
   const [editingVariant, setEditingVariant] = useState<string | null>(null);
   // Variants changed here, saved with the page
@@ -94,16 +98,16 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
   const servedDayparts = daypartOptions.filter(d => served.some(e => e.daypart === d));
   const allDayparts = servedDayparts.length === daypartOptions.length;
   const servedDays = WEEK_ORDER.filter(d => served.some(e => e.days.includes(d)));
-  // Label pages it's on, this week and next
-  const [labelRows, setLabelRows] = useState<LabelRow[]>([]);
+  // Label pages it's on; its sections can't be changed until they're known, so nothing on a label is missed
+  const [placements, setPlacements] = useState<LabelPlacement[] | 'loading' | 'failed'>(item && !source && loadPlacements ? 'loading' : []);
   useEffect(() => {
-    if (!item || source || !loadSchedule) return;
+    if (!item || source || !loadPlacements || placements !== 'loading') return;
     let cancelled = false;
-    Promise.all([loadSchedule(item.mrn, 0), loadSchedule(item.mrn, 1)])
-      .then(weeks => { if (!cancelled) setLabelRows(weeks.flat()); })
-      .catch(() => {});
+    loadPlacements(item.mrn)
+      .then(found => { if (!cancelled) setPlacements(found); })
+      .catch(() => { if (!cancelled) setPlacements('failed'); });
     return () => { cancelled = true; };
-  }, [item, loadSchedule]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [item, loadPlacements, placements]); // eslint-disable-line react-hooks/exhaustive-deps
   const [icons, setIcons] = useState<Set<string>>(new Set(item?.iconImages?.map(i => i.name) ?? []));
   const [allergens, setAllergens] = useState<Set<string>>(new Set(splitAllergens(item?.allergens)));
   const [nutrition, setNutrition] = useState<Record<NutrientKey, string>>(() => ({
@@ -291,7 +295,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
           fat: nutrient(nutrition.fat, 'g'),
           sugar: nutrient(nutrition.sugar, 'g'),
         },
-      });
+      }, item && !source && Array.isArray(placements) ? labelChanges(item, initial.servedAt, servedAt, placements) : undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
       setSaving(false);
@@ -522,23 +526,26 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, se
             {/* A source product's stations, dayparts and days come from the source's schedule (view only,
                 spec D72); its values there can be changed. A custom product's are all made here (D129) */}
             <Card id="dayparts" icon={Layers} title="Served at">
-              {!source ? (<>
+              {!source ? (typeof placements === 'string' ? (
+                <div className="flex items-center gap-3 min-h-12 text-sm text-gray-500 dark:text-gray-400">
+                  {placements === 'loading' ? 'Checking which labels use it…' : (<>
+                    <span className="flex-1">Couldn't check which labels use it, so sections can't be changed yet.</span>
+                    <Button type="button" variant="outline" className="h-12 px-4" onClick={() => setPlacements('loading')}>Try again</Button>
+                  </>)}
+                </div>
+              ) : (
                 <ServedAtEditor
                   stations={servedAt}
                   onChange={setServedAt}
                   product={{ name, price, description }}
-                  labels={labelRows}
+                  item={item}
+                  opened={initial.servedAt}
+                  labels={placements}
                   choices={stationOptions}
                   dayparts={daypartOptions}
                   highlight={servedKey}
                 />
-                {labelRows.length > 0 && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Removing a section or daypart doesn't take it off labels yet. There it shows Any section's name and
-                    price, or the product's own.
-                  </p>
-                )}
-              </>) : (<>
+              )) : (<>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   From {sourceName}'s schedule. Each one can have its own name, price, portion and description;
                   everything else comes from the product. Changes elsewhere on this page apply to all of them.

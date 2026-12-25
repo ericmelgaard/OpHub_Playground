@@ -30,13 +30,14 @@ import { SmartLabelFilters } from './components/SmartLabelFilters';
 import { Sidebar, type NavLevel } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
 import { DeviceFirstWorkflow, LabelNav, LocalChange } from './workflows/DeviceFirstWorkflow';
-import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange } from './lib/pendingChanges';
+import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange, showSaveNotice } from './lib/pendingChanges';
 import { isOfferedOnDay, isCustomItem, customOfferedOn, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
 import { valuesOf, localDiff } from './lib/productValues';
 import { PendingChangesBar, PendingChangesSheet } from './components/PendingChanges';
 import { LabelPickerSheet } from './components/LabelPickerSheet';
 import { ProductSheet } from './components/ProductSheet';
 import type { ProductScheduleRow } from './components/ProductEditPage';
+import { labelPlacements, type LabelChanges, type LabelPlacement } from './lib/sectionLabels';
 import { sourceSystem } from './lib/sources';
 import { QuickActionBar, QuickActionType, QuickActionConfig } from './components/QuickActionBar';
 import { CustomizeQuickActionsModal } from './components/CustomizeQuickActionsModal';
@@ -508,6 +509,10 @@ function App() {
     }
     return rows;
   }, [defaultSchedules, recurringSchedules, deviceIds, devices, stationOfDevice, shownDaysOnPage]);
+  // Product edit page → Served at: every label page a custom product is on, from this week on
+  const loadPlacements = useCallback(async (mrn: string) =>
+    labelPlacements(mrn, await api.getSchedulesInUse(getWeekStartString(0)), new Map(devices.map(d => [d.id, deviceName(d)]))),
+  [devices]);
   const productLabelDays = useMemo(
     () => new Map([...productLabelUse].map(([mrn, use]) => [mrn, use.days])),
     [productLabelUse],
@@ -1260,8 +1265,39 @@ function App() {
     setShowLabelPicker(true);
   }, []);
 
+  // Takes a product off the labels, or moves it to another section there, as its section changes said.
+  // The product is already saved, so a label that fails is named rather than stopping the rest.
+  const applyLabelChanges = useCallback(async (mrn: string, { remove, move }: LabelChanges) => {
+    const today = new Date().getDay();
+    const send = new Set<string>();
+    const failed = new Set<string>();
+    const off = new Set<string>();
+    const run = async (p: LabelPlacement, change: () => Promise<void>) => {
+      try {
+        await change();
+        if (p.current && p.days.includes(today)) send.add(p.deviceId);
+        return true;
+      } catch (e) {
+        console.error('Changing a label failed', p.deviceId, e);
+        failed.add(p.label);
+        return false;
+      }
+    };
+    for (const p of remove) {
+      if (await run(p, () => api.removePlacement(p.scheduleId, p.page, mrn, p.days))) off.add(p.deviceId);
+    }
+    for (const { placement: p, variant } of move) {
+      await run(p, () => api.setPlacementVariant(p.scheduleId, p.page, mrn, p.days, variant));
+    }
+    send.forEach(id => { recordLabelChange(id); sendNow(id); });
+    setLabelsVersion(v => v + 1);
+    await refreshCurrentWeek().catch(() => {});
+    if (failed.size > 0) showSaveNotice(`Product saved, but these labels could not be changed: ${[...failed].join(', ')}`);
+    else if (off.size > 0) showSaveNotice(`Saved · taken off ${off.size} ${off.size === 1 ? 'label' : 'labels'}`);
+  }, [refreshCurrentWeek]);
+
   // Create or edit a custom product, reload, and show the saved product in the sheet
-  const handleSaveProduct = useCallback(async (input: ProductInput, item: MenuItem | null) => {
+  const handleSaveProduct = useCallback(async (input: ProductInput, item: MenuItem | null, labels?: LabelChanges) => {
     let saved: MenuItem | null;
     if (item && !isCustomItem(item)) {
       // Linked to a source: save what differs from the source as local values
@@ -1284,6 +1320,7 @@ function App() {
       saved = updated.find(i => i.mrn === item.mrn) ?? null;
     } else if (item) {
       await api.updateCustomProduct(item.mrn, input);
+      if (labels && labels.remove.length + labels.move.length > 0) await applyLabelChanges(item.mrn, labels);
       const updated = await api.getMenuItems();
       setMenuItems(updated);
       saved = updated.find(i => i.mrn === item.mrn) ?? null;
@@ -1293,7 +1330,7 @@ function App() {
     setCreatingProduct(false);
     setProductSheetItem(saved);
     return saved;
-  }, [createMenuItem]);
+  }, [createMenuItem, applyLabelChanges]);
 
   // Display name for any product (Webtrition ones only change it here)
   const handleSaveDisplayName = useCallback(async (item: MenuItem, displayName: string) => {
@@ -1831,6 +1868,7 @@ function App() {
           onOpenLabel={handleOpenLabelFromProductSheet}
           weekStateOf={productWeekStateOf}
           loadSchedule={loadProductSchedule}
+          loadPlacements={loadPlacements}
         />
 
         <LabelPickerSheet
