@@ -80,12 +80,20 @@ Reference: `src/components/UserGuideSheet.tsx`, content in `src/lib/userGuide.ts
   on any tap. Give every new entry a `showMe` when its spot can be reached, and mark the spot
   with `data-guide`.
 
+## Field names → `src/lib/fieldNames.ts` (approved 2026-12-26)
+- General words don't work for people, so a field's name is the one the site's integration uses
+  (Webtrition: station). Take it from `STATION` in new or changed text; don't type it, and don't say "section".
+- Later these come from integration settings, per language, set in Studio. Operator Hub only shows them.
+
 ## Editing a product → full-screen page (approved 2026-11-16)
 Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and New product).
 - Viewing stays in the right-side sheet; **Edit and New product open a full-screen page** like an
   open label: `fixed inset-x-0 top-16 bottom-0` under the top nav, a header bar (close `X`, name,
   "ID · {source} {ID label} · local values", `SaveButton` / Create product), the **Sections** bookmark
   nav on the left (`w-56`, its own scroll, scroll-spy) and the content scrolling beside it.
+- **Create product can start from another one (approved 2026-12-26):** "Fill from an existing product"
+  (`CopyFromProduct.tsx`, shared with Quick Add) fills every value on the page, allergens and dietary icons too,
+  and says to check them. A name already typed is kept. A custom product's stations come along; a source's don't.
 - One card per section (`rounded-xl`, icon + sentence-case title), in this order: Basics, Served at,
   Images, Ingredients, Dietary and nutrition, Schedule, Customizations, Menu source.
   Sections not built yet show an amber **Not built yet** tag and one line on what goes there.
@@ -174,12 +182,10 @@ the only choice when adding. Custom products have no variants.
   The label picker opens on its daypart.
 - **Days follow the variant:** an item that names its variant uses that variant's days (the days
   the source served it at that station and daypart) for Auto, the day pills and Not available.
-- **Auto Fill** knows the station: the item gets that station's variant (`inferred`); when several
-  picked stations serve it, the first is used and marked `review`.
 - **On the page** each item shows its station in gray under the price (display only). It's changed
   from the item's menu (tap the item: Substitute, **Change station**, Remove from page), shown
   when the product is served at more than one station, with the current one under it and a lime
-  `MapPin`; it reads **Choose station** (amber) when unclear. An unclear one (Auto Fill's
+  `MapPin`; it reads **Choose station** (amber) when unclear. An unclear one (stored as
   `review`, or several stations and none picked) also shows an amber **Choose station** button on the
   row, and the page header counts them ("2 need a choice"). Picking is a pending change like any other.
 - Stored on the label item as `variant` (`device_schedule_items.variant`: station, meal period,
@@ -274,11 +280,15 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   Labels (or the page) with pending changes asks first: Keep editing / Discard and leave / Save and leave.
   **Changing location from the header asks the same** (2026-12-22, `guardLeave()` in `App.tsx`):
   pending changes belong to this location's labels. Leaving closes the open label, then changes location.
-- **Auto Fill** (per page) is its own deliberate action, top right of Available Items: pick one or
-  more stations, then confirm ("Add 12 items"). It adds those stations' items for the daypart to
-  the page list (teal "Auto" tag), where they're ordered and turned on/off like any item. The
-  station filter is disabled while a page auto-fills. On tablets, no single tap should add or
-  remove a batch of items.
+- **Auto Fill this station (2026-12-26, replaces the Auto Fill dropdown):** once a daypart and a station are
+  picked, a full-width button above the list says "Auto Fill this station". It does what tapping `+` on each would: same
+  days, station and follow link. Ones that need a choice stay in the list. **The line under the
+  button always says what it will do**: how many, to which page, and for which day or week
+  ("Adds these 7 products to Breakfast for Mon, Dec 21 only."). In the Default Week
+  or a recurring week it says so instead ("every Monday", "every 4 weeks on Monday, starting Mon, Dec 21").
+  The same products stay; it never looks for new ones by itself.
+  "Added 12 from Pizza · Undo" takes its place until anything else changes on the label or it's saved.
+  On tablets, no single tap should add or remove a batch of items **unless Undo is right there**.
 - **Available Items daypart: the daypart picked is the link (approved 2026-11-15).** A dropdown
   chip next to Station (`DaypartFilter` in `src/components/StationPicker.tsx`), with counts.
   - It always lists **one daypart**; there's no All dayparts choice. It opens on the page's
@@ -353,7 +363,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   `device_schedule_items` (`day_of_week`, `state`: `auto` / `on` / `hidden`); a day with no row
   isn't on the label. Added in Every day = 7 rows on Auto (follows the source, including days it
   doesn't serve yet); added on one day = that day's row only ("Pancakes on Tue only"). Turning a
-  day Off deletes that day's row; On sets `state = 'on'`; `hidden` is for Auto Fill. The page's
+  day Off deletes that day's row; On sets `state = 'on'`; `hidden` was for Auto Fill (gone since 2026-12-26). The page's
   Off / Auto / On toggles are worked out from the rows (`daySettingsFromRows()` in
   `src/services/api.ts`) and written back as rows (`setItemDaySettings`). To follow the source all
   week, add it in Every day. **Adding writes only the days it's added for** (one row on a single
@@ -439,15 +449,15 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   days an Every day add starts on. Placing it is still its schedule: changing them never changes a
   label it's already on (days are `offeredOn`, kept apart from `activeDays`).
   **Sections (2026-12-25, spec D129–D135):** a custom product's Served at has one row per
-  section (**Any section** to start), with its dayparts inside, each with its own days, name, price and
-  description (`ServedAtEditor.tsx`). Say "section" for custom products and "meal station" for the
-  source's. They're stored in `custom_served_at` (`src/lib/servedAt.ts`); no row = only the plain Any
+  section (**Any station** to start), with its dayparts inside, each with its own days, name, price and
+  description (`ServedAtEditor.tsx`). **People see "station"** (2026-12-26; it said "section" before): the
+  site's own word, from `src/lib/fieldNames.ts`. "Section" is only the name in the code. They're stored in `custom_served_at` (`src/lib/servedAt.ts`); no row = only the plain Any
   section. `product_dayparts` and the days still hold every one used by any section.
   **On labels** a section is a variant like a source station (`sectionVariants()`), kept in
   `device_schedule_items.variant` as section + daypart. Adding uses the section picked in the product
   sheet or the Station filter, else Any section, else the only one there; otherwise it asks. An item with
   none stored, or whose section is gone, uses Any section's values, then the product's
-  (`onPageAs()`, `findVariant()`). Auto Fill skips custom products.
+  (`onPageAs()`, `findVariant()`).
   **Removing a section or daypart labels use asks** (D131, `src/lib/sectionLabels.ts`): take it off them
   too, or keep it. It names the labels and the weeks, counting every stored schedule from this week on and
   the Default Week (`api.getSchedulesInUse`). Labels change after the product saves; ones showing it today

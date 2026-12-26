@@ -1,3 +1,4 @@
+import { STATION } from './fieldNames';
 import { MenuItem, PlacedVariant, ProductVariant, VariantField } from '../types';
 import { sortDayparts } from './weekSchedule';
 import { stationKey } from './stations';
@@ -68,7 +69,7 @@ export function pickVariant(item: MenuItem, daypart: string, stationKeys?: Set<s
 // A label item's variant on its page, and whether someone needs to pick the station:
 // - its stored variant, if it still exists
 // - else (older items, before variants) the only variant that fits its daypart
-// action 'station': it's unclear which station, or Auto Fill picked among several
+// action 'station': it's unclear which station, or it was marked for review
 export interface VariantStatus {
   variant?: ProductVariant;
   action: 'station' | null;
@@ -186,8 +187,7 @@ export function choiceHint(item: MenuItem, daypart: string, stationKeys?: Set<st
   const all = variantsIn(item, daypart);
   const filtered = stationKeys?.size ? all.filter(v => stationKeys.has(filterKey(v))) : [];
   const n = (filtered.length > 1 ? filtered : all).length;
-  const word = item.servedAt ? 'section' : 'station';
-  return n > 1 ? `${n} ${word}s` : `Pick the ${word}`;
+  return n > 1 ? `${n} ${STATION.many}` : `Pick the ${STATION.one}`;
 }
 
 // The size this product is, shown only when its recipe comes in more than one ("1 lb")

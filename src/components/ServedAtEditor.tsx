@@ -8,7 +8,8 @@ import { DAY_ABBR } from '../lib/availability';
 import { daypartColor } from '../lib/daypartColors';
 import { stationKey } from '../lib/stations';
 import { keptValues, placementsOf, type LabelPlacement } from '../lib/sectionLabels';
-import { ANY_SECTION as ANY, newStation, type OnLabels, type ServedEntry, type ServedField, type ServedStation, type ServedValues } from '../lib/servedAt';
+import { STATION } from '../lib/fieldNames';
+import { newStation, type OnLabels, type ServedEntry, type ServedField, type ServedStation, type ServedValues } from '../lib/servedAt';
 import { WEEK_ORDER } from '../lib/weekSchedule';
 import { DayLetters, FromTag, VariantList, money, type ServedRow } from './ProductVariants';
 import { RichText } from './RichText';
@@ -82,7 +83,7 @@ export function ServedAtDetails({ station, product }: { station: ServedStation; 
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-gray-500 dark:text-gray-400">Name</dt>
         <dd className="text-gray-900 dark:text-white min-w-0 flex items-center"><span className="truncate">{station.local.name ?? product.name}</span>{from('name')}</dd>
-        <dt className="text-gray-500 dark:text-gray-400">Section</dt>
+        <dt className="text-gray-500 dark:text-gray-400">{STATION.title}</dt>
         <dd className="text-gray-900 dark:text-white min-w-0 truncate">{station.name}</dd>
         {own.map(e => (
           <div key={e.daypart} className="contents">
@@ -128,7 +129,7 @@ export function ServedAtEditor({ stations, onChange, product, item, opened, labe
 
   // Stations not in use yet: Any section, its own that aren't the source's, then the source's
   const free = [
-    { key: '', name: ANY, dayparts: [] },
+    { key: '', name: STATION.any, dayparts: [] },
     ...stations.filter(s => s.key && !choices.some(c => c.key === s.key)).map(s => ({ key: s.key, name: s.name, dayparts: [] })),
     ...choices,
   ].filter(c => !active.some(s => s.key === c.key));
@@ -171,14 +172,14 @@ export function ServedAtEditor({ stations, onChange, product, item, opened, labe
         );
       })}
       <Button type="button" variant="open" className="h-12 px-4 gap-2" onClick={() => setEditing('pick')}>
-        <Plus className="h-4 w-4" /> Add section
+        <Plus className="h-4 w-4" /> Add {STATION.one}
       </Button>
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Where it's offered when you add items to a label. Putting it on a label is what schedules it.
       </p>
 
       {editing === 'pick' && (
-        <Modal title="Add section" onClose={() => setEditing(null)}>
+        <Modal title={`Add ${STATION.one}`} onClose={() => setEditing(null)}>
           <StationPicker choices={free} taken={active.map(s => s.key)} onPick={startNew} />
         </Modal>
       )}
@@ -253,7 +254,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
 
   if (view === 'pick') {
     return (
-      <Modal title="Change section" onClose={back}>
+      <Modal title={`Change ${STATION.one}`} onClose={back}>
         <StationPicker choices={choices.filter(c => c.key !== which.key)} taken={taken} onPick={pick} />
       </Modal>
     );
@@ -296,7 +297,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
     <Modal title={isNew ? `Add ${which.name}` : `Edit for ${which.name}`} onClose={onCancel}>
       <div className="p-4 space-y-5 overflow-y-auto min-h-0">
         <div className="space-y-1.5">
-          <Label>Section</Label>
+          <Label>{STATION.title}</Label>
           <button type="button" onClick={() => setView('pick')} className={`${panel} w-full h-12 px-3 flex items-center gap-2 text-left hover:border-sky-300 dark:hover:border-sky-700`}>
             <span className="flex-1 min-w-0 truncate text-sm text-gray-900 dark:text-white">{which.name}</span>
             <span className="text-sm text-sky-700 dark:text-sky-400">Change</span>
@@ -317,7 +318,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
                     aria-checked={e.on}
                     aria-label={e.daypart}
                     disabled={last}
-                    title={last ? 'At least one stays. To stop serving it here, remove the section.' : undefined}
+                    title={last ? `At least one stays. To stop serving it here, remove the ${STATION.one}.` : undefined}
                     onClick={() => {
                       if (e.on && n) setView({ remove: e.daypart });
                       else patchEntry(e.daypart, { on: !e.on, onLabels: undefined });
@@ -367,7 +368,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
             type="button"
             variant="ghost"
             disabled={!removable}
-            title={removable ? undefined : 'At least one section stays. Change it, or add another first.'}
+            title={removable ? undefined : `At least one ${STATION.one} stays. Change it, or add another first.`}
             onClick={() => (labelsAt({ ...station, entries }).length ? setView({ remove: null }) : onRemove({ entries }))}
             className="h-12 px-4 gap-2"
           >
@@ -542,14 +543,14 @@ function StationPicker({ choices, taken, onPick }: {
     <>
       <div className="p-4 pb-3 relative">
         <Search className="absolute left-7 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-        <Input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="Search or type a new section" aria-label="Section" className="h-12 pl-10" />
+        <Input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder={`Search or type a new ${STATION.one}`} aria-label={STATION.title} className="h-12 pl-10" />
       </div>
       <ul className="overflow-y-auto min-h-0 border-t border-gray-100 dark:border-gray-700/50 divide-y divide-gray-100 dark:divide-gray-700/50">
         {key && !exact && (
           <li>
             <button type="button" className={rowClass} onClick={() => onPick({ key, name: query.trim(), dayparts: [] })}>
               <Plus className="h-4 w-4 text-sky-700 dark:text-sky-400 flex-shrink-0" />
-              <span className="text-sm font-medium text-gray-900 dark:text-white">Add “{query.trim()}” as a new section</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">Add “{query.trim()}” as a new {STATION.one}</span>
             </button>
           </li>
         )}

@@ -246,7 +246,7 @@ async function saveSections(mrn: string, sections: ServedStation[]) {
   const missing = /relation|does not exist|schema cache/i.test(error.message);
   // Nothing to clear when the table isn't there yet
   if (missing && !store) return;
-  throw new Error(`Saved, but the sections didn't save: ${missing ? 'apply the "custom served at" migration in Supabase.' : error.message}`);
+  throw new Error(`Saved, but where it's served didn't save: ${missing ? 'apply the "custom served at" migration in Supabase.' : error.message}`);
 }
 
 async function setCustomDays(mrn: string, days: number[]) {

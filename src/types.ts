@@ -191,7 +191,7 @@ export type VariantField = 'name' | 'description' | 'price' | 'portion';
 export interface PlacedVariant {
   stationId: number;
   mealPeriodId: number;
-  // user: picked; inferred: chosen by logic; review: Auto Fill picked among several, needs a look
+  // user: picked; inferred: chosen by logic; review: picked among several, needs a look (nothing sets it now)
   choice: 'user' | 'inferred' | 'review';
   // Custom products: the section ('' = Any section) and daypart, instead of the ids (0)
   section?: string;
@@ -374,7 +374,7 @@ export interface DeviceScheduleItem {
   // The variant (station + meal period, portion) the item stands for on this page
   variant?: PlacedVariant | null;
   // This row is the item on this day (spec v2.7 scheduled item): 'auto' follows the source's
-  // days, 'on' shows anyway, 'hidden' is kept off by Auto Fill
+  // days, 'on' shows anyway, 'hidden' is kept off (nothing sets it now)
   state?: ScheduledState;
 }
 

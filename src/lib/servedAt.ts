@@ -1,4 +1,5 @@
 import type { MenuItem, ProductVariant } from '../types';
+import { STATION } from './fieldNames';
 import { productDayparts, stationKey } from './stations';
 import { WEEK_ORDER, sortDayparts } from './weekSchedule';
 
@@ -38,13 +39,13 @@ export interface ServedStation {
   was?: string;
 }
 
-// People see "section": it covers a place (Outdoor) and a part of the menu (Sides). Only the source's
-// own are called meal stations.
-export const ANY_SECTION = 'Any section';
+// People see the site's own word for it (lib/fieldNames.ts). The name of Any section isn't read from
+// what's stored, so changing the word changes it everywhere.
+const nameOf = (s: ServedStation) => (s.key ? s.name : STATION.any);
 
 export const newStation = (name: string | null, dayparts: string[], on: (d: string) => boolean = () => true, days: number[] = WEEK_ORDER): ServedStation => ({
   key: name ? stationKey(name) : '',
-  name: name ?? ANY_SECTION,
+  name: name ?? STATION.any,
   local: {},
   entries: dayparts.map(d => ({ daypart: d, on: on(d), days: [...days], local: {} })),
 });
@@ -68,10 +69,10 @@ export function withDayparts(sections: ServedStation[], dayparts: string[]): Ser
   return sections.map(s => {
     const all = !s.key && s.entries.every(e => e.on);
     const missing = dayparts.filter(d => !s.entries.some(e => e.daypart === d));
-    if (missing.length === 0) return s;
+    if (missing.length === 0) return { ...s, name: nameOf(s) };
     const entries = [...s.entries, ...missing.map(d => ({ daypart: d, on: all, days: [...WEEK_ORDER], local: {} }))];
     const order = sortDayparts(new Set(entries.map(e => e.daypart)));
-    return { ...s, entries: order.map(d => entries.find(e => e.daypart === d)!) };
+    return { ...s, name: nameOf(s), entries: order.map(d => entries.find(e => e.daypart === d)!) };
   });
 }
 
@@ -110,7 +111,7 @@ export function sectionVariants(product: { name: string; price: string }, sectio
       mealPeriodId: 0,
       mealPeriodIds: [],
       section: s.key,
-      station: s.name,
+      station: nameOf(s),
       daypart,
       name: product.name,
       price: product.price,
