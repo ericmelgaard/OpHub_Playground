@@ -30,6 +30,7 @@ const mkItem = (
     carbohydrates: { value: '0', dailyValue: null, displayValue: '0g' },
     fat: { value: '0', dailyValue: null, displayValue: '0g' },
     sugar: { value: '0', dailyValue: null, displayValue: '0g' },
+    sodium: { value: '0', dailyValue: null, displayValue: '0mg' },
   },
   allergens: '',
   portion: '',

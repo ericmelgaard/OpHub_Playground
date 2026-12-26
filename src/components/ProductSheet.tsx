@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
-import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers } from 'lucide-react';
+import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers, Activity } from 'lucide-react';
 import { Device, MenuItem, ProductVariant, VariantField } from '../types';
 import { FIELD_LABELS } from '../lib/productValues';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { levelIconColor } from '../lib/levelColors';
 import { isCustomItem, wandId, linkedSourceId } from '../lib/labelDisplay';
 import { DAY_ABBR } from '../lib/availability';
 import { parseIngredients } from '../lib/richText';
+import { NUTRIENTS, showNutrient } from '../lib/nutrition';
 import { menuDaysInWeek, getWeekStartString, formatWeekRange, sortDayparts, WEEK_ORDER, type LabelUse, type WeekState } from '../lib/weekSchedule';
 import { productDayparts, ALL_DAYPARTS } from '../lib/stations';
 import { ProductDayRows } from './ProductDays';
@@ -199,6 +200,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
   const description = item.enticingDescription || item.description;
   const ingredientList = useMemo(() => parseIngredients(item.ingredients), [item.ingredients]);
   const [showAllIngredients, setShowAllIngredients] = useState(false);
+  const nutrients = NUTRIENTS.map(n => ({ ...n, shown: showNutrient(item.nutrition?.[n.key]?.value, n.unit) }));
 
   return (
     <>
@@ -338,6 +340,23 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
                   <span key={a} className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700">{a}</span>
                 ))}
               </div>
+            )}
+          </Section>
+        )}
+
+        {/* Calories are beside the price */}
+        {nutrients.some(n => n.shown) && (
+          <Section icon={Activity} title="Nutrition">
+            <dl data-guide="product-nutrition" className="grid grid-cols-3 sm:grid-cols-5 gap-x-3 gap-y-2">
+              {nutrients.map(n => (
+                <div key={n.key}>
+                  <dt className="text-xs text-gray-500 dark:text-gray-400">{n.label}</dt>
+                  <dd className={`text-sm tabular-nums ${n.shown ? 'font-medium text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>{n.shown || 'Not known'}</dd>
+                </div>
+              ))}
+            </dl>
+            {nutrients.some(n => n.shown.endsWith('+')) && (
+              <p className="text-xs text-gray-500 dark:text-gray-400">+ means some ingredients have no data, so there may be more.</p>
             )}
           </Section>
         )}
