@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-26-nutrition',
+    date: '2026-12-26',
+    title: 'See nutrition on a product',
+    text: 'Open a product to see its total fat, carbs, sugar, protein and sodium, with calories beside the price. In Create Product, leave a box empty when you don\'t know the value: it shows "Not known", not 0.',
+    section: 'products',
+  },
+  {
     id: '2026-12-26-add-all',
     date: '2026-12-26',
     title: 'Auto Fill a page from a station',

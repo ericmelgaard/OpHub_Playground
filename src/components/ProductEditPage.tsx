@@ -13,6 +13,7 @@ import { daypartColor } from '../lib/daypartColors';
 import { levelIconColor } from '../lib/levelColors';
 import { isCustomItem, wandId, linkedSourceId, isBaseOffered } from '../lib/labelDisplay';
 import { parseIngredients, plainText } from '../lib/richText';
+import { NUTRIENTS, nutritionFrom, nutritionText, showNutrient } from '../lib/nutrition';
 import {
   menuDaysInWeek, getWeekStartDate, getWeekStartString, formatWeekRange, sortDayparts, WEEK_ORDER, type WeekState,
 } from '../lib/weekSchedule';
@@ -61,14 +62,6 @@ interface ProductEditPageProps {
   onSaveVariant?: (variant: ProductVariant, local: Partial<Record<VariantField, string>>) => Promise<void>;
 }
 
-const NUTRIENTS = [
-  { key: 'protein', label: 'Protein' },
-  { key: 'carbohydrates', label: 'Carbs' },
-  { key: 'fat', label: 'Fat' },
-  { key: 'sugar', label: 'Sugar' },
-] as const;
-type NutrientKey = typeof NUTRIENTS[number]['key'];
-
 export const splitAllergens = (s: string | undefined) => (s ? s.split(',').map(a => a.trim()).filter(Boolean) : []);
 
 type SectionId = 'basics' | 'dayparts' | 'images' | 'ingredients' | 'dietary' | 'schedule' | 'customizations' | 'source';
@@ -112,12 +105,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
   }, [item, loadPlacements, placements]); // eslint-disable-line react-hooks/exhaustive-deps
   const [icons, setIcons] = useState<Set<string>>(new Set(item?.iconImages?.map(i => i.name) ?? []));
   const [allergens, setAllergens] = useState<Set<string>>(new Set(splitAllergens(item?.allergens)));
-  const [nutrition, setNutrition] = useState<Record<NutrientKey, string>>(() => ({
-    protein: item?.nutrition?.protein?.value ?? '',
-    carbohydrates: item?.nutrition?.carbohydrates?.value ?? '',
-    fat: item?.nutrition?.fat?.value ?? '',
-    sugar: item?.nutrition?.sugar?.value ?? '',
-  }));
+  const [nutrition, setNutrition] = useState(() => nutritionText(item?.nutrition));
   // A new product filled from another one: the one it came from
   const [copiedFrom, setCopiedFrom] = useState<MenuItem | null>(null);
   const [saving, setSaving] = useState(false);
@@ -161,12 +149,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     setIngredients(parseIngredients(from.ingredients));
     setIcons(new Set(from.iconImages?.map(i => i.name) ?? []));
     setAllergens(new Set(splitAllergens(from.allergens)));
-    setNutrition({
-      protein: amount(from.nutrition?.protein?.value),
-      carbohydrates: amount(from.nutrition?.carbohydrates?.value),
-      fat: amount(from.nutrition?.fat?.value),
-      sugar: amount(from.nutrition?.sugar?.value),
-    });
+    setNutrition(nutritionText(from.nutrition));
     setServedAt(customServedAt(menuItems, isCustomItem(from) ? from : null).filter(s => !s.removed));
     setCopiedFrom(from);
   };
@@ -174,15 +157,13 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
   const nameMissing = !name.trim();
 
   // What the form holds now, to compare with the source field by field
-  const nutrient = (v: string, unit: string) => ({ value: v.trim() || '0', dailyValue: null, displayValue: `${v.trim() || '0'}${unit}` });
   const current: Partial<ProductValues> = {
     name, description: description || null, price, calories,
     ingredients: ingredients.join(', '), allergens: [...allergens].join(', '),
     icons: iconOptions.filter(i => icons.has(i.name)),
     nutrition: {
       calories: { value: calories || '0', dailyValue: null, displayValue: calories || '0' },
-      protein: nutrient(nutrition.protein, 'g'), carbohydrates: nutrient(nutrition.carbohydrates, 'g'),
-      fat: nutrient(nutrition.fat, 'g'), sugar: nutrient(nutrition.sugar, 'g'),
+      ...nutritionFrom(nutrition),
     },
     // A source product's come from its schedule (view only), so they're never a change here
     ...(source ? {} : { dayparts: servedDayparts }),
@@ -207,12 +188,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     setIngredients(parseIngredients(v.ingredients));
     setAllergens(new Set(splitAllergens(v.allergens)));
     setIcons(new Set((v.icons ?? []).map(i => i.name)));
-    setNutrition({
-      protein: v.nutrition?.protein?.value === '0' ? '' : v.nutrition?.protein?.value ?? '',
-      carbohydrates: v.nutrition?.carbohydrates?.value === '0' ? '' : v.nutrition?.carbohydrates?.value ?? '',
-      fat: v.nutrition?.fat?.value === '0' ? '' : v.nutrition?.fat?.value ?? '',
-      sugar: v.nutrition?.sugar?.value === '0' ? '' : v.nutrition?.sugar?.value ?? '',
-    });
+    setNutrition(nutritionText(v.nutrition));
     setServedAt(initial.servedAt);
     setVariantLocals({});
     setTriedSave(false);
@@ -227,12 +203,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     ingredients: () => setIngredients(parseIngredients(source!.ingredients)),
     allergens: () => setAllergens(new Set(splitAllergens(source!.allergens))),
     icons: () => setIcons(new Set(source!.icons.map(i => i.name))),
-    nutrition: () => setNutrition({
-      protein: source!.nutrition?.protein?.value ?? '',
-      carbohydrates: source!.nutrition?.carbohydrates?.value ?? '',
-      fat: source!.nutrition?.fat?.value ?? '',
-      sugar: source!.nutrition?.sugar?.value ?? '',
-    }),
+    nutrition: () => setNutrition(nutritionText(source!.nutrition)),
     dayparts: () => {}, // view only
   };
   const isLocal = (field: ProductField) => !!source && !sameValue(field, current[field] as never, source[field] as never);
@@ -318,10 +289,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
         allergens: [...allergens].join(', '),
         nutrition: {
           calories: { value: cal, dailyValue: null, displayValue: cal },
-          protein: nutrient(nutrition.protein, 'g'),
-          carbohydrates: nutrient(nutrition.carbohydrates, 'g'),
-          fat: nutrient(nutrition.fat, 'g'),
-          sugar: nutrient(nutrition.sugar, 'g'),
+          ...nutritionFrom(nutrition),
         },
       }, item && !source && Array.isArray(placements) ? labelChanges(item, initial.servedAt, servedAt, placements) : undefined);
     } catch (err) {
@@ -666,16 +634,16 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
               </div>
               <div>
                 <div className="flex items-center text-xs text-gray-500 dark:text-gray-400 mb-1.5">Nutrition{localMark('nutrition')}</div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   {NUTRIENTS.map(n => (
                     <div key={n.key} className="space-y-1.5">
-                      <Label htmlFor={`product-${n.key}`}>{n.label} (g)</Label>
+                      <Label htmlFor={`product-${n.key}`}>{n.label} ({n.unit})</Label>
                       <Input
                         id={`product-${n.key}`}
                         value={nutrition[n.key]}
-                        onChange={e => setNutrition({ ...nutrition, [n.key]: e.target.value.replace(/[^0-9.]/g, '') })}
+                        onChange={e => setNutrition({ ...nutrition, [n.key]: e.target.value.replace(/[^0-9.<+]/g, '') })}
                         inputMode="decimal"
-                        placeholder="0"
+                        placeholder="Not known"
                         className="tabular-nums"
                       />
                     </div>
@@ -1023,10 +991,10 @@ function summarize(field: ProductField, v: Partial<ProductValues>): string {
     case 'allergens': return splitAllergens(v.allergens).join(', ') || 'None';
     case 'icons': return (v.icons ?? []).map(i => i.name).join(', ') || 'None';
     case 'nutrition': {
-      const n = v.nutrition;
-      const parts = ([['protein', 'Protein'], ['carbohydrates', 'Carbs'], ['fat', 'Fat'], ['sugar', 'Sugar']] as const)
-        .map(([k, l]) => n?.[k]?.value && n[k]!.value !== '0' ? `${l} ${n[k]!.value}g` : null)
-        .filter(Boolean);
+      const parts = NUTRIENTS
+        .map(({ key, label, unit }) => [label, showNutrient(v.nutrition?.[key]?.value, unit)])
+        .filter(([, shown]) => shown)
+        .map(([label, shown]) => `${label} ${shown}`);
       return parts.join(' · ') || '—';
     }
     case 'dayparts': return (v.dayparts ?? []).length === 0 ? 'Every daypart' : sortDayparts(v.dayparts!).join(', ');

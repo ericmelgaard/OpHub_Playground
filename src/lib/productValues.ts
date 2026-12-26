@@ -1,6 +1,7 @@
 import { MenuItem, ProductField, ProductValues } from '../types';
 import { productDayparts } from './stations';
 import { parseIngredients } from './richText';
+import { NUTRIENTS, nutritionText } from './nutrition';
 
 // Every product is a WAND item. One linked to a source takes its values from the source, except
 // fields changed here: those are local values (product_local_values), laid over the source when
@@ -47,7 +48,6 @@ export function valuesOf(item: MenuItem): ProductValues {
 }
 
 const split = (s: string) => s.split(',').map(a => a.trim().toLowerCase()).filter(Boolean).sort().join('|');
-const NUTRIENTS = ['protein', 'carbohydrates', 'fat', 'sugar'] as const;
 
 // Comparable form of one field, so formatting differences don't count as a change
 function norm<F extends ProductField>(field: F, v: ProductValues[F] | undefined): string {
@@ -60,8 +60,8 @@ function norm<F extends ProductField>(field: F, v: ProductValues[F] | undefined)
     case 'allergens': return split(String(v ?? ''));
     case 'icons': return ((v as ProductValues['icons']) ?? []).map(i => i.name).sort().join('|');
     case 'nutrition': {
-      const n = v as ProductValues['nutrition'] | undefined;
-      return NUTRIENTS.map(k => parseFloat(n?.[k]?.value || '0') || 0).join('|');
+      const n = nutritionText(v as ProductValues['nutrition'] | undefined);
+      return NUTRIENTS.map(({ key }) => (/^[\d.]+$/.test(n[key]) ? String(parseFloat(n[key])) : n[key])).join('|');
     }
     case 'dayparts': return [...((v as string[]) ?? [])].sort().join('|');
   }
@@ -99,7 +99,7 @@ export function applyLocalValues(item: MenuItem, local: Partial<ProductValues> |
     out.iconImages = local.icons ?? [];
     out.icons = (local.icons ?? []).map(i => i.name);
   }
-  if ('nutrition' in local && local.nutrition) out.nutrition = local.nutrition;
+  if ('nutrition' in local && local.nutrition) out.nutrition = { ...item.nutrition, ...local.nutrition };
   if ('calories' in local) {
     const cal = local.calories || '0';
     out.calories = cal;

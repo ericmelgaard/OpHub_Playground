@@ -1,3 +1,4 @@
+import { nutritionFrom, storedNutrition } from '../lib/nutrition';
 import { MenuItem, Device, Concept, Company, Store, Brand, DeviceGroup, DeviceWeekSchedule, DeviceScheduleItem, ScheduledState, DaySetting, ProductValues, PlacedVariant, ProductVariant, VariantField } from '../types';
 import { ServedStation, daypartChoices, sectionVariants, sectionsToStore, withDayparts } from '../lib/servedAt';
 import { applyLocalValues } from '../lib/productValues';
@@ -488,26 +489,8 @@ export const api = {
             dailyValue: item.nutrition?.calories?.dailyValue || null,
             displayValue: item.nutrition?.calories?.displayValue || item.calories || '0'
           },
-          protein: {
-            value: item.nutrition?.protein?.value || '0',
-            dailyValue: item.nutrition?.protein?.dailyValue || null,
-            displayValue: item.nutrition?.protein?.displayValue || '0g'
-          },
-          carbohydrates: {
-            value: item.nutrition?.carbohydrates?.value || '0',
-            dailyValue: item.nutrition?.carbohydrates?.dailyValue || null,
-            displayValue: item.nutrition?.carbohydrates?.displayValue || '0g'
-          },
-          fat: {
-            value: item.nutrition?.fat?.value || '0',
-            dailyValue: item.nutrition?.fat?.dailyValue || null,
-            displayValue: item.nutrition?.fat?.displayValue || '0g'
-          },
-          sugar: {
-            value: item.nutrition?.sugar?.value || '0',
-            dailyValue: item.nutrition?.sugar?.dailyValue || null,
-            displayValue: item.nutrition?.sugar?.displayValue || '0g'
-          },
+          // Blank when the source didn't send it: not known isn't 0
+          ...nutritionFrom(storedNutrition(item)),
         },
         allergens: item.allergens || '',
         portion: item.portion || item.nutrition?.portion || '',
