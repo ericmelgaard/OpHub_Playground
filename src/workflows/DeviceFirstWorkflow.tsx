@@ -46,7 +46,7 @@ interface DeviceFirstWorkflowProps {
   autoFill?: LabelAutoFill;
   // A page's stations changed, or the choices for one of them
   onAutoFillChange?: (deviceId: string, pageId: string, stationKey: string, stations: boolean, change: LocalChange) => void;
-  // Set when day On / Off can't be used here (the Default Week), with the reason
+  // Set when day On / Off can't be used here (the Core Menu), with the reason
   dayOverridesLocked?: string;
   onAddItems: (device: Device, items: MenuItem[], pageId: string, note?: string) => void;
   // Sets which variant an item on a page stands for (a pending change)

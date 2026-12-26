@@ -16,7 +16,7 @@ export interface LabelPlacement {
   page: string;
   days: number[];
   variant: PlacedVariant | null;
-  // "this week", "Default Week"
+  // "this week", "Core Menu"
   when: string;
   // The schedule its label runs this week
   current: boolean;
@@ -30,7 +30,7 @@ export interface LabelChanges {
 }
 
 const whenOf = (s: DeviceWeekSchedule): { text: string; order: string } => {
-  if (s.isDefault) return { text: 'Default Week', order: '3' };
+  if (s.isDefault) return { text: 'Core Menu', order: '3' };
   const week = s.weekStart!;
   if (s.isRecurring) return { text: `repeating from ${formatWeekRange(week)}`, order: `2${week}` };
   if (week === getWeekStartString(0)) return { text: 'this week', order: '0' };

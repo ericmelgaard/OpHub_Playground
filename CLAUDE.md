@@ -45,7 +45,7 @@ people filter, then pick from a few.
   (`ArchivingSoonList.tsx`), the first to go first: the day each is archived, when its menu ended, Edited,
   and **Add to label**, **Keep longer** (7 more days) and **Archive now** (asks first), for one or several.
   A source product is archiving soon for 7 days from the day its last menu ended while it isn't in use
-  (Default Week, repeating weeks, or a label from today on), then archived, then deleted after 30 days, or
+  (Core Menu, repeating weeks, or a label from today on), then archived, then deleted after 30 days, or
   366 with edits. The same tag is on its card, and its day on its sheet. **Sample data:** the menu's end
   isn't stored, so `applyDemoRetention()` picks six products (fewer show: any in use are left out), and the choices last until a refresh. Not
   built: the Archived list and Restore, and custom products waiting for approval.
@@ -97,7 +97,7 @@ Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and 
 - One card per section (`rounded-xl`, icon + sentence-case title), in this order: Basics, Served at,
   Images, Ingredients, Dietary and nutrition, Schedule, Customizations, Menu source.
   Sections not built yet show an amber **Not built yet** tag and one line on what goes there.
-- **Schedule** is view only and uses the Smart Labels → Schedule week tiles (Default Week, then a
+- **Schedule** is view only and uses the Smart Labels → Schedule week tiles (Core Menu, then a
   scrollable strip with the Default / Override / Recurring bars). Rows are daypart + station, days
   drawn like the product day strip; weeks the source hasn't sent yet are dashed.
 - **Menu source** names the product's API and its item ID ("Webtrition · MRN 13404.3"), with a
@@ -284,7 +284,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   station picked, a full-width button puts the **station** on the page for the day(s) being edited. Its products are
   worked out each time a week is shown and are **never saved as schedule rows**. Rules in `src/lib/autoFill.ts`, edits in
   `src/workflows/useAutoFillPage.ts`, card in `AutoFillStation.tsx`, saving in `src/services/autoFillStore.ts`.
-  - **It lasts as long as the schedule it's on**: Default Week = every week, repeating = each repeat, dated = that week.
+  - **It lasts as long as the schedule it's on**: Core Menu = every week, repeating = each repeat, dated = that week.
     Copies of a week take its stations along. It's not a device setting.
   - **Past choices** belong to the label (page + station + day), not to a week: (1) the latest choice for that day,
     (2) else the latest on another day ("Last time, Mon"), (3) else the product is **new** and waits. A choice counts
@@ -396,7 +396,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   The exception: an item turned Off while you're on that day stays in the page list, struck through, so it can
   be undone (until the day or daypart changes). Removing an item applies to the whole week.
   **Layers:** source days (read-only) → the item's **base week** on that label = its day rows
-  in the **Default Week** (Auto follows the source; On shows anyway; no row = not on) → a specific
+  in the **Core Menu** (Auto follows the source; On shows anyway; no row = not on) → a specific
   week's own rows, only when that week has its own schedule (a full copy, like its item list; it
   doesn't pick up later base changes). Bases are per label, not per product. Copy / paste /
   recurring copy the rows with their states; the first edit to a week without its own schedule
@@ -425,8 +425,8 @@ Edits on a label page are **pending changes** until applied; nothing is written 
 - **Products is product control + "schedule lite" (decided 2026-11-16).** The list is all
   products (some on this week's menu, some on a later one). The week picker after Filters
   (`ProductWeekPicker`) offers **This week** and **Next week** only, each noting whether it follows
-  the Default Week or has its own schedule. The first change to a week that follows the Default
-  Week gives it its own schedule, the same as on Smart Labels (never edits the Default Week).
+  the Core Menu or has its own schedule. The first change to a week that follows the Core
+  Menu gives it its own schedule, the same as on Smart Labels (never edits the Core Menu).
   Its last row, **Plan a later week**, opens Smart Labels → Schedule. Day and daypart are chosen
   in the label picker, for the picked week. Day strips, Usage, the Day filter, the label picker
   and labels opened from Products all use the picked week. The Day filter matches a product when the source
@@ -474,7 +474,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   (`onPageAs()`, `findVariant()`).
   **Removing a section or daypart labels use asks** (D131, `src/lib/sectionLabels.ts`): take it off them
   too, or keep it. It names the labels and the weeks, counting every stored schedule from this week on and
-  the Default Week (`api.getSchedulesInUse`). Labels change after the product saves; ones showing it today
+  the Core Menu (`api.getSchedulesInUse`). Labels change after the product saves; ones showing it today
   are sent then, and any that fail are named. Changing a section to another one takes its labels along
   without asking. **Stations** on cards are never set on the product: they show where it's on labels that week (`labelUseByMrn()` in
   `src/lib/weekSchedule.ts`; a label's station is its placement). Any product with no daypart is

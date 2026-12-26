@@ -29,7 +29,7 @@ interface SmartLabelListProps {
   weekSchedules: DeviceWeekSchedule[];
   // Whether an item shows on a day (the label page's rule), so Off items don't fill a day
   shownOnDay?: ShownOnDay;
-  // When given, days whose items differ from the Default Week are marked as overrides.
+  // When given, days whose items differ from the Core Menu are marked as overrides.
   defaultSchedules?: DeviceWeekSchedule[];
   // Day the schedule is editing; ringed in each row's week strip
   selectedDay?: number | 'every-day';
@@ -317,7 +317,7 @@ const dayStateStyles: Record<DayState, { className: string; title: string }> = {
   },
   override: {
     className: 'bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border border-teal-300 dark:border-teal-700',
-    title: 'Differs from Default Week',
+    title: 'Differs from Core Menu',
   },
   missing: {
     className: 'bg-transparent text-amber-600 dark:text-amber-400 border border-dashed border-amber-400 dark:border-amber-600',

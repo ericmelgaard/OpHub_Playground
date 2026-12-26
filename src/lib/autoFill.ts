@@ -47,7 +47,7 @@ export interface AutoFillData {
 }
 export const NO_AUTO_FILL: AutoFillData = { ready: false, entries: [], choices: [] };
 
-// The week whose menu and choices the Default Week shows
+// The week whose menu and choices the Core Menu shows
 export const autoFillWeek = (weekStart: string | null | undefined) => weekStart ?? getWeekStartString(0);
 
 // ---- What a station serves ------------------------------------------------------------------------

@@ -22,13 +22,13 @@ const weekName = (w: ProductWeek) =>
   w.offset === 0 ? 'This week' : w.offset === 1 ? 'Next week' : `Week of ${formatWeekRange(w.weekStart).split(' – ')[0]}`;
 
 const stateText: Record<WeekState, string> = {
-  default: 'Follows the Default Week · your first change gives it its own schedule',
+  default: 'Follows the Core Menu · your first change gives it its own schedule',
   override: 'Has its own schedule',
   recurring: 'Recurring schedule',
 };
 
 // "Schedule lite": Products offers this week and next week. A week that follows the
-// Default Week gets its own schedule on its first change, as on Smart Labels; later
+// Core Menu gets its own schedule on its first change, as on Smart Labels; later
 // weeks are planned in Smart Labels → Schedule.
 export function ProductWeekPicker({ weeks, value, onChange, onPlanAnother }: ProductWeekPickerProps) {
   const [open, setOpen] = useState(false);

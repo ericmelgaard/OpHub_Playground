@@ -26,7 +26,7 @@ interface AllDaypartsEditorProps {
   menuItems: MenuItem[];
   toggles: LabelDayOverrides;
   substitutionMap: Map<SubstitutionKey, Substitution>;
-  // Why day On / Off can't be used here (Default Week)
+  // Why day On / Off can't be used here (Core Menu)
   dayOverridesLocked?: string;
   initialSearch?: string;
   // Adds one item to one page (the label page's single add path); `follows` links it to a

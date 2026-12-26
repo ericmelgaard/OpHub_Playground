@@ -36,7 +36,7 @@ interface WeekScheduleBarProps {
   ownLabelCount: number;
   onClose?: () => void;
   loadingSchedules?: boolean;
-  // Labels whose items differ from the Default Week, for the header summary.
+  // Labels whose items differ from the Core Menu, for the header summary.
   differingLabelCount?: number;
   totalLabelCount?: number;
   // Day and daypart being edited; shared with every label you open
@@ -68,7 +68,7 @@ function formatWeekLabel(offset: number): string {
 
 const stateChip: Record<WeekState, { label: string; className: string }> = {
   default: {
-    label: 'Default',
+    label: 'Core',
     className: 'bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600',
   },
   override: {
@@ -168,15 +168,15 @@ export function WeekScheduleBar({
   const chip = stateChip[selectedState];
 
   const title = isDefaultSelected
-    ? 'Default Week'
+    ? 'Core Menu'
     : selectedWeek ? `${selectedWeek.label} · ${selectedWeek.range}` : '';
 
   const summary = isDefaultSelected
     ? 'Applies to every week without an override'
     : differingLabelCount !== undefined && totalLabelCount
       ? differingLabelCount === 0
-        ? 'Same as Default for all labels'
-        : `${differingLabelCount} of ${totalLabelCount} labels differ from Default`
+        ? 'Same as the Core Menu for all labels'
+        : `${differingLabelCount} of ${totalLabelCount} labels differ from the Core Menu`
       : null;
 
   return (
@@ -220,7 +220,7 @@ export function WeekScheduleBar({
         </div>
 
         <div className="hidden lg:flex items-center gap-3.5 text-xs text-gray-500 dark:text-gray-400">
-          <LegendSwatch state="default" label="Default" />
+          <LegendSwatch state="default" label="Core" />
           <LegendSwatch state="override" label="Override" />
           <LegendSwatch state="recurring" label="Recurring" />
         </div>
@@ -247,11 +247,11 @@ export function WeekScheduleBar({
               : 'bg-gray-50 dark:bg-gray-900/60 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 hover:border-gray-300 dark:hover:border-gray-600'
             }
           `}
-          title="The default week is always applied unless a specific week overrides it"
+          title="The Core Menu is always applied unless a specific week overrides it"
         >
           <span className="flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap">
             <LayoutTemplate className="h-3.5 w-3.5 text-sky-500" />
-            Default Week
+            Core Menu
           </span>
           <span className="text-[11px] whitespace-nowrap text-gray-500 dark:text-gray-400">Base for every week</span>
         </button>
@@ -324,7 +324,7 @@ export function WeekScheduleBar({
         )}
 
         <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <SegmentButton icon={Copy} label={isDefaultSelected ? 'Copy default' : 'Copy week'} onClick={onCopy} />
+          <SegmentButton icon={Copy} label={isDefaultSelected ? 'Copy Core Menu' : 'Copy week'} onClick={onCopy} />
           <SegmentButton
             icon={ClipboardPaste}
             label="Paste"
@@ -376,7 +376,7 @@ export function DayPicker({ value, onChange, weekStart, gapsByDay }: {
   gapsByDay?: Map<number, number>;
 }) {
   const openDays = useOpenDays();
-  // Today, only when the week shown is this week (the Default Week and other weeks have no today)
+  // Today, only when the week shown is this week (the Core Menu and other weeks have no today)
   const today = weekStart !== null && weekStart === getWeekStartString(0) ? new Date().getDay() : null;
   return (
     <Select

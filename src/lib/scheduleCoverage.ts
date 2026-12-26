@@ -20,7 +20,7 @@ function itemSignature(schedule: DeviceWeekSchedule | undefined): string {
     .join(',');
 }
 
-// How many labels show something different from their Default Week this week.
+// How many labels show something different from their Core Menu this week.
 export function countLabelsDifferingFromDefault(
   effective: DeviceWeekSchedule[],
   defaults: DeviceWeekSchedule[],

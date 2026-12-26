@@ -47,7 +47,7 @@ export const hasEdits = (item: MenuItem) =>
   (item.localFields?.length ?? 0) > 0 || !!item.displayName?.trim()
   || !!item.variants?.some(v => Object.keys(v.local ?? {}).length > 0);
 
-// Products in use (D160): in the Default Week, a repeating week, or a week from today on
+// Products in use (D160): in the Core Menu, a repeating week, or a week from today on
 export function productsInUse(schedules: DeviceWeekSchedule[]): Set<string> {
   const thisWeek = getWeekStartString(0);
   const from = dayIndexInWeek(new Date().getDay());

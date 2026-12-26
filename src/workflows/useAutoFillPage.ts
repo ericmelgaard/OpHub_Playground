@@ -15,7 +15,7 @@ import { formatEditingDay, formatWeekRange, WEEK_ORDER } from '../lib/weekSchedu
 export interface LabelAutoFill {
   entries: PageEntry[];
   choices: PastChoice[];
-  // The week whose menu and choices are shown (this week's, for the Default Week)
+  // The week whose menu and choices are shown (this week's, for the Core Menu)
   week: string;
   catalog: MenuCatalog;
   // Stations leaving the menu, and the products to pick a new name from
@@ -23,7 +23,7 @@ export interface LabelAutoFill {
   onKeepStation?: (station: LeavingStation) => void;
   onNameStation?: (station: LeavingStation, to: { key: string; name: string }) => void;
   menuItems?: MenuItem[];
-  // The week has no schedule of its own: it shows the Default Week (null), or one that repeats every so
+  // The week has no schedule of its own: it shows the Core Menu (null), or one that repeats every so
   // many weeks. Its first change to the schedule makes it a copy; past choices don't.
   follows?: { repeatWeeks: number | null };
 }
@@ -142,7 +142,7 @@ export function useAutoFillPage({
   // Still following: nothing waiting to be saved would give the week its own schedule
   const following = follows && pendingChangesFor(draftKey).every(c => /^af[cox]\|/.test(c.mergeKey ?? ''));
   const lasts = (s: StationOnPage) => (!following ? when(s.days)
-    : follows.repeatWeeks ? when(s.days, weekStart, follows.repeatWeeks) : `${when(s.days, null)}, from the Default Week`);
+    : follows.repeatWeeks ? when(s.days, weekStart, follows.repeatWeeks) : `${when(s.days, null)}, from the Core Menu`);
 
   // ---- Choices ----
 

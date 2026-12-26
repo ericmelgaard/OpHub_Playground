@@ -434,7 +434,7 @@ function App() {
       .finally(() => setLoadingSchedules(false));
   }, [labelWeekOffset, selectedQuickAction]);
 
-  // Load default week, recurring patterns and the set of overridden weeks
+  // Load Core Menu, recurring patterns and the set of overridden weeks
   const refreshScheduleMeta = useCallback(async () => {
     const [defs, recs, overs, auto] = await Promise.all([
       api.getDefaultSchedules(),
@@ -526,7 +526,7 @@ function App() {
     );
   }, [productWeekSchedules, stationOfDevice, shownDaysOnPage]);
 
-  // Product edit page → Schedule: where one product is on labels in a week (null = the Default Week)
+  // Product edit page → Schedule: where one product is on labels in a week (null = the Core Menu)
   const loadProductSchedule = useCallback(async (mrn: string, weekOffset: number | null): Promise<ProductScheduleRow[]> => {
     let schedules = defaultSchedules;
     const week = getWeekStartString(weekOffset ?? 0);
@@ -581,7 +581,7 @@ function App() {
     if (isDefaultWeekSelected) return defaultSchedules.map(s => fill(s, weekStart));
     return resolveWeekSchedules(weekStart, weekSchedules, defaultSchedules, recurringSchedules, deviceIds).map(s => fill(s, weekStart));
   }, [isDefaultWeekSelected, defaultSchedules, labelWeekOffset, weekSchedules, recurringSchedules, deviceIds, fill]);
-  // The Default Weeks as they'd be in the week shown, to compare it with
+  // The Core Menus as they'd be in the week shown, to compare it with
   const defaultsThatWeek = useMemo(
     () => defaultSchedules.map(s => fill(s, getWeekStartString(isDefaultWeekSelected ? 0 : labelWeekOffset))),
     [defaultSchedules, isDefaultWeekSelected, labelWeekOffset, fill],
@@ -594,7 +594,7 @@ function App() {
   );
 
   // Weeks Products can show ("schedule lite"): this week and next week. A week that follows
-  // the Default Week gets its own schedule on its first change, as on Smart Labels.
+  // the Core Menu gets its own schedule on its first change, as on Smart Labels.
   // Later weeks are planned in Smart Labels → Schedule.
   const productWeeks = useMemo((): ProductWeek[] =>
     Array.from({ length: PRODUCT_WEEKS }, (_, offset) => {
@@ -678,12 +678,12 @@ function App() {
   const comesBack = useCallback((weekStart: string, ids: string[]) => {
     const repeating = new Set(findRecurringMatch(weekStart, recurringSchedules).map(s => s.deviceId));
     const count = ids.filter(id => repeating.has(id)).length;
-    return count === 0 ? 'the Default Week' : count === ids.length ? 'the repeating week' : 'the repeating week, or the Default Week where nothing repeats';
+    return count === 0 ? 'the Core Menu' : count === ids.length ? 'the repeating week' : 'the repeating week, or the Core Menu where nothing repeats';
   }, [recurringSchedules]);
 
   const handleCopyWeek = useCallback(() => {
     setWeekClipboard({
-      name: isDefaultWeekSelected ? 'the Default Week' : weekInText(getWeekStartString(labelWeekOffset)),
+      name: isDefaultWeekSelected ? 'the Core Menu' : weekInText(getWeekStartString(labelWeekOffset)),
       schedules: effectiveSchedules.map(s => ({ ...s })),
     });
   }, [effectiveSchedules, isDefaultWeekSelected, labelWeekOffset]);
@@ -714,7 +714,7 @@ function App() {
     const labels = labelCountText(deviceIds.length);
     setWeekAction({
       title: `Empty ${weekInText(actionWeek)} on ${labels}?`,
-      text: `Every product and Auto Fill station comes off that week.${laterWeeksToo('are emptied')} To bring back the Default Week instead, use Reset week.`,
+      text: `Every product and Auto Fill station comes off that week.${laterWeeksToo('are emptied')} To bring back the Core Menu instead, use Reset week.`,
       confirm: 'Empty week',
       danger: true,
       run: async () => {
@@ -761,8 +761,8 @@ function App() {
     setWeekAction({
       title: `Stop repeating on ${labels}?`,
       text: weekRepeats.every(s => own.has(s.deviceId))
-        ? `${week[0].toUpperCase()}${week.slice(1)} stays as it is. Later weeks without their own schedule show the Default Week.`
-        : `From ${week} on, weeks without their own schedule show the Default Week. Earlier weeks stay as they were.`,
+        ? `${week[0].toUpperCase()}${week.slice(1)} stays as it is. Later weeks without their own schedule show the Core Menu.`
+        : `From ${week} on, weeks without their own schedule show the Core Menu. Earlier weeks stay as they were.`,
       confirm: 'Stop repeating',
       run: async () => {
         try {
@@ -813,13 +813,13 @@ function App() {
     return projectScheduleOntoDevice(selectedDevice, workflowSchedule?.stored ?? workflowSchedule, menuItems);
   }, [selectedDevice, deviceWeekContext, workflowSchedule, menuItems]);
 
-  // Its stored day settings (Off / On per item and day); the Default Week's are each item's base
+  // Its stored day settings (Off / On per item and day); the Core Menu's are each item's base
   const storedDayToggles = useMemo(
     () => (deviceWeekContext && projectedWorkflowDevice ? scheduleDayToggles(projectedWorkflowDevice, workflowSchedule?.stored ?? workflowSchedule) : undefined),
     [deviceWeekContext, projectedWorkflowDevice, workflowSchedule],
   );
 
-  // What the open label runs this week. Only needed when editing its Default Week,
+  // What the open label runs this week. Only needed when editing its Core Menu,
   // which reaches the label only if this week has no override or recurring schedule.
   const [currentWeekSource, setCurrentWeekSource] = useState<ScheduleSource | null>(null);
   const editingDeviceId = showDeviceWorkflow ? selectedDevice?.id : undefined;
@@ -850,7 +850,7 @@ function App() {
   const weekContextNote =
     !deviceWeekContext ? undefined :
     !deviceWeekContext.isDefault ? ([repeatNote, editsReachLabel ? undefined : 'changes reach the label when that week starts'].filter(Boolean).join(' · ') || undefined) :
-    currentWeekSource === 'default' ? 'this week uses the Default Week, so changes go to the label' :
+    currentWeekSource === 'default' ? 'this week uses the Core Menu, so changes go to the label' :
     currentWeekSource === 'override' ? 'this week has its own schedule, so changes don’t reach the label this week' :
     currentWeekSource === 'recurring' ? 'a recurring schedule runs this week, so changes don’t reach the label this week' :
     undefined;
@@ -1102,7 +1102,7 @@ function App() {
       const isDefault = isDefaultWeekSelected;
       const weekStart = isDefault ? null : getWeekStartString(labelWeekOffset);
       const label = isDefault
-        ? 'Default Week'
+        ? 'Core Menu'
         : labelWeekOffset === 0 ? 'This Week'
         : labelWeekOffset === 1 ? 'Next Week'
         : labelWeekOffset === -1 ? 'Last Week'
@@ -1180,7 +1180,7 @@ function App() {
   // Schedule button text while the schedule is open
   const scheduleContextLabel = useMemo(() => {
     if (isDefaultWeekSelected) {
-      return labelDay === 'every-day' ? 'Default Week' : `Default · ${formatEditingDay(labelDay, null)}`;
+      return labelDay === 'every-day' ? 'Core Menu' : `Core Menu · ${formatEditingDay(labelDay, null)}`;
     }
     const weekStart = getWeekStartString(labelWeekOffset);
     return labelDay === 'every-day' ? formatWeekRange(weekStart) : formatEditingDay(labelDay, weekStart);
@@ -1417,7 +1417,7 @@ function App() {
   };
 
   // Labels opened from Products edit the week Products shows: this week, or a later week
-  // that already has a schedule. Never the Default Week.
+  // that already has a schedule. Never the Core Menu.
   const productWeekContext = useMemo(() => ({
     isDefault: false,
     weekStart: getWeekStartString(selectedCycleWeek),

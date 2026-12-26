@@ -46,11 +46,11 @@ interface ProductEditPageProps {
   item: MenuItem | null;
   // All products, for the daypart, icon, ingredient and allergen choices
   menuItems: MenuItem[];
-  // How a week is scheduled (Default Week, its own schedule, recurring); week offset from this week
+  // How a week is scheduled (Core Menu, its own schedule, recurring); week offset from this week
   weekStateOf?: (weekOffset: number) => WeekState;
-  // Where the product is on labels in a week (null = the Default Week)
+  // Where the product is on labels in a week (null = the Core Menu)
   loadSchedule?: (mrn: string, weekOffset: number | null) => Promise<ProductScheduleRow[]>;
-  // Every label page a custom product is on, from this week on and in the Default Week. Throws on failure.
+  // Every label page a custom product is on, from this week on and in the Core Menu. Throws on failure.
   loadPlacements?: (mrn: string) => Promise<LabelPlacement[]>;
   // The station or section picked when Edit was tapped (its key): the page opens there
   servedKey?: string | null;
@@ -743,7 +743,7 @@ const stateBar: Record<WeekState, { className: string; style?: React.CSSProperti
   },
 };
 const stateLabel: Record<WeekState, string> = {
-  default: 'Follows the Default Week',
+  default: 'Follows the Core Menu',
   override: 'Has its own schedule',
   recurring: 'Recurring schedule',
 };
@@ -760,7 +760,7 @@ function ScheduleCard({ item, weekStateOf, loadSchedule }: {
   weekStateOf?: (weekOffset: number) => WeekState;
   loadSchedule?: (mrn: string, weekOffset: number | null) => Promise<ProductScheduleRow[]>;
 }) {
-  // null = the Default Week
+  // null = the Core Menu
   const [week, setWeek] = useState<number | null>(0);
   const [rows, setRows] = useState<ProductScheduleRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -830,7 +830,7 @@ function ScheduleCard({ item, weekStateOf, loadSchedule }: {
           </h3>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             {week === null
-              ? 'Default Week · the base every week starts from'
+              ? 'Core Menu · the base every week starts from'
               : `${weekName(week)} · ${formatWeekRange(weekStart!)} · ${stateLabel[state!]}`}
           </p>
         </div>
@@ -838,7 +838,7 @@ function ScheduleCard({ item, weekStateOf, loadSchedule }: {
           {(['default', 'override', 'recurring'] as WeekState[]).map(s => (
             <span key={s} className="inline-flex items-center gap-1.5">
               <span className={`h-1 w-4 rounded-full ${stateBar[s].className}`} style={stateBar[s].style} />
-              {s === 'default' ? 'Default' : s === 'override' ? 'Override' : 'Recurring'}
+              {s === 'default' ? 'Core' : s === 'override' ? 'Override' : 'Recurring'}
             </span>
           ))}
         </div>
@@ -856,7 +856,7 @@ function ScheduleCard({ item, weekStateOf, loadSchedule }: {
           }`}
         >
           <span className="flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap">
-            <LayoutTemplate className="h-3.5 w-3.5 text-sky-500" />Default Week
+            <LayoutTemplate className="h-3.5 w-3.5 text-sky-500" />Core Menu
           </span>
           <span className="text-[11px] whitespace-nowrap text-gray-500 dark:text-gray-400">Base for every week</span>
         </button>
@@ -911,7 +911,7 @@ function ScheduleCard({ item, weekStateOf, loadSchedule }: {
           <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"><Loader2 className="h-4 w-4 animate-spin" />Loading…</p>
         ) : grouped.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            {failed ? "Couldn't load this week" : week === null ? 'Not on any labels in the Default Week' : 'Not on any labels this week'}
+            {failed ? "Couldn't load this week" : week === null ? 'Not on any labels in the Core Menu' : 'Not on any labels this week'}
           </p>
         ) : (
           <div className="overflow-x-auto">
