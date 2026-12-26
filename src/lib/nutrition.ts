@@ -13,7 +13,7 @@ type Nutrition = Partial<MenuItem['nutrition']> | null | undefined;
 
 // A value as typed or sent. Blank = not known, never 0. Webtrition writes "-" when it has none,
 // "less than 1 gram", and "5+" when some ingredients have no data.
-const clean = (v: string | null | undefined) => (v ?? '').trim().replace(/^-$/, '').replace(/^less than (\d+).*$/i, '<$1');
+const clean = (v: string | null | undefined) => (v ?? '').trim().replace(/^-$|,/g, '').replace(/^less than (\d+)[^+]*(\+?)$/i, '<$1$2');
 
 export const nutritionText = (n: Nutrition) =>
   Object.fromEntries(NUTRIENTS.map(({ key }) => [key, clean(n?.[key]?.value)])) as Record<NutrientKey, string>;
@@ -33,7 +33,14 @@ export function showNutrient(value: string | undefined, unit: string): string {
   return !v ? '' : v.endsWith('+') ? `${v.slice(0, -1)}${unit}+` : `${v}${unit}`;
 }
 
-export const nutritionFrom = (text: Record<NutrientKey, string>) =>
+// The list as shown on a product; empty when nothing on it is known
+export interface ShownNutrient { key: NutrientKey; label: string; shown: string }
+export function shownNutrients(n: Nutrition): ShownNutrient[] {
+  const list = NUTRIENTS.map(({ key, label, unit }) => ({ key, label, shown: showNutrient(n?.[key]?.value, unit) }));
+  return list.some(x => x.shown) ? list : [];
+}
+
+export const nutritionFrom = (text: Partial<Record<NutrientKey, string>>) =>
   Object.fromEntries(NUTRIENTS.map(({ key, unit }) =>
     [key, { value: clean(text[key]), dailyValue: null, displayValue: showNutrient(text[key], unit) }])) as
     Omit<MenuItem['nutrition'], 'calories'>;
