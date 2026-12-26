@@ -8,6 +8,8 @@ import type { FilledProduct, StationOnPage } from '../lib/autoFill';
 import type { AutoFillView } from '../workflows/useAutoFillPage';
 import { DAY_ABBR } from '../lib/availability';
 import { labelName } from '../lib/labelDisplay';
+import { keepStation, leavingText, stationKeptUntil } from '../lib/stationLeaving';
+import { NowCalled } from './LeavingStations';
 
 // "Last time": on the label because someone chose it before, in an earlier week or on another day
 export function LastTimeTag({ product }: { product: FilledProduct }) {
@@ -31,6 +33,8 @@ export function AutoFillStation({ station, view, open, setOpen }: {
   const list = open === 'fresh' ? fresh : open === 'off' ? off : [];
   const up = view.move(station, -1);
   const down = view.move(station, 1);
+  const gone = view.leaving(station);
+  const [naming, setNaming] = useState(false);
   const nothing = shown.length + off.length + fresh.length === 0;
 
   return (
@@ -53,6 +57,13 @@ export function AutoFillStation({ station, view, open, setOpen }: {
               {station.usePast ? <Check className="text-teal-700 dark:text-teal-300" /> : <span className="text-xs text-gray-500 dark:text-gray-400">Off</span>}
             </DropdownMenuItem>
             <DropdownMenuItem className="min-h-12" onSelect={() => setClearing(true)}>Clear past choices</DropdownMenuItem>
+            {gone?.state === 'left' && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="min-h-12" onSelect={() => setNaming(true)}>It's now called…</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-12" disabled={gone.removeOn! >= stationKeptUntil()} onSelect={() => keepStation(gone)}>Keep longer</DropdownMenuItem>
+              </>
+            )}
             {(up || down) && <DropdownMenuSeparator />}
             {up && <DropdownMenuItem className="min-h-12" onSelect={up}>Move up</DropdownMenuItem>}
             {down && <DropdownMenuItem className="min-h-12" onSelect={down}>Move down</DropdownMenuItem>}
@@ -72,7 +83,8 @@ export function AutoFillStation({ station, view, open, setOpen }: {
         </div>
       ) : (
         <div className="px-3 pb-2 text-xs text-gray-600 dark:text-gray-300">
-          {nothing ? <p className="pb-1">Serves nothing {station.days.length === 1 ? 'this day' : 'this week'}, so nothing is added.</p>
+          {gone && <p className="pb-1 font-medium text-amber-700 dark:text-amber-300">{leavingText(gone)} <span className="font-normal">(sample date)</span></p>}
+          {nothing ? gone?.state !== 'left' && <p className="pb-1">Serves nothing {station.days.length === 1 ? 'this day' : 'this week'}, so nothing is added.</p>
             : !station.usePast ? <p className="pb-1">Adds everything it serves. Past choices are off.</p>
             : shown.length === 0 && <p className="pb-1">{fresh.length ? 'Nothing chosen before is served, so nothing shows yet.' : 'Everything it serves is left off.'}</p>}
           {(fresh.length > 0 || off.length > 0) && (
@@ -82,6 +94,10 @@ export function AutoFillStation({ station, view, open, setOpen }: {
             </div>
           )}
         </div>
+      )}
+
+      {naming && gone && (
+        <NowCalled station={gone} menuItems={view.menuItems} onClose={() => setNaming(false)} onPick={to => { setNaming(false); view.rename(gone, to); }} />
       )}
 
       {open && list.length > 0 && !clearing && (

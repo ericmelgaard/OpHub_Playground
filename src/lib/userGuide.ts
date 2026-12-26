@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-26-stations-leaving',
+    date: '2026-12-26',
+    title: 'Know when a station leaves the menu',
+    text: 'When a station on Auto Fill is leaving the menu, the bell, its card on the label page and Archiving soon in Products say so. Once it has left you can keep it longer, remove it, or pick its new name if it was only renamed. The dates shown now are samples.',
+    section: 'items',
+  },
+  {
     id: '2026-12-26-nutrition',
     date: '2026-12-26',
     title: 'See nutrition on a product',
@@ -297,6 +304,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Past choices', text: 'Turn a station\'s product Off and it\'s left off the next time the station serves it. Keep it On and it goes back on, marked "Last time". If you chose it on another day, the day shows too, like "Last time, Mon". Changing your mind counts from that week on.' },
       { term: 'New products', text: 'When a station serves something nobody has chosen on this label, it waits. Smart Labels shows how many, like "3 new". Open the label, tap "3 new: choose", then Add or Leave off each one.' },
       { term: 'Station options', text: 'Tap the three dots beside a station. Turn Use past choices off to add everything it serves. Clear past choices makes everything new again. Move up and Move down change its place. Remove Auto Fill takes it off the days you\'re editing; products you added yourself stay.' },
+      { term: 'A station leaving the menu', text: 'Its card says when, up to 7 days ahead. After it leaves, Auto Fill for it is removed 7 days later. Until then you can tap the three dots and Keep longer. If the station only got a new name, tap "It\'s now called…" and pick it: its place and past choices carry on, on every label.' },
       { term: 'Pick a daypart', text: 'Available Items lists one daypart at a time. It starts on the page\'s daypart. Pick another, like Brunch, to add its items to this page. They follow that daypart\'s days and are marked "Follows Brunch".' },
       { term: 'Pick the station', text: 'Some products are served at more than one station. When it isn\'t clear which you mean, adding asks you to pick, and the + shows a small arrow first. Items that still need a choice show "Choose station". Each size of a product (cup, bowl) is its own product.' },
       { term: 'Can\'t find it?', text: 'If your search matches items in other dayparts, "2 more in Breakfast" shows under the list. Tap it to switch.' },
@@ -369,6 +377,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'On labels, not on the menu', text: 'Products on a label on a day the menu isn\'t serving them that day. The summary shows today\'s; Usage in Filters finds them for the week (or the days picked in Day).' },
       { term: 'Archiving soon', text: 'When a product\'s last menu ends and it isn\'t in use, it\'s archived 7 days later. Until then you can still use it. Tap Review at the bottom of the summary to see these products, the first to go first. Adding one to a label stops it being archived; Keep longer gives it 7 more days; Archive now doesn\'t wait. In use means on a label from today on, in a repeating week or in the Default Week.' },
       { term: 'Archived products', text: 'Archived products leave Products and can\'t be added to labels. They come back, with your edits, if a new menu has them. Otherwise they\'re deleted after 30 days, or 366 days if you\'ve edited them.' },
+      { term: 'Stations in Archiving soon', text: 'Stations on Auto Fill that are leaving the menu are listed above the products, with the labels they\'re on. One that was removed can be restored for 30 days.' },
       { term: 'IDs', text: 'Every product has its own ID. Products that come from a source also show the source ID next to a link icon.' },
       { term: 'Day letters', text: 'An outline means the source offers it that day. A blue fill means it\'s on a label that day in the week you picked.' },
       { term: 'Usage filter', text: 'In Filters, Usage finds products that are on labels, not in use, or on labels but not on the menu.' },

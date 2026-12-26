@@ -296,6 +296,12 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   - A station never keeps a product from archiving; a product counts as in use only in weeks it's really added.
   - The line under the button always says what it does and how long. On tablets, no single tap adds or removes a batch
     **unless Undo is right there**.
+  - **A station leaving the menu** (`src/lib/stationLeaving.ts`, `LeavingStations.tsx`) follows the products' clock: a notice
+    up to 7 days before its last menu ends, Archiving soon for 7 days after, then Auto Fill for it is removed (Restore for
+    30 days). Shown on its card, in Archiving soon above the products, and once per station in the bell. **It's now
+    called…** carries its place and past choices to the new name on every label. Being off for some weeks isn't leaving.
+    **Sample data:** the menu's end isn't stored. The first real station on Auto Fill gets the notice only; two made-up ones
+    have left. Their entries carry `sample` and are never saved.
   - Needs `supabase/migrations/20261226210000_auto_fill.sql`. Without it the button adds what's listed one by one.
 - **Available Items daypart: the daypart picked is the link (approved 2026-11-15).** A dropdown
   chip next to Station (`DaypartFilter` in `src/components/StationPicker.tsx`), with counts.

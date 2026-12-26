@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { keepStation, leavingText, type LeavingStation } from '../lib/stationLeaving';
 import { ArrowUp, Bell, Search, BookOpen, Sun, Moon, Laptop, Menu, CheckCircle, Wand2, Map as MapIcon, ChevronDown, Loader2, Building2, Building, Settings, Store as StoreIcon } from 'lucide-react';
 import { Theme } from '../types';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,9 @@ interface NavigationProps {
   // User guide → Show me: open the screen an update is about
   onShowMe?: (showMe: GuideShowMe) => void;
   notifications: number;
+  // One notice per station leaving the menu, and per one removed from Auto Fill
+  leavingStations?: LeavingStation[];
+  onReviewStations?: () => void;
   setNotifications: (count: number) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
@@ -50,6 +54,8 @@ interface NavigationProps {
 export function Navigation({
   onShowMe,
   notifications,
+  leavingStations = [],
+  onReviewStations,
   setNotifications,
   theme,
   setTheme,
@@ -80,6 +86,10 @@ export function Navigation({
 }: NavigationProps) {
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [showNotificationsMenu, setShowNotificationsMenu] = useState(false);
+  const [dismissedNotices, setDismissedNotices] = useState<string[]>([]);
+  const noticeId = (s: LeavingStation) => `${s.key}|${s.state === 'removed' ? 'removed' : 'leaving'}`;
+  const notices = leavingStations.filter(s => !dismissedNotices.includes(noticeId(s)));
+  const noticeCount = notifications + notices.length;
   // User guide: a dot on the button until new What's new entries have been seen
   const [showGuide, setShowGuide] = useState(false);
   const [guideNewIds, setGuideNewIds] = useState<Set<string>>(() => new Set(unseenUpdates().map(u => u.id)));
@@ -514,37 +524,39 @@ export function Navigation({
               <Button
                 variant="ghost"
                 className="relative p-2 rounded-full hover:bg-white/10 dark:hover:bg-gray-900 transition-colors"
+                aria-label="Notifications"
                 onClick={() => setShowNotificationsMenu(!showNotificationsMenu)}
               >
                 <Bell
                   className={`h-5 w-5 ${
-                    notifications > 0
+                    noticeCount > 0
                       ? 'text-amber-500 dark:text-amber-400'
                       : 'text-gray-300 dark:text-gray-400'
                   }`}
                 />
-                {notifications > 0 && (
+                {noticeCount > 0 && (
                   <Badge
                     variant="default"
                     className="absolute top-0 right-0 h-4 w-4 rounded-full bg-amber-500 text-xs text-white text-center"
                   >
-                    {notifications}
+                    {noticeCount}
                   </Badge>
                 )}
               </Button>
 
-              {showNotificationsMenu && notifications > 0 && (
+              {showNotificationsMenu && noticeCount > 0 && (
                 <Card className="fixed sm:absolute right-0 sm:right-0 mt-2 w-full sm:w-96 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 max-h-[80vh] overflow-y-auto">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-sm font-medium text-gray-900 dark:text-white">
                         Notifications
                       </h3>
-                      {notifications > 0 && !showDismissAllConfirm && (
+                      {noticeCount > 0 && !showDismissAllConfirm && (
                         <Button
                           variant="ghost"
                           onClick={() => {
                             setNotifications(0);
+                            setDismissedNotices(ids => [...ids, ...notices.map(noticeId)]);
                             setShowDismissAllConfirm(true);
                             setTimeout(() => setShowDismissAllConfirm(false), 2000);
                           }}
@@ -562,6 +574,24 @@ export function Navigation({
                         </div>
                       )}
                     </div>
+                    {notices.length > 0 && (
+                      <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                        {notices.map(s => (
+                          <li key={noticeId(s)} className="py-2 flex items-center gap-2">
+                            <div className="flex-1 min-w-0 text-sm">
+                              <p className="font-medium text-gray-900 dark:text-white">{s.name}</p>
+                              <p className="text-gray-600 dark:text-gray-300">{leavingText(s)}</p>
+                            </div>
+                            {s.state === 'removed' ? (
+                              <Button variant="outline" onClick={() => keepStation(s)}>Restore</Button>
+                            ) : onReviewStations && (
+                              <Button variant="open" onClick={() => { setShowNotificationsMenu(false); onReviewStations(); }}>Review</Button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {notices.length > 0 && <p className="pt-2 text-xs text-gray-500 dark:text-gray-400">Sample dates. What you do here lasts until you refresh the page.</p>}
                   </CardContent>
                 </Card>
               )}
