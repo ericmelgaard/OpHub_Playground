@@ -2,11 +2,13 @@
 export type DisplayToggle = 'on' | 'auto' | 'off';
 
 // Off / Auto / On for an item on a label page (Off / On when it isn't linked to a source)
-export function ThreeStageToggle({ state, onChange, disabledReason, allowAuto = true }: {
+export function ThreeStageToggle({ state, onChange, disabledReason, note, allowAuto = true }: {
   state: DisplayToggle | 'mixed';
   onChange: (s: DisplayToggle) => void;
   // Auto follows the source's days; items not linked to a source only get Off / On
   allowAuto?: boolean;
+  // A tooltip of its own, when the usual one doesn't fit
+  note?: string;
   // Shown as the tooltip when the toggle can't be used
   disabledReason?: string;
 }) {
@@ -17,7 +19,7 @@ export function ThreeStageToggle({ state, onChange, disabledReason, allowAuto = 
   ];
   return (
     <div
-      title={disabledReason ?? (state === 'mixed' ? 'Days differ; pick one to set every day'
+      title={disabledReason ?? note ?? (state === 'mixed' ? 'Days differ; pick one to set every day'
         : !allowAuto ? 'Not linked to a source, so there are no days to follow. Turn it on for the days it should show.'
         : undefined)}
       className={`flex items-center bg-gray-100 dark:bg-gray-700 rounded-md p-0.5 flex-shrink-0 ${

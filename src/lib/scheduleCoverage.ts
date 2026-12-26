@@ -11,8 +11,11 @@ export interface DayCoverage {
 }
 
 function itemSignature(schedule: DeviceWeekSchedule | undefined): string {
-  return (schedule?.items ?? [])
-    .map(i => `${i.daypart}|${i.dayOfWeek}|${i.menuItemMrn}`)
+  // As saved: the same station serving something else that week isn't a different schedule
+  return [
+    ...(schedule?.stored ?? schedule)?.items?.map(i => `${i.daypart}|${i.dayOfWeek}|${i.menuItemMrn}`) ?? [],
+    ...(schedule?.autoFill ?? []).map(e => `${e.daypart}|${e.dayOfWeek}|station:${e.stationKey}`),
+  ]
     .sort()
     .join(',');
 }

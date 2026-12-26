@@ -75,7 +75,9 @@ Available Items says where an add goes before the tap: "Adds to all 4 pages · f
 - In All pages each item is one row with a chip per page it's on (muted "{page} · Not available"
   where it isn't offered). Its **Off / Auto / On** changes every page it's on. Auto is offered
   whenever any of those pages can follow a source (only custom products lack it).
-- Reorder, substitutions, Auto Fill and Clear page stay inside one page.
+- Reorder, substitutions, Auto Fill and Clear page stay inside one page. All pages lists a station's products too: Off or
+  Remove there leaves the product off for that station.
+- **Auto Fill** products follow the station's own daypart and days: a day the station serves nothing adds nothing.
 
 ## Stations (variants)
 

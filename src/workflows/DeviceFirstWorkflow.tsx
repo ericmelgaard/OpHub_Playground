@@ -12,6 +12,8 @@ import { useModalHistory } from '../hooks/useModalHistory';
 import { api } from '../services/api';
 import { MergeMode, PendingChange, getDraft, getAppliedLocalState, pendingChangesFor, restorePendingChanges, saveDraft, useHasDraft, usePendingStore } from '../lib/pendingChanges';
 import { DAY_ABBR } from '../lib/availability';
+import { useAutoFillPage, type LabelAutoFill } from './useAutoFillPage';
+import { NO_DRAFT, type AutoFillDraft } from '../lib/autoFill';
 import { LabelDayOverrides, WEEK_DAYS, type ItemDayOverrides } from '../lib/labelDisplay';
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -38,6 +40,10 @@ interface DeviceFirstWorkflowProps {
   onItemDaysChange?: (deviceId: string, pageId: string, itemId: number, change: LocalChange) => void;
   // Day settings stored for this label and week (none for a label opened outside a week)
   storedToggles?: LabelDayOverrides;
+  // Auto Fill for this label and week (none until its database script has run)
+  autoFill?: LabelAutoFill;
+  // A page's stations changed, or the choices for one of them
+  onAutoFillChange?: (deviceId: string, pageId: string, stationKey: string, stations: boolean, change: LocalChange) => void;
   // Set when day On / Off can't be used here (the Default Week), with the reason
   dayOverridesLocked?: string;
   onAddItems: (device: Device, items: MenuItem[], pageId: string, note?: string) => void;
@@ -96,6 +102,8 @@ export function DeviceFirstWorkflow({
   onLocalChange,
   onItemDaysChange,
   storedToggles,
+  autoFill,
+  onAutoFillChange,
   dayOverridesLocked,
   onAddItems,
   onSetItemVariant,
@@ -142,6 +150,8 @@ export function DeviceFirstWorkflow({
   // Day settings: pending ones, else what's stored for the week, else applied this session
   const togglesFor = (key: string) => getDraft(key)?.toggles ?? storedToggles ?? getAppliedLocalState(key)?.toggles ?? {};
   const [itemDisplayToggles, setItemDisplayToggles] = useState<LabelDayOverrides>(() => togglesFor(draftKey));
+  const storedAutoFill = useMemo((): AutoFillDraft => ({ ...NO_DRAFT, entries: autoFill?.entries ?? [] }), [autoFill]);
+  const [autoFillDraft, setAutoFillDraft] = useState<AutoFillDraft>(() => getDraft(draftKey)?.autoFill ?? storedAutoFill);
   const [substitutions, setSubstitutions] = useState<Substitution[]>(() => localStateFor(draftKey)?.substitutions ?? []);
   const [deviceGroups, setDeviceGroups] = useState<DeviceGroup[]>([]);
   const [allBrands, setAllBrands] = useState<Brand[]>([]);
@@ -160,6 +170,7 @@ export function DeviceFirstWorkflow({
     setShowDeviceSettingsModal(true);
     setRecentlyAddedItemIds(new Set());
     setItemDisplayToggles(togglesFor(draftKey));
+    setAutoFillDraft(draft?.autoFill ?? storedAutoFill);
     setSubstitutions(local?.substitutions ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, preSelectedDevice]);
@@ -174,8 +185,9 @@ export function DeviceFirstWorkflow({
       device: optimisticDevice,
       toggles: itemDisplayToggles,
       substitutions,
+      autoFill: autoFillDraft,
     });
-  }, [draftKey, hasDraft, optimisticDevice, itemDisplayToggles, substitutions]);
+  }, [draftKey, hasDraft, optimisticDevice, itemDisplayToggles, substitutions, autoFillDraft]);
 
   // With nothing pending (none yet, applied, or discarded) the page shows the label as stored
   useEffect(() => {
@@ -184,8 +196,9 @@ export function DeviceFirstWorkflow({
     setSelectedDevice(clone(preSelectedDevice));
     setOptimisticDevice(clone(preSelectedDevice));
     setItemDisplayToggles(storedToggles ?? local?.toggles ?? {});
+    setAutoFillDraft(storedAutoFill);
     setSubstitutions(local?.substitutions ?? []);
-  }, [hasDraft, draftKey, preSelectedDevice, storedToggles]);
+  }, [hasDraft, draftKey, preSelectedDevice, storedToggles, storedAutoFill]);
 
   useEffect(() => {
     Promise.all([api.getDeviceGroups(), api.getBrands()]).then(([g, b]) => {
@@ -335,14 +348,14 @@ export function DeviceFirstWorkflow({
   // Several items added in one tap can be undone in one tap, until anything else changes on the
   // label or it's saved: the label and its pending changes go back exactly as they were
   const [undoAdd, setUndoAdd] = useState<{
-    draftKey: string; changes: PendingChange[]; device: Device; toggles: LabelDayOverrides; after: string;
+    draftKey: string; changes: PendingChange[]; device: Device; toggles: LabelDayOverrides; autoFill: AutoFillDraft; after: string;
   } | null>(null);
   usePendingStore(); // re-renders when pending changes do
   const changeIds = pendingChangesFor(draftKey).map(c => c.id).join();
   const canUndoAdd = undoAdd?.draftKey === draftKey && undoAdd.after === changeIds;
   const handleAddTogether = (add: () => void) => {
     if (!optimisticRef.current) return;
-    const before = { draftKey, changes: pendingChangesFor(draftKey), device: clone(optimisticRef.current), toggles: clone(itemDisplayToggles) };
+    const before = { draftKey, changes: pendingChangesFor(draftKey), device: clone(optimisticRef.current), toggles: clone(itemDisplayToggles), autoFill: autoFillDraft };
     add();
     setUndoAdd({ ...before, after: pendingChangesFor(draftKey).map(c => c.id).join() });
   };
@@ -353,6 +366,7 @@ export function DeviceFirstWorkflow({
     setOptimisticDevice(undoAdd.device);
     setSelectedDevice(undoAdd.device);
     setItemDisplayToggles(undoAdd.toggles);
+    setAutoFillDraft(undoAdd.autoFill);
     setRecentlyAddedItemIds(new Set());
     setUndoAdd(null);
   };
@@ -418,7 +432,7 @@ export function DeviceFirstWorkflow({
   };
 
   const handleReorderItems = async (deviceId: string, pageId: string, startIndex: number, endIndex: number) => {
-    if (!optimisticDevice) return;
+    if (!optimisticDevice || startIndex === endIndex) return;
 
     const updatedDevice: Device = JSON.parse(JSON.stringify(optimisticRef.current));
     const page = updatedDevice.pages.find(p => p.id === pageId);
@@ -443,6 +457,20 @@ export function DeviceFirstWorkflow({
       }
     }
   };
+
+  // What the page shows: the label's own products with what its stations add. Edits go to whichever of
+  // the two they're about.
+  const page = useAutoFillPage({
+    autoFill, draftKey, day: editingDay, weekStart,
+    repeatWeeks: optimisticDevice && weekStart ? repeatsEvery?.(optimisticDevice.id) ?? null : null,
+    device: optimisticDevice, deviceRef: optimisticRef, toggles: itemDisplayToggles,
+    draft: autoFillDraft, setDraft: setAutoFillDraft, onChange: onAutoFillChange,
+    addTogether: handleAddTogether,
+    own: {
+      add: handleInlineAddItems, remove: handleInlineRemoveItems, toggle: handleToggleItemDisplay,
+      setDays: handleSetItemDays, reorder: handleReorderItems,
+    },
+  });
 
   const handleOpenConfig = () => {
     setShowConfigPage(true);
@@ -471,11 +499,12 @@ export function DeviceFirstWorkflow({
         initialDay={editingDay}
         onSelectedDayChange={handleDayChange}
         animateIn={animateIn}
-        selectedDeviceSettings={optimisticDevice}
+        selectedDeviceSettings={page.device}
         setShowDeviceSettingsModal={setShowDeviceSettingsModal}
         setSelectedDeviceSettings={setOptimisticDevice}
         removeItemFromDevice={onRemoveItem}
-        reorderItems={handleReorderItems}
+        reorderItems={page.reorder}
+        autoFill={page.view}
         header={optimisticDevice && (
           <>
             {weekContextLabel && (
@@ -529,14 +558,14 @@ export function DeviceFirstWorkflow({
         selectedDaypart={selectedDaypart}
         onSelectedDaypartChange={setSelectedDaypart}
         menuItems={menuItems}
-        onInlineAddItems={handleInlineAddItems}
-        onInlineRemoveItems={handleInlineRemoveItems}
-        onToggleItemDisplay={handleToggleItemDisplay}
-        onSetItemDays={handleSetItemDays}
+        onInlineAddItems={page.add}
+        onInlineRemoveItems={page.remove}
+        onToggleItemDisplay={page.toggle}
+        onSetItemDays={page.setDays}
         onSetItemVariant={onSetItemVariant ? handleSetItemVariant : undefined}
         initialFilters={initialFilters}
         dayOverridesLocked={dayOverridesLocked}
-        itemDisplayToggles={itemDisplayToggles}
+        itemDisplayToggles={page.toggles}
         recentlyAddedItemIds={recentlyAddedItemIds}
         onCreateMenuItem={onCreateMenuItem}
         substitutionMap={substitutionMap}

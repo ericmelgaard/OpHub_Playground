@@ -8,6 +8,8 @@ import { daypartColor } from '../lib/daypartColors';
 import { filterLabels } from '../lib/labelFilter';
 import { WEEK_ORDER } from '../lib/weekSchedule';
 import { ReviewedTag } from './ReviewedTag';
+import { ToChooseTag } from './AutoFillStation';
+import { toChooseCount } from '../lib/autoFill';
 import { labelName, labelPrice } from '../lib/labelDisplay';
 import { summarizePages } from '../lib/labelSummary';
 import { deviceName } from '../lib/deviceName';
@@ -189,6 +191,7 @@ function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compare
     [device, schedule, day, openDays, shownOnDay, productOf, daypart],
   );
   const items = summary?.items ?? [];
+  const toChoose = toChooseCount(schedule, day, daypart);
   const isEmpty = items.length === 0;
   const dayName = day === 'every-day' ? 'every day' : DAY_LONG[day];
 
@@ -224,7 +227,7 @@ function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compare
             <Badge variant="outline" className="text-[10px] py-0 px-1.5 flex-shrink-0">{labelSizeLabels[device.labelSize]}</Badge>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 truncate lg:hidden">{device.location}</p>
-          {reviewed && <div className="mt-1"><ReviewedTag /></div>}
+          {(reviewed || toChoose > 0) && <div className="mt-1 flex flex-wrap gap-1"><ToChooseTag count={toChoose} />{reviewed && <ReviewedTag />}</div>}
         </div>
       </div>
 

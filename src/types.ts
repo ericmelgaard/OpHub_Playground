@@ -1,3 +1,4 @@
+import type { AutoFillEntry } from './lib/autoFill';
 import type { ServedStation } from './lib/servedAt';
 
 // Update RuleAction type to reflect the new action structure
@@ -351,6 +352,11 @@ export interface DeviceWeekSchedule {
   // Off / On per item and day on this schedule's labels; no entry is Auto. Worked out from the
   // per-day rows (no row that day = Off, state 'on' = On), not stored on their own
   daySettings?: DaySetting[];
+  // Auto Fill (src/lib/autoFill.ts): once a week's products are worked out, `items` holds them too and
+  // `stored` is the schedule as saved. `toChoose` are products nobody has chosen yet.
+  autoFill?: AutoFillEntry[];
+  stored?: DeviceWeekSchedule;
+  toChoose?: { daypart: string; dayOfWeek: number; mrn: string }[];
 }
 
 export interface DaySetting {

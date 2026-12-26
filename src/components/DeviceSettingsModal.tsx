@@ -25,6 +25,8 @@ import { PageActionBar } from './PageActionBar';
 import type { DisplayToggle } from './DayToggle';
 import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import { AllDaypartsEditor } from './AllDaypartsEditor';
+import { AutoFillStation, LastTimeTag, type StationList } from './AutoFillStation';
+import type { AutoFillView } from '../workflows/useAutoFillPage';
 import { LabelAnchor } from './LabelAnchor';
 import { ProductDayStrip } from './ProductDays';
 import { getShownItems, isBaseOffered, isOfferedOnDay, isOfferedEveryDay, isCustomItem, offeredDays, toggleFor, labelName, labelPrice, labelPortion, followsSource, customOfferedOn, followsLabel, localDaypartSource, LabelDayOverrides, ItemDayOverrides } from '../lib/labelDisplay';
@@ -79,6 +81,8 @@ interface DeviceSettingsModalProps {
   // that's still possible (nothing else changed since)
   onAddTogether?: (add: () => void) => void;
   onUndoAdd?: () => void;
+  // Auto Fill's stations on this label; without it the button adds what's listed one by one
+  autoFill?: AutoFillView;
   // Starting text for the Available Items search
   initialItemSearch?: string;
   // First day (Sunday, YYYY-MM-DD) of the week being edited, for the day strip's dates
@@ -140,6 +144,7 @@ export function DeviceSettingsModal({
   onRemoveSubstitution,
   onAddTogether,
   onUndoAdd,
+  autoFill,
 }: DeviceSettingsModalProps) {
   const [internalDaypart, setInternalDaypart] = useState<string | null>(selectedDaypart);
   const [selectedDay, setSelectedDayState] = useState<number | 'every-day'>(() => initialDay ?? new Date().getDay());
@@ -228,8 +233,9 @@ export function DeviceSettingsModal({
   const handleClearPage = () => {
     if (!currentPage || !device) return;
     const allIds = currentPage.assignedItems.map(i => i.id);
-    if (allIds.length === 0) return;
-    if (onInlineRemoveItems) {
+    if (autoFill) autoFill.clearPage(currentPage.id);
+    else if (allIds.length === 0) return;
+    else if (onInlineRemoveItems) {
       onInlineRemoveItems(device, allIds, currentPage.id);
     } else {
       allIds.forEach(id => removeItemFromDevice(id, device.id, currentPage.id));
@@ -277,6 +283,8 @@ export function DeviceSettingsModal({
   // Which meal station it stands for, offered when it's served at more than one
   const actionStation = () => {
     const item = actionPageItem();
+    // One its station adds stands for that station
+    if (item && currentPage && autoFill?.stationOf(currentPage.id, item.id)) return null;
     // A custom product: only when another of its sections is offered in this daypart
     const choices = item && currentPage && item.servedAt ? variantsIn(item, placedVariantOf(item)?.daypart ?? currentPage.daypart).length : item?.variants?.length ?? 0;
     return item && currentPage && onSetItemVariant && choices > 1
@@ -471,6 +479,9 @@ export function DeviceSettingsModal({
     reorderItems(selectedDeviceSettings.id, source.droppableId, source.index, destination.index);
   }, [selectedDeviceSettings, reorderItems, moveShown, menuItems, onInlineAddItems, onInlineRemoveItems, removeItemFromDevice, addToPage]);
 
+  // The station list (new, left off) that's open
+  const [stationList, setStationList] = useState<{ id: string; list: StationList } | null>(null);
+
   if (!showDeviceSettingsModal || !selectedDeviceSettings) return null;
 
   const device = selectedDeviceSettings;
@@ -650,6 +661,42 @@ export function DeviceSettingsModal({
       station: stationFilterOptions.find(o => o.key === effectiveStationFilter)?.name ?? '',
     });
   };
+  const stationCard = (s: (typeof pageStations)[number]) => {
+    const id = `${s.pageId}|${s.key}|${selectedDay}`;
+    return (
+      <AutoFillStation
+        key={`station-${s.key}`}
+        station={s}
+        view={autoFill!}
+        open={stationList?.id === id ? stationList.list : null}
+        setOpen={list => setStationList(list && { id, list })}
+      />
+    );
+  };
+  // Auto Fill puts the station itself on the page, unless it's there already for the days being edited
+  const stationName = stationFilterOptions.find(o => o.key === effectiveStationFilter)?.name ?? '';
+  const pageStations = currentPage && autoFill ? autoFill.stations.filter(s => s.pageId === currentPage.id) : [];
+  const stationHere = pageStations.find(s => s.key === effectiveStationFilter);
+  const stationThere = !!stationHere && stationHere.days.length === (dayNum === null ? 7 : 1);
+  const stationPreview = autoFill && currentPage && browseDp && effectiveStationFilter && !stationThere && !searchValue.trim()
+    ? autoFill.preview(currentPage.id, browseDp, effectiveStationFilter) : null;
+  const canAddStation = !!stationPreview && (stationPreview.total > 0 || availableItems.length > 0);
+  const stationScope = !stationPreview || !currentPage ? '' : (() => {
+    const { total, first, shown, off, fresh } = stationPreview;
+    const when = autoFill!.when();
+    const where = `Puts ${stationName} on ${currentPage.daypart} ${when.startsWith('every') ? when : `for ${when}`}`;
+    if (total === 0) return `${where}. It serves nothing ${dayNum === null ? 'this week' : 'that day'} yet.`;
+    if (first) return `${where}, starting with the ${total === 1 ? 'product' : `${total} products`} it serves ${dayNum === null || !weekStart ? 'this week' : 'that day'}. New ones after that wait for you to choose.`;
+    return `${where}: ${[shown && `${shown} from last time`, off && `${off} left off`, fresh && `${fresh} new to choose`].filter(Boolean).join(', ')}.`;
+  })();
+  const addStation = () => {
+    if (!autoFill || !currentPage || !browseDp || !effectiveStationFilter) return;
+    autoFill.add(currentPage.id, browseDp, effectiveStationFilter, stationName);
+    setAddedTogether({ count: 0, pageId: currentPage.id, day: selectedDay, station: stationName });
+  };
+  // Why a product its station serves isn't on the label
+  const stationSays = (id: number) => pageStations.some(s => s.fresh.some(p => p.item.id === id)) ? 'New'
+    : pageStations.some(s => s.off.some(p => p.item.id === id)) ? 'Left off' : null;
   const addedHere = onUndoAdd && currentPage && addedTogether?.pageId === currentPage.id && addedTogether.day === selectedDay ? addedTogether : null;
 
   const handleQuickAdd = async (data: { name: string; price: string; mealPeriod: string; mealStation: string; activeDays?: number[] }) => {
@@ -767,7 +814,7 @@ export function DeviceSettingsModal({
                   }
                   const canToggle = !!onToggleItemDisplay && !dayOverridesLocked;
                   const setDay = (itemId: number, state: DisplayToggle) => {
-                    if (state === 'off' && isFilteringByDay) {
+                    if (state === 'off' && isFilteringByDay && !autoFill?.stationOf(currentPage.id, itemId)) {
                       setJustTurnedOff(prev => new Set(prev).add(`${currentPage.id}|${itemId}`));
                     }
                     onToggleItemDisplay?.(device, currentPage.id, itemId, selectedDay, state);
@@ -796,6 +843,11 @@ export function DeviceSettingsModal({
                           >
                             <div className="space-y-2">
                               {resolvedItems.map((resolved, index) => {
+                                const byStation = autoFill?.stationOf(currentPage.id, resolved.originalItemId);
+                                const station = byStation ? pageStations.find(s => s.key === byStation) : undefined;
+                                const filledProduct = station?.shown.find(p => p.item.id === resolved.originalItemId);
+                                // Its station goes above the first product it adds
+                                const heads = station && !resolvedItems.slice(0, index).some(r => autoFill!.stationOf(currentPage.id, r.originalItemId) === byStation);
                                 const originalId = resolved.originalItemId;
                                 const item = resolved.item;
                                 const isDisplayed = shownIds.has(originalId);
@@ -813,7 +865,9 @@ export function DeviceSettingsModal({
                                 const hasSub = !resolved.isSubstituted && selectedDay === 'every-day' && hasSubstitutionOnAnyDay(currentPage.id, originalId, substitutionMap);
 
                                 return (
-                                  <Draggable key={`slot-${originalId}`} draggableId={`${originalId}`} index={index}>
+                                  <React.Fragment key={`slot-${originalId}`}>
+                                  {heads && stationCard(station)}
+                                  <Draggable draggableId={`${originalId}`} index={index}>
                                     {(prov, snap) => (
                                       <div
                                         ref={prov.innerRef}
@@ -864,7 +918,7 @@ export function DeviceSettingsModal({
                                             : toggleState === 'off' ? 'border-gray-200 dark:border-gray-700 opacity-60'
                                             : isDisplayed ? 'border-sky-300 dark:border-sky-500 bg-sky-50 dark:bg-sky-900/30'
                                             : ''
-                                          }`}>
+                                          } ${station ? 'border-l-4 border-l-teal-400 dark:border-l-teal-600' : ''}`}>
                                             <div className="flex items-center gap-2 min-w-0 flex-1">
                                               <div {...prov.dragHandleProps} className="touch-none p-1 rounded transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-gray-400 dark:text-gray-500 cursor-move" />
@@ -875,6 +929,7 @@ export function DeviceSettingsModal({
                                                     toggleState === 'off' ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-gray-900 dark:text-white'
                                                   }`}><LabelName item={item} />{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</span>
                                                   {hasSub && <span className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" title="Has substitution on another day" />}
+                                                  {filledProduct && <LastTimeTag product={filledProduct} />}
                                                   {someDays && <SomeDaysTag />}
                                                   {followsLabel(baseItem, currentPage.daypart) && (
                                                     <span
@@ -910,7 +965,8 @@ export function DeviceSettingsModal({
                                                     );
                                                   }
                                                   // Any section is only worth saying when it could be another
-                                                  if (!vs.variant || (vs.variant.section === '' && variantsIn(baseItem, vs.variant.daypart).length < 2)) return null;
+                                                  // Under its station's heading there's no need to repeat it
+                                                  if (!vs.variant || station || (vs.variant.section === '' && variantsIn(baseItem, vs.variant.daypart).length < 2)) return null;
                                                   // Shown only; it's changed from the item's menu (Change meal station)
                                                   return (
                                                     <span
@@ -926,10 +982,12 @@ export function DeviceSettingsModal({
                                                 </div>
                                               </div>
                                             </div>
-                                            {onToggleItemDisplay && (
+                                            {onToggleItemDisplay && (!station || station.usePast) && (
                                               <ThreeStageToggle
-                                                state={toggleState}
-                                                allowAuto={linked}
+                                                // From its station: on the label, or left off
+                                                state={station ? 'on' : toggleState}
+                                                allowAuto={linked && !station}
+                                                note={station && `Off leaves it off when ${station.name} serves it again`}
                                                 disabledReason={dayOverridesLocked}
                                                 onChange={(newState) => setDay(item.id, newState)}
                                               />
@@ -939,11 +997,14 @@ export function DeviceSettingsModal({
                                       </div>
                                     )}
                                   </Draggable>
+                                  </React.Fragment>
                                 );
                               })}
+                              {/* Stations with nothing on the label that day */}
+                              {pageStations.filter(s => !resolvedItems.some(r => autoFill!.stationOf(currentPage.id, r.originalItemId) === s.key)).map(stationCard)}
                             </div>
                             {provided.placeholder}
-                            {currentPage.assignedItems.length === 0 && (
+                            {currentPage.assignedItems.length === 0 && pageStations.length === 0 && (
                               <div className="flex flex-col items-center justify-center h-[200px] border-2 border-dashed dark:border-gray-700 rounded-lg gap-1">
                                 <p className="text-sm text-gray-500 dark:text-gray-400">No items assigned yet</p>
                                 <p className="text-xs text-gray-400">Drag items from the right panel</p>
@@ -1017,7 +1078,7 @@ export function DeviceSettingsModal({
                       <PageActionBar
                         onQuickAdd={() => setShowQuickAdd(true)}
                         onClearPage={() => setConfirmClearPage(true)}
-                        hasItems={currentPage.assignedItems.length > 0}
+                        hasItems={currentPage.assignedItems.length > 0 || pageStations.length > 0}
                         canQuickAdd={!!onCreateMenuItem}
                       />
                     </div>
@@ -1072,11 +1133,19 @@ export function DeviceSettingsModal({
                     {/* A daypart and station picked: everything listed, in one tap. Undo is right there after */}
                     {addedHere && (
                       <div role="status" className="mt-2 flex items-center gap-2 h-12 pl-3 pr-1 rounded-lg bg-sky-50 dark:bg-sky-900/20 border border-sky-100 dark:border-sky-800/50 text-sm text-sky-700 dark:text-sky-300">
-                        <span className="flex-1 min-w-0 truncate">Added {addedHere.count} from {addedHere.station}</span>
+                        <span className="flex-1 min-w-0 truncate">{addedHere.count ? `Added ${addedHere.count} from ${addedHere.station}` : `${addedHere.station} is on Auto Fill`}</span>
                         <Button type="button" variant="ghost" onClick={onUndoAdd} className="h-10 px-3 gap-1.5"><Undo2 className="h-4 w-4" /> Undo</Button>
                       </div>
                     )}
-                    {addable.length > 0 && (
+                    {canAddStation && (
+                      <div className="mt-2">
+                        <Button data-guide="add-all" type="button" variant="open" onClick={addStation} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
+                          <Sparkles className="h-4 w-4" /> Auto Fill this station
+                        </Button>
+                        <p id="auto-fill-scope" className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">{stationScope}</p>
+                      </div>
+                    )}
+                    {!autoFill && addable.length > 0 && (
                       <div className="mt-2">
                         <Button data-guide="add-all" type="button" variant="outline" onClick={addAll} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
                           <Sparkles className="h-4 w-4" /> Auto Fill this station
@@ -1135,6 +1204,7 @@ export function DeviceSettingsModal({
                                     <div className="flex-1 min-w-0">
                                       <p className="text-xs font-medium truncate text-gray-900 dark:text-white">{item.name}{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</p>
                                       <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mb-0.5">
+                                        {stationSays(item.id) && <span className="flex-shrink-0 font-semibold text-teal-700 dark:text-teal-300">{stationSays(item.id)}</span>}
                                         <span className="flex-shrink-0">{browseShown(item).station}</span>
                                         {browseDp && !assignedIds.has(item.id) && choiceHint(item, browseDp, stationKeysFor(item, browseDp)) && (
                                           <span className="flex-shrink-0 text-gray-500 dark:text-gray-400">· {choiceHint(item, browseDp, stationKeysFor(item, browseDp))}</span>
@@ -1299,7 +1369,7 @@ export function DeviceSettingsModal({
               </div>
               <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Clear this page?</h3>
               <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-                This will remove all {currentPage.assignedItems.length} item{currentPage.assignedItems.length !== 1 ? 's' : ''} from {currentPage.daypart}. You can re-add them anytime.
+                This will remove all {currentPage.assignedItems.length} item{currentPage.assignedItems.length !== 1 ? 's' : ''}{pageStations.length > 0 ? ' and Auto Fill' : ''} from {currentPage.daypart}. You can re-add them anytime.
               </p>
               <div className="flex gap-3 w-full">
                 <button
