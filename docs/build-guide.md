@@ -430,7 +430,7 @@ shows a green check for a moment and never opens the card or row it sits in.
   `WEEK_ORDER` (days in display order), `startOfWeek()`, `getWeekStartDate()` /
   `getWeekStartString()`, `dayIndexInWeek()`. Never hard-code a day order or re-derive the week start.
 - **Today is called out in sky** wherever days are listed, and only when the week shown holds
-  today (never in the Default Week): day dropdowns (`DayPicker`) show a soft sky **Today** pill
+  today (never in the Core Menu): day dropdowns (`DayPicker`) show a soft sky **Today** pill
   (`bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300`) after the date, on today's row
   and on the trigger when today is picked, with the row's text `font-semibold` sky; day tiles color
   the day name and date sky. No row backgrounds (they read as hover / selection) and no cyan.
