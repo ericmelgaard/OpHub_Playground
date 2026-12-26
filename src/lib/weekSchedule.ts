@@ -72,12 +72,13 @@ export function getWeekState(
 }
 
 // Recurring rows whose pattern lands on the target week (future occurrences only).
-function findRecurringMatch(
+export function findRecurringMatch(
   targetWeekStart: string,
   recurringSchedules: DeviceWeekSchedule[],
 ): DeviceWeekSchedule[] {
   return recurringSchedules.filter(s => {
     if (!s.weekStart || !s.recurrenceWeeks || s.recurrenceWeeks <= 0) return false;
+    if (s.repeatUntil && targetWeekStart > s.repeatUntil) return false;
     const diff = weeksBetween(s.weekStart, targetWeekStart);
     return diff > 0 && diff % s.recurrenceWeeks === 0;
   });
@@ -113,6 +114,22 @@ export function resolveWeekSchedules(
   }
   return resolved;
 }
+
+// Every repeat that reaches a week: the ones landing on it, and the ones that start there
+export const repeatsReaching = (weekStart: string, recurringSchedules: DeviceWeekSchedule[]) => [
+  ...recurringSchedules.filter(s => s.weekStart === weekStart),
+  ...findRecurringMatch(weekStart, recurringSchedules),
+];
+
+// "this week", "next week", "the week of Jan 10"
+export const weekInText = (weekStart: string) =>
+  weekStart === getWeekStartString(0) ? 'this week'
+    : weekStart === getWeekStartString(1) ? 'next week'
+    : `the week of ${shortWeekDate(weekStart)}`;
+
+// "Jan 10"
+export const shortWeekDate = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 export type ScheduleSource = 'override' | 'recurring' | 'default';
 

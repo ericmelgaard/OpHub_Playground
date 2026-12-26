@@ -124,6 +124,12 @@ export function restorePendingChanges(draftKey: string, changes: PendingChange[]
   set({ changes: [...snapshot.changes.filter(c => c.draftKey !== draftKey), ...changes] });
 }
 
+// Drops a label's changes and working copy for one week, when that week's schedule is reset
+export function forgetDraft(draftKey: string) {
+  applied.delete(draftKey);
+  set({ changes: snapshot.changes.filter(c => c.draftKey !== draftKey) });
+}
+
 export function hasPendingChanges() {
   return snapshot.changes.length > 0;
 }

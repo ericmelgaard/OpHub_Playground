@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-26-repeat-weeks',
+    date: '2026-12-26',
+    title: 'Repeat a week until a date, and stop it any time',
+    text: 'In Smart Labels, open Schedule and pick a week, then tap Repeat. Choose how often, and a last day if you want one. To end it, pick any week it reaches, tap Repeating and then Stop repeating. Paste, Empty week and Reset week now ask first and say how many labels they change. On a label page, Reset this week puts back just that label.',
+    section: 'weeks',
+  },
+  {
     id: '2026-12-26-stations-leaving',
     date: '2026-12-26',
     title: 'Know when a station leaves the menu',
@@ -352,6 +359,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     entries: [
       { term: 'Default Week', text: 'Your normal week. The items and day settings here are what every week uses unless it has its own schedule.' },
       { term: 'A specific week', text: 'Pick a week to change just that week. The first change copies what it shows, and later changes to the Default Week don\'t reach it.' },
+      { term: 'Repeat', text: 'Uses a week again every few weeks, on every label, until a day you pick or until you stop it. A week with its own schedule keeps it.' },
+      { term: 'Change a repeat', text: 'A change on a week that repeats is for that week only. To carry on with it, tap Repeat again on that week. A change on the first week of a repeat changes the later ones too.' },
+      { term: 'Stop repeating', text: 'Pick any week the repeat reaches. It ends from that week on, and earlier weeks stay as they were.' },
+      { term: 'Reset', text: 'Removes the week\'s own schedule, so it shows the repeating week or the Default Week again. Reset week does it for every label, Reset this week for the label you\'re on.' },
+      { term: 'Past weeks', text: 'You can look at them and copy them, but not replace, empty or reset them.' },
     ],
   },
   {

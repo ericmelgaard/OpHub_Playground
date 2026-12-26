@@ -13,7 +13,8 @@ import { MenuItems } from './components/MenuItems';
 import { SmartLabelGrid } from './components/SmartLabelGrid';
 import { SmartLabelList } from './components/SmartLabelList';
 import { WeekScheduleBar, DayPicker, DaypartPicker, getWeekStartString } from './components/WeekScheduleBar';
-import { resolveWeekSchedules, getScheduleSource, ScheduleSource, formatWeekRange, formatEditingDay, labelUseByMrn, getWeekState } from './lib/weekSchedule';
+import { WeekActionDialog, RepeatWeekDialog, labelCountText, type RepeatSettings, type WeekAction } from './components/WeekActionDialog';
+import { resolveWeekSchedules, getScheduleSource, ScheduleSource, formatWeekRange, formatEditingDay, labelUseByMrn, getWeekState, findRecurringMatch, repeatsReaching, weekInText } from './lib/weekSchedule';
 import { inProductsWeek } from './lib/productsWeek';
 
 // Products offers this week and next week (both loaded from the source at startup)
@@ -33,7 +34,7 @@ import { SmartLabelFilters } from './components/SmartLabelFilters';
 import { Sidebar, type NavLevel } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
 import { DeviceFirstWorkflow, LabelNav } from './workflows/DeviceFirstWorkflow';
-import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange, showSaveNotice, type LocalChange } from './lib/pendingChanges';
+import { addPendingChange, forgetDraft, getDraft, hasPendingChanges, setAfterApply, usePendingStore, usePendingSummary, PendingChange, showSaveNotice, type LocalChange } from './lib/pendingChanges';
 import { isOfferedOnDay, isCustomItem, customOfferedOn, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
 import { valuesOf, localDiff } from './lib/productValues';
 import { PendingChangesBar, PendingChangesSheet } from './components/PendingChanges';
@@ -204,7 +205,7 @@ function App() {
     [autoFillData, catalog],
   );
   const [overrideWeekStarts, setOverrideWeekStarts] = useState<string[]>([]);
-  const [weekClipboard, setWeekClipboard] = useState<DeviceWeekSchedule[] | null>(null);
+  const [weekClipboard, setWeekClipboard] = useState<{ name: string; schedules: DeviceWeekSchedule[] } | null>(null);
   const [deviceWeekContext, setDeviceWeekContext] = useState<{ isDefault: boolean; weekStart: string | null; label: string } | null>(null);
   const [loadingSchedules, setLoadingSchedules] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -654,41 +655,130 @@ function App() {
     }
   }, [scheduleOpen, closeSchedule]);
 
+  // Schedule actions change every label, so they ask first (WeekActionDialog)
+  const [weekAction, setWeekAction] = useState<WeekAction | null>(null);
+  const [repeatOpen, setRepeatOpen] = useState(false);
+  const closeWeekAction = useCallback(() => setWeekAction(null), []);
+  const closeRepeat = useCallback(() => setRepeatOpen(false), []);
+  const actionWeek = getWeekStartString(labelWeekOffset);
+  const ownWeekSchedules = useMemo(() => weekSchedules.filter(s => s.weekStart === actionWeek), [weekSchedules, actionWeek]);
+  const { changes: pendingChanges } = usePendingStore();
+
+  // Changes still waiting on that week would land on top of what replaces it
+  const askWeekAction = useCallback((open: () => void) => {
+    const waiting = pendingChanges.filter(c => c.draftKey.endsWith(`|${actionWeek}`)).length;
+    if (waiting === 0) return open();
+    setWeekAction({
+      title: 'Save or discard your changes first',
+      text: `${waiting === 1 ? '1 change is' : `${waiting} changes are`} still pending on ${weekInText(actionWeek)}. Use the bar at the bottom to save or discard ${waiting === 1 ? 'it' : 'them'}, then try again.`,
+    });
+  }, [pendingChanges, actionWeek]);
+
+  // What a week shows once its own schedule is gone
+  const comesBack = useCallback((weekStart: string, ids: string[]) => {
+    const repeating = new Set(findRecurringMatch(weekStart, recurringSchedules).map(s => s.deviceId));
+    const count = ids.filter(id => repeating.has(id)).length;
+    return count === 0 ? 'the Default Week' : count === ids.length ? 'the repeating week' : 'the repeating week, or the Default Week where nothing repeats';
+  }, [recurringSchedules]);
+
   const handleCopyWeek = useCallback(() => {
-    setWeekClipboard(effectiveSchedules.map(s => ({ ...s })));
-  }, [effectiveSchedules]);
+    setWeekClipboard({
+      name: isDefaultWeekSelected ? 'the Default Week' : weekInText(getWeekStartString(labelWeekOffset)),
+      schedules: effectiveSchedules.map(s => ({ ...s })),
+    });
+  }, [effectiveSchedules, isDefaultWeekSelected, labelWeekOffset]);
 
-  const handlePasteWeek = useCallback(async () => {
+  // Labels whose own schedule that week is the start of a repeat: later weeks follow what changes here
+  const laterWeeksToo = useCallback((what: string) =>
+    (ownWeekSchedules.some(s => s.isRecurring) ? ` A repeat starts there, so the weeks it repeats in ${what} too.` : ''),
+  [ownWeekSchedules]);
+
+  const handlePasteWeek = useCallback(() => askWeekAction(() => {
     if (!weekClipboard || isDefaultWeekSelected) return;
-    const targetWeekStart = getWeekStartString(labelWeekOffset);
-    await api.pasteWeekSchedule(targetWeekStart, weekClipboard, null);
-    await refreshCurrentWeek();
-  }, [weekClipboard, isDefaultWeekSelected, labelWeekOffset, refreshCurrentWeek]);
+    const labels = labelCountText(weekClipboard.schedules.length);
+    const without = deviceIds.length - weekClipboard.schedules.length;
+    setWeekAction({
+      title: `Replace ${weekInText(actionWeek)} on ${labels}?`,
+      text: `It gets the products, days and Auto Fill stations of ${weekClipboard.name}. What's on it now is replaced.${without ? ` ${labelCountText(without)} had nothing to copy and ${without === 1 ? 'stays' : 'stay'} as ${without === 1 ? 'it is' : 'they are'}.` : ''}${laterWeeksToo('change')}`,
+      confirm: 'Replace',
+      run: async () => {
+        try {
+          await api.pasteWeekSchedule(actionWeek, weekClipboard.schedules, null);
+        } finally { await refreshCurrentWeek(); setLabelsVersion(v => v + 1); }
+        showSaveNotice(`Replaced ${weekInText(actionWeek)} on ${labels}`);
+      },
+    });
+  }), [askWeekAction, weekClipboard, isDefaultWeekSelected, actionWeek, deviceIds, laterWeeksToo, refreshCurrentWeek]);
 
-  const handleSetRecurring = useCallback(async (weeks: number) => {
-    if (isDefaultWeekSelected) return;
-    const weekStart = getWeekStartString(labelWeekOffset);
-    await api.setWeekRecurring(weekStart, weeks, effectiveSchedules);
-    await refreshCurrentWeek();
-  }, [isDefaultWeekSelected, labelWeekOffset, effectiveSchedules, refreshCurrentWeek]);
+  const handleEmptyWeek = useCallback(() => askWeekAction(() => {
+    const labels = labelCountText(deviceIds.length);
+    setWeekAction({
+      title: `Empty ${weekInText(actionWeek)} on ${labels}?`,
+      text: `Every product and Auto Fill station comes off that week.${laterWeeksToo('are emptied')} To bring back the Default Week instead, use Reset week.`,
+      confirm: 'Empty week',
+      danger: true,
+      run: async () => {
+        try {
+          await api.emptyWeekSchedule(actionWeek, deviceIds);
+        } finally { await refreshCurrentWeek(); setLabelsVersion(v => v + 1); }
+        showSaveNotice(`Emptied ${weekInText(actionWeek)} on ${labels}`);
+      },
+    });
+  }), [askWeekAction, actionWeek, deviceIds, laterWeeksToo, refreshCurrentWeek]);
 
-  const handleClearRecurring = useCallback(async () => {
-    const weekStart = getWeekStartString(labelWeekOffset);
-    await api.clearWeekRecurring(weekStart);
-    await refreshCurrentWeek();
-  }, [labelWeekOffset, refreshCurrentWeek]);
+  const handleResetWeek = useCallback(() => askWeekAction(() => {
+    const labels = labelCountText(ownWeekSchedules.length);
+    const back = comesBack(actionWeek, ownWeekSchedules.map(s => s.deviceId));
+    setWeekAction({
+      title: `Reset ${weekInText(actionWeek)} on ${labels}?`,
+      text: `The week's own schedule is removed, and it shows ${back} again.${ownWeekSchedules.some(s => s.isRecurring) ? ' The repeat that starts there is removed too.' : ''}`,
+      confirm: 'Reset week',
+      danger: true,
+      run: async () => {
+        try {
+          await api.resetWeek(actionWeek);
+        } finally { await refreshCurrentWeek(); setLabelsVersion(v => v + 1); }
+        showSaveNotice(`Reset ${weekInText(actionWeek)} on ${labels}`);
+      },
+    });
+  }), [askWeekAction, actionWeek, ownWeekSchedules, comesBack, refreshCurrentWeek]);
 
-  const handleEmptyWeek = useCallback(async () => {
-    const weekStart = getWeekStartString(labelWeekOffset);
-    await api.emptyWeekSchedule(weekStart, deviceIds);
-    await refreshCurrentWeek();
-  }, [labelWeekOffset, deviceIds, refreshCurrentWeek]);
+  const handleRepeatWeek = useCallback(async ({ every, until }: RepeatSettings) => {
+    const own = new Set(ownWeekSchedules.map(s => s.deviceId));
+    try {
+      await api.setWeekRecurring(actionWeek, every, until, effectiveSchedules.filter(s => !own.has(s.deviceId)));
+    } finally { await refreshCurrentWeek(); setLabelsVersion(v => v + 1); }
+    showSaveNotice(`Repeating ${weekInText(actionWeek)} on ${labelCountText(effectiveSchedules.length)}`);
+  }, [actionWeek, ownWeekSchedules, effectiveSchedules, refreshCurrentWeek]);
 
-  const handleResetToDefault = useCallback(async () => {
-    const weekStart = getWeekStartString(labelWeekOffset);
-    await api.resetWeekToDefault(weekStart);
-    await refreshCurrentWeek();
-  }, [labelWeekOffset, refreshCurrentWeek]);
+  const weekRepeats = useMemo(() => repeatsReaching(actionWeek, recurringSchedules), [actionWeek, recurringSchedules]);
+  const startsHere = ownWeekSchedules.find(s => s.isRecurring);
+  const handleStopRepeat = () => {
+    const labels = labelCountText(new Set(weekRepeats.map(s => s.deviceId)).size);
+    const own = new Set(ownWeekSchedules.map(s => s.deviceId));
+    const week = weekInText(actionWeek);
+    setRepeatOpen(false);
+    setWeekAction({
+      title: `Stop repeating on ${labels}?`,
+      text: weekRepeats.every(s => own.has(s.deviceId))
+        ? `${week[0].toUpperCase()}${week.slice(1)} stays as it is. Later weeks without their own schedule show the Default Week.`
+        : `From ${week} on, weeks without their own schedule show the Default Week. Earlier weeks stay as they were.`,
+      confirm: 'Stop repeating',
+      run: async () => {
+        try {
+          await api.stopRepeats(actionWeek, weekRepeats);
+        } finally { await refreshCurrentWeek(); setLabelsVersion(v => v + 1); }
+        showSaveNotice(`Stopped repeating from ${weekInText(actionWeek)} on`);
+      },
+    });
+  };
+
+  // The labels' own schedules in the week the open label is edited for. Products and Smart Labels can
+  // each be on another week.
+  const contextWeekSchedules = useMemo(
+    () => (selectedQuickAction === 'products' ? productWeekOverrides : weekSchedules).filter(s => s.weekStart === deviceWeekContext?.weekStart),
+    [selectedQuickAction, productWeekOverrides, weekSchedules, deviceWeekContext],
+  );
 
   // The schedule the open label shows for the week being edited (override -> recurring -> default)
   const workflowSchedule = useMemo((): DeviceWeekSchedule | undefined => {
@@ -697,10 +787,10 @@ function App() {
       ? defaultSchedules.find(s => s.deviceId === selectedDevice.id)
       : resolveWeekSchedules(
           deviceWeekContext.weekStart as string,
-          weekSchedules, defaultSchedules, recurringSchedules, [selectedDevice.id],
+          contextWeekSchedules, defaultSchedules, recurringSchedules, [selectedDevice.id],
         )[0];
     return own && fill(own, autoFillWeek(deviceWeekContext.weekStart));
-  }, [selectedDevice, deviceWeekContext, defaultSchedules, weekSchedules, recurringSchedules, fill]);
+  }, [selectedDevice, deviceWeekContext, defaultSchedules, contextWeekSchedules, recurringSchedules, fill]);
 
   // The label page lays its stations over the label's own products itself, with changes not saved yet
   const workflowAutoFill = useMemo(() => (selectedDevice && deviceWeekContext && autoFillData.ready ? {
@@ -712,9 +802,9 @@ function App() {
     onKeepStation: keepStation,
     onNameStation: nameStation,
     menuItems,
-    follows: deviceWeekContext.isDefault || !workflowSchedule || weekSchedules.some(s => s.deviceId === selectedDevice.id && s.weekStart === deviceWeekContext.weekStart)
+    follows: deviceWeekContext.isDefault || !workflowSchedule || contextWeekSchedules.some(s => s.deviceId === selectedDevice.id)
       ? undefined : { repeatWeeks: workflowSchedule.isRecurring ? workflowSchedule.recurrenceWeeks : null },
-  } : undefined), [selectedDevice, deviceWeekContext, workflowSchedule, weekSchedules, autoFillData, catalog, leavingStations, menuItems]);
+  } : undefined), [selectedDevice, deviceWeekContext, workflowSchedule, contextWeekSchedules, autoFillData, catalog, leavingStations, menuItems]);
 
   // Device opened for a week shows that week's resolved items
   const projectedWorkflowDevice = useMemo(() => {
@@ -751,9 +841,15 @@ function App() {
       ? currentWeekSource === 'default'
       : deviceWeekContext.weekStart === getWeekStartString(0));
 
+  // The open label's own schedule in that week, and whether a repeat is what it shows without one
+  const openLabelOwnWeek = contextWeekSchedules.find(s => s.deviceId === selectedDevice?.id);
+  const repeatNote = !deviceWeekContext || deviceWeekContext.isDefault ? undefined
+    : openLabelOwnWeek ? (openLabelOwnWeek.isRecurring ? 'it repeats, so later repeats change too' : undefined)
+    : workflowSchedule?.isRecurring ? 'it’s a repeat, and changes are for this week only' : undefined;
+
   const weekContextNote =
     !deviceWeekContext ? undefined :
-    !deviceWeekContext.isDefault ? (editsReachLabel ? undefined : 'changes reach the label when that week starts') :
+    !deviceWeekContext.isDefault ? ([repeatNote, editsReachLabel ? undefined : 'changes reach the label when that week starts'].filter(Boolean).join(' · ') || undefined) :
     currentWeekSource === 'default' ? 'this week uses the Default Week, so changes go to the label' :
     currentWeekSource === 'override' ? 'this week has its own schedule, so changes don’t reach the label this week' :
     currentWeekSource === 'recurring' ? 'a recurring schedule runs this week, so changes don’t reach the label this week' :
@@ -1294,6 +1390,32 @@ function App() {
     setShowLabelPicker(true);
   }, [productRefresh.closeSheet]);
 
+  // Resets the open label's week only. Changes still pending on that week go with it.
+  const askResetLabel = () => {
+    const weekStart = deviceWeekContext?.weekStart;
+    if (!selectedDevice || !weekStart) return;
+    const { id } = selectedDevice;
+    const key = `${id}|${weekStart}`;
+    const waiting = pendingChanges.filter(c => c.draftKey === key).length;
+    const name = deviceName(selectedDevice);
+    setWeekAction({
+      title: `Reset ${weekInText(weekStart)} on ${name}?`,
+      text: `Its own schedule for the week is removed, and it shows ${comesBack(weekStart, [id])} again. Other labels don't change.`
+        + (openLabelOwnWeek?.isRecurring ? ' Its repeat that starts there is removed too.' : '')
+        + (waiting ? ` ${waiting === 1 ? 'Your pending change' : `Your ${waiting} pending changes`} on this week ${waiting === 1 ? 'is' : 'are'} discarded.` : ''),
+      confirm: 'Reset week',
+      danger: true,
+      run: async () => {
+        await api.resetWeek(weekStart, id);
+        forgetDraft(key);
+        await refreshCurrentWeek();
+        setLabelsVersion(v => v + 1);
+        if (weekStart === getWeekStartString(0)) { recordLabelChange(id); sendNow(id); }
+        showSaveNotice(`Reset ${weekInText(weekStart)} on ${name}`);
+      },
+    });
+  };
+
   // Labels opened from Products edit the week Products shows: this week, or a later week
   // that already has a schedule. Never the Default Week.
   const productWeekContext = useMemo(() => ({
@@ -1765,10 +1887,10 @@ function App() {
                           clipboardActive={weekClipboard !== null}
                           onCopy={handleCopyWeek}
                           onPaste={handlePasteWeek}
-                          onSetRecurring={handleSetRecurring}
-                          onClearRecurring={handleClearRecurring}
+                          onRepeat={() => askWeekAction(() => setRepeatOpen(true))}
                           onEmpty={handleEmptyWeek}
-                          onResetToDefault={handleResetToDefault}
+                          onReset={handleResetWeek}
+                          ownLabelCount={ownWeekSchedules.length}
                           onClose={closeSchedule}
                           loadingSchedules={loadingSchedules}
                           differingLabelCount={differingLabelCount}
@@ -1914,8 +2036,8 @@ function App() {
             initialItemSearch={deviceItemSearch}
             weekStart={deviceWeekContext?.weekStart ?? null}
             // A recurring week is edited in its first week; editing a later one gives that week its own schedule
-            repeatsEvery={deviceId => weekSchedules.find(s =>
-              s.deviceId === deviceId && s.isRecurring && s.weekStart === deviceWeekContext?.weekStart)?.recurrenceWeeks ?? null}
+            repeatsEvery={deviceId => contextWeekSchedules.find(s => s.deviceId === deviceId && s.isRecurring)?.recurrenceWeeks ?? null}
+            onResetWeek={openLabelOwnWeek && deviceWeekContext!.weekStart! >= getWeekStartString(0) ? askResetLabel : undefined}
             weekContextLabel={deviceWeekContext?.label}
             weekContextNote={weekContextNote}
             initialDay={labelDay}
@@ -2029,6 +2151,18 @@ function App() {
 
         <GuideSpotlight />
         {!showSiteSettings && <PendingChangesBar openDeviceId={showDeviceWorkflow ? selectedDevice?.id : undefined} />}
+        {weekAction && <WeekActionDialog key={weekAction.title} action={weekAction} onClose={closeWeekAction} />}
+        {repeatOpen && (
+          <RepeatWeekDialog
+            weekName={weekInText(actionWeek)}
+            weekStart={actionWeek}
+            labelCount={effectiveSchedules.length}
+            current={startsHere ? { every: startsHere.recurrenceWeeks ?? 2, until: startsHere.repeatUntil ?? null } : null}
+            onRepeat={handleRepeatWeek}
+            onStop={weekRepeats.length > 0 ? handleStopRepeat : undefined}
+            onClose={closeRepeat}
+          />
+        )}
         <PendingChangesSheet
           devices={devices}
           leaving={leaveTarget && {
