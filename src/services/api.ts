@@ -1,4 +1,5 @@
 import { nutritionFrom, storedNutrition } from '../lib/nutrition';
+import { addDays } from '../lib/weekSchedule';
 import { MenuItem, Device, Concept, Company, Store, Brand, DeviceGroup, DeviceWeekSchedule, ScheduledState, DaySetting, ProductValues, PlacedVariant, ProductVariant, VariantField } from '../types';
 import { ServedStation, daypartChoices, sectionVariants, sectionsToStore, withDayparts } from '../lib/servedAt';
 import { applyLocalValues } from '../lib/productValues';
@@ -36,6 +37,7 @@ const mapScheduleRow = (s: any): DeviceWeekSchedule => ({
   sourceWeekStart: s.source_week_start,
   isRecurring: s.is_recurring,
   recurrenceWeeks: s.recurrence_weeks,
+  repeatUntil: s.repeat_until ?? null,
   notes: s.notes,
   createdAt: s.created_at,
   updatedAt: s.updated_at,
@@ -997,7 +999,9 @@ export const api = {
       `)
       .or(`is_default.eq.true,is_recurring.eq.true,week_start.gte.${fromWeekStart}`);
     if (error) throw new Error(error.message);
-    return (data || []).map(mapScheduleRow);
+    // A repeat that has ended isn't in use, unless its own week is still to come
+    return (data || []).map(mapScheduleRow)
+      .filter(s => !s.isRecurring || !s.repeatUntil || s.repeatUntil >= fromWeekStart || s.weekStart! >= fromWeekStart);
   },
 
   // Takes a product off some days of one page of a stored schedule
@@ -1061,7 +1065,7 @@ export const api = {
       // As saved: what its stations add is looked up again in the week it's copied to
       const schedule = { ...(shown.stored ?? shown), deviceId: shown.deviceId };
       const rowId = await ensureScheduleRow(schedule.deviceId, { isDefault: false, weekStart: targetWeekStart });
-      if (!rowId) continue;
+      if (!rowId) throw new Error("Couldn't save this week's schedule");
       await supabase
         .from('device_week_schedules')
         .update({ source_type: 'copied', source_week_start: sourceWeekStart })
@@ -1115,7 +1119,7 @@ export const api = {
     deviceId: string,
     daypart: string,
     items: MenuItem[],
-    addDays: number[] = ALL_DAYS,
+    onlyDays: number[] = ALL_DAYS,
     // Days added as On (shows anyway: custom products, or "Add anyway" on a day the source skips)
     onDays: number[] = [],
   ): Promise<boolean> => {
@@ -1131,7 +1135,7 @@ export const api = {
 
     const toInsert: any[] = [];
     for (const item of items) {
-      const days = addDays;
+      const days = onlyDays;
       maxSort += 1;
       const sort = maxSort;
       for (const d of days) {
@@ -1342,32 +1346,35 @@ export const api = {
     })));
   },
 
-  // Marks a week as recurring every N weeks. Persists the given (resolved) items
-  // first so the pattern exists even if the week was only inherited before.
+  // Repeats a week every N weeks, until a date or until it's stopped. Labels that only inherit the
+  // week get a copy of what it shows first, so the pattern exists.
   setWeekRecurring: async (
     weekStart: string,
     recurrenceWeeks: number,
-    schedules: DeviceWeekSchedule[],
-  ): Promise<boolean> => {
-    await api.pasteWeekSchedule(weekStart, schedules, weekStart);
+    repeatUntil: string | null,
+    inherited: DeviceWeekSchedule[],
+  ): Promise<void> => {
+    await api.pasteWeekSchedule(weekStart, inherited, weekStart);
     const { error } = await supabase
       .from('device_week_schedules')
-      .update({ is_recurring: true, recurrence_weeks: recurrenceWeeks, source_type: 'recurring' })
+      .update({ is_recurring: true, recurrence_weeks: recurrenceWeeks, repeat_until: repeatUntil, source_type: 'recurring' })
       .eq('week_start', weekStart)
       .eq('is_default', false);
-    if (error) { console.error('Error setting recurring:', error); return false; }
-    return true;
+    if (error) throw new Error(error.message);
   },
 
-  // Clears the recurring flag for a week without deleting its items.
-  clearWeekRecurring: async (weekStart: string): Promise<boolean> => {
-    const { error } = await supabase
-      .from('device_week_schedules')
-      .update({ is_recurring: false, recurrence_weeks: null })
-      .eq('week_start', weekStart)
-      .eq('is_default', false);
-    if (error) { console.error('Error clearing recurring:', error); return false; }
-    return true;
+  // Ends the given repeats from a week on. Earlier weeks stay as they were. One that never got to
+  // repeat (stopped in its first week, or before its first repeat) is just that week's schedule.
+  stopRepeats: async (fromWeekStart: string, repeats: DeviceWeekSchedule[]): Promise<void> => {
+    const never = repeats.filter(s => addDays(s.weekStart!, s.recurrenceWeeks! * 7) >= fromWeekStart);
+    const ran = repeats.filter(s => !never.includes(s));
+    const update = async (rows: DeviceWeekSchedule[], values: Record<string, unknown>) => {
+      if (rows.length === 0) return;
+      const { error } = await supabase.from('device_week_schedules').update(values).in('id', rows.map(s => s.id));
+      if (error) throw new Error(error.message);
+    };
+    await update(never, { is_recurring: false, recurrence_weeks: null, repeat_until: null });
+    await update(ran, { repeat_until: addDays(fromWeekStart, -1) });
   },
 
   // "Empty week": creates explicit override rows with no items so the week
@@ -1375,29 +1382,28 @@ export const api = {
   emptyWeekSchedule: async (weekStart: string, deviceIds: string[]): Promise<boolean> => {
     for (const deviceId of deviceIds) {
       const rowId = await ensureScheduleRow(deviceId, { isDefault: false, weekStart });
-      if (rowId) {
-        await replaceScheduleItems(rowId, []);
-        await replaceEntries(rowId, []);
-      }
+      if (!rowId) throw new Error("Couldn't save this week's schedule");
+      await replaceScheduleItems(rowId, []);
+      await replaceEntries(rowId, []);
     }
     return true;
   },
 
-  // "Reset to default": removes the override rows so the week inherits again.
-  resetWeekToDefault: async (weekStart: string): Promise<boolean> => {
-    const { data: schedules } = await supabase
+  // Removes a week's own schedules, on one label or all of them, so the week shows its repeating
+  // week or the Default Week again.
+  resetWeek: async (weekStart: string, deviceId?: string): Promise<void> => {
+    let query = supabase
       .from('device_week_schedules')
       .select('id')
       .eq('week_start', weekStart)
       .eq('is_default', false);
-    if (!schedules || schedules.length === 0) return true;
-    const ids = schedules.map((s: any) => s.id);
-    await supabase.from('device_schedule_items').delete().in('schedule_id', ids);
-    await supabase.from('device_week_schedules').delete().in('id', ids);
-    return true;
-  },
-
-  clearWeekSchedule: async (weekStart: string): Promise<boolean> => {
-    return api.resetWeekToDefault(weekStart);
+    if (deviceId) query = query.eq('device_id', deviceId);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    const ids = (data ?? []).map((s: { id: string }) => s.id);
+    if (ids.length === 0) return;
+    // Its products and stations go with it
+    const { error: failed } = await supabase.from('device_week_schedules').delete().in('id', ids);
+    if (failed) throw new Error(failed.message);
   },
 };

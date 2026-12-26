@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { daypartColor } from '../lib/daypartColors';
 import { Device, MenuItem, Substitution, DeviceGroup, Brand, PlacedVariant } from '../types';
 import { buildSubstitutionMap } from '../lib/substitutions';
@@ -32,6 +32,8 @@ interface DeviceFirstWorkflowProps {
   weekContextLabel?: string;
   // Shown after the week banner, e.g. when edits there don't push to the label yet
   weekContextNote?: string;
+  // Only when the label has its own schedule that week, and the week isn't over
+  onResetWeek?: () => void;
   // Label + week being edited; pending edits are kept under it until applied or discarded
   draftKey: string;
   // Edits kept on this page only (day On / Off, substitutions) that still change the label
@@ -89,6 +91,7 @@ export function DeviceFirstWorkflow({
   repeatsEvery,
   weekContextLabel,
   weekContextNote,
+  onResetWeek,
   draftKey,
   onLocalChange,
   onItemDaysChange,
@@ -515,6 +518,15 @@ export function DeviceFirstWorkflow({
                     )}
                   </span>
                 </span>
+                {onResetWeek && (
+                  <button
+                    onClick={onResetWeek}
+                    className="tap h-7 px-2.5 flex items-center gap-1.5 flex-shrink-0 rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-gray-800 text-xs font-semibold whitespace-nowrap hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-colors"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset this week
+                  </button>
+                )}
                 {labelNav && (
                   <span className="flex items-center gap-1.5 flex-shrink-0">
                     <button

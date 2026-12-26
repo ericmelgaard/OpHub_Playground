@@ -1,14 +1,14 @@
-import { useMemo, useRef, useEffect, useState } from 'react';
+import { useMemo, useRef, useEffect } from 'react';
 import {
-  ChevronLeft, ChevronRight, ChevronDown, LayoutTemplate, Copy, ClipboardPaste,
-  Repeat, Eraser, RotateCcw, X, Check, CalendarDays, Clock, AlertTriangle,
+  ChevronLeft, ChevronRight, LayoutTemplate, Copy, ClipboardPaste,
+  Repeat, Eraser, RotateCcw, X, CalendarDays, Clock, AlertTriangle,
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger } from '@/components/ui/select';
 import { daypartColor } from '../lib/daypartColors';
 import { DeviceWeekSchedule } from '../types';
 import {
   getWeekStartDate, getWeekEndDate, getWeekStartString as libGetWeekStartString,
-  getWeekState, WeekState, formatEditingDay, WEEK_ORDER,
+  getWeekState, WeekState, formatEditingDay, WEEK_ORDER, localDate, repeatsReaching,
 } from '../lib/weekSchedule';
 import { useOpenDays } from '../lib/siteSettings';
 
@@ -28,10 +28,12 @@ interface WeekScheduleBarProps {
   clipboardActive: boolean;
   onCopy: () => void;
   onPaste: () => void;
-  onSetRecurring: (weeks: number) => void;
-  onClearRecurring: () => void;
+  // Each asks first (WeekActionDialog)
+  onRepeat: () => void;
   onEmpty: () => void;
-  onResetToDefault: () => void;
+  onReset: () => void;
+  // Labels with a schedule of their own in the week shown; Reset has nothing to remove without one
+  ownLabelCount: number;
   onClose?: () => void;
   loadingSchedules?: boolean;
   // Labels whose items differ from the Default Week, for the header summary.
@@ -99,10 +101,10 @@ export function WeekScheduleBar({
   clipboardActive,
   onCopy,
   onPaste,
-  onSetRecurring,
-  onClearRecurring,
+  onRepeat,
   onEmpty,
-  onResetToDefault,
+  onReset,
+  ownLabelCount,
   onClose,
   loadingSchedules = false,
   differingLabelCount,
@@ -119,15 +121,13 @@ export function WeekScheduleBar({
 }: WeekScheduleBarProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
-  const [recurOpen, setRecurOpen] = useState(false);
-  const [recurN, setRecurN] = useState(2);
 
   const weeks = useMemo(() => {
     const list = [];
     for (let i = -WEEKS_BACK; i <= WEEKS_FORWARD; i++) {
       const start = getWeekStartDate(i);
       const end = getWeekEndDate(start);
-      const weekStart = start.toISOString().split('T')[0];
+      const weekStart = localDate(start);
       list.push({
         offset: i,
         weekStart,
@@ -162,7 +162,9 @@ export function WeekScheduleBar({
 
   const selectedWeek = weeks.find(w => w.offset === selectedWeekOffset);
   const selectedState = selectedWeek?.state ?? 'default';
+  // Weeks gone by can only be copied: a repeat may have started there, and changing it would change this week
   const isPast = selectedWeekOffset < 0;
+  const repeats = !!selectedWeek && repeatsReaching(selectedWeek.weekStart, recurringSchedules).length > 0;
   const chip = stateChip[selectedState];
 
   const title = isDefaultSelected
@@ -327,70 +329,36 @@ export function WeekScheduleBar({
             icon={ClipboardPaste}
             label="Paste"
             onClick={onPaste}
-            disabled={!clipboardActive || isDefaultSelected}
-            title={isDefaultSelected ? 'Paste into a specific week' : clipboardActive ? 'Paste copied schedule here' : 'Nothing copied yet'}
+            disabled={!clipboardActive || isDefaultSelected || isPast || loadingSchedules}
+            title={isDefaultSelected ? 'Paste into a specific week' : isPast ? 'This week is over' : clipboardActive ? 'Paste copied schedule here' : 'Nothing copied yet'}
             divider
           />
         </div>
 
         {!isDefaultSelected && !isPast && (
-          <div className="relative">
-            <ActionButton
-              icon={Repeat}
-              label={selectedState === 'recurring' ? 'Repeating' : 'Repeat…'}
-              trailing={ChevronDown}
-              onClick={() => setRecurOpen(o => !o)}
-              active={selectedState === 'recurring'}
-            />
-            {recurOpen && (
-              <div className="absolute z-50 top-full mt-1.5 left-0 w-52 p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg space-y-2">
-                <p className="text-xs font-medium text-gray-700 dark:text-gray-300">Repeat every</p>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={recurN}
-                    aria-label="Weeks between repeats"
-                    onChange={e => setRecurN(Math.max(1, Math.min(12, Number(e.target.value) || 1)))}
-                    className="w-16 px-2 py-1 text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
-                  />
-                  <span className="text-sm text-gray-500 dark:text-gray-400">week(s)</span>
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    onClick={() => { onSetRecurring(recurN); setRecurOpen(false); }}
-                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg bg-brand-action text-white hover:bg-brand-action-dark transition-colors"
-                  >
-                    <Check className="h-3.5 w-3.5" /> Apply
-                  </button>
-                  {selectedState === 'recurring' && (
-                    <button
-                      onClick={() => { onClearRecurring(); setRecurOpen(false); }}
-                      className="px-2 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                    >
-                      Stop
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <ActionButton
+            icon={Repeat}
+            label={repeats ? 'Repeating…' : 'Repeat…'}
+            onClick={onRepeat}
+            active={repeats}
+            disabled={loadingSchedules}
+          />
         )}
 
         <span className="flex-1" />
 
-        {!isDefaultSelected && (
+        {!isDefaultSelected && !isPast && (
           <>
             <button
               onClick={onEmpty}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              disabled={loadingSchedules}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40"
             >
               <Eraser className="h-3.5 w-3.5" />
               Empty week
             </button>
-            {selectedState !== 'default' && (
-              <ActionButton icon={RotateCcw} label="Reset to Default" onClick={onResetToDefault} variant="danger" />
+            {ownLabelCount > 0 && (
+              <ActionButton icon={RotateCcw} label="Reset week" onClick={onReset} variant="danger" disabled={loadingSchedules} />
             )}
           </>
         )}
@@ -529,10 +497,9 @@ interface ActionButtonProps {
   active?: boolean;
   variant?: 'default' | 'danger';
   title?: string;
-  trailing?: IconType;
 }
 
-function ActionButton({ icon: Icon, label, onClick, disabled, active, variant = 'default', title, trailing: Trailing }: ActionButtonProps) {
+function ActionButton({ icon: Icon, label, onClick, disabled, active, variant = 'default', title }: ActionButtonProps) {
   const base = 'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
   const styles = active
     ? 'bg-violet-50 dark:bg-violet-900/20 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300'
@@ -543,7 +510,6 @@ function ActionButton({ icon: Icon, label, onClick, disabled, active, variant = 
     <button onClick={onClick} disabled={disabled} title={title} className={`${base} ${styles}`}>
       <Icon className="h-3.5 w-3.5" />
       {label}
-      {Trailing && <Trailing className="h-3 w-3 opacity-70" />}
     </button>
   );
 }

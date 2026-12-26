@@ -345,6 +345,8 @@ export interface DeviceWeekSchedule {
   sourceWeekStart: string | null;
   isRecurring: boolean;
   recurrenceWeeks: number | null;
+  // The last day a repeat may start on; null repeats until it's stopped
+  repeatUntil?: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
