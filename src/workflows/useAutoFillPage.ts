@@ -9,6 +9,7 @@ import {
 import { WEEK_DAYS, type ItemDayOverrides, type LabelDayOverrides } from '../lib/labelDisplay';
 import { DAY_ABBR, DAY_NAMES } from '../lib/availability';
 import { pendingChangesFor, restorePendingChanges, showSaveNotice } from '../lib/pendingChanges';
+import { nameStation, type LeavingStation } from '../lib/stationLeaving';
 import { formatEditingDay, formatWeekRange, WEEK_ORDER } from '../lib/weekSchedule';
 
 // Auto Fill for the label being edited: its stations and the label's saved choices as loaded
@@ -18,6 +19,9 @@ export interface LabelAutoFill {
   // The week whose menu and choices are shown (this week's, for the Default Week)
   week: string;
   catalog: MenuCatalog;
+  // Stations leaving the menu, and the products to pick a new name from
+  leaving?: LeavingStation[];
+  menuItems?: MenuItem[];
   // The week has no schedule of its own: it shows the Default Week (null), or one that repeats every so
   // many weeks. Its first change to the schedule makes it a copy; past choices don't.
   follows?: { repeatWeeks: number | null };
@@ -52,6 +56,11 @@ export interface AutoFillView {
   // Null at the top or bottom
   move: (station: StationOnPage, dir: -1 | 1) => (() => void) | null;
   clearPage: (pageId: string) => void;
+  // Set when the station is leaving the menu, or has left
+  leaving: (station: StationOnPage) => LeavingStation | undefined;
+  // It's now called: on every label, not just this one
+  rename: (station: LeavingStation, to: { key: string; name: string }) => void;
+  menuItems: MenuItem[];
 }
 
 interface Options {
@@ -300,6 +309,15 @@ export function useAutoFillPage({
       return () => changeStations(s.pageId, s.key, `Moved Auto Fill ${s.name}`, s.days, draftRef.current.entries.map(e =>
         mine(e) ? { ...e, place, rank }
           : swap && e.daypart === swap.daypart && e.stationKey === swap.stationKey && s.days.includes(e.dayOfWeek) ? { ...e, rank: first.rank } : e), 'afm');
+    },
+    leaving: s => autoFill.leaving?.find(l => l.key === s.key),
+    menuItems: autoFill.menuItems ?? [],
+    rename: (s, to) => {
+      // The page's copy follows; it's already so for every label, so there's nothing to save
+      update(d => ({ ...d, entries: d.entries.flatMap(e => (e.stationKey !== s.key ? [e]
+        : d.entries.some(o => o.stationKey === to.key && o.daypart === e.daypart && o.dayOfWeek === e.dayOfWeek) ? []
+          : [{ ...e, stationKey: to.key, stationName: to.name }])) }));
+      nameStation(s, to);
     },
     clearPage: pageId => {
       const daypart = daypartOf(pageId);

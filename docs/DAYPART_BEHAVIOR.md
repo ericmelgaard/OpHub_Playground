@@ -78,6 +78,7 @@ Available Items says where an add goes before the tap: "Adds to all 4 pages · f
 - Reorder, substitutions, Auto Fill and Clear page stay inside one page. All pages lists a station's products too: Off or
   Remove there leaves the product off for that station.
 - **Auto Fill** products follow the station's own daypart and days: a day the station serves nothing adds nothing.
+- **A station that has left the menu** adds nothing. Its card stays until Auto Fill for it is removed, 7 days after.
 
 ## Stations (variants)
 

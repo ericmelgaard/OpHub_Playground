@@ -9,6 +9,8 @@ import { productDayparts } from '../lib/stations';
 import { menuDaysInWeek, type LabelUse } from '../lib/weekSchedule';
 import { onLabelsNotServed, weekSummary } from '../lib/productsWeek';
 import { ArchivingSoonList } from './ArchivingSoonList';
+import { LeavingStations } from './LeavingStations';
+import type { LeavingStation } from '../lib/stationLeaving';
 
 // Rows drawn at first, and added each time the end of the list scrolls into view
 // (docs/PRODUCT_DATA_DELIVERY.md §10)
@@ -44,6 +46,8 @@ interface MenuItemsProps {
   weekLabel?: string;
   // Products added or changed by the last refresh, shown with a badge
   refreshTags?: Map<number, 'new' | 'updated'>;
+  // Stations on Auto Fill that are leaving the menu, in Archiving soon
+  leavingStations?: LeavingStation[];
 }
 
 export function MenuItems({
@@ -69,6 +73,7 @@ export function MenuItems({
   selectedCycleWeek = 0,
   weekLabel,
   refreshTags,
+  leavingStations = [],
 }: MenuItemsProps) {
   // Days picked in the Day filter, underlined in each product's day strip
   const markDays = activeFilters.find(f => f.type === 'date')?.selectedValues.map(Number);
@@ -226,6 +231,7 @@ export function MenuItems({
       <ProductsWeekSummary
         summary={summary}
         archivingSoon={archivingSoon}
+        stationsLeaving={leavingStations.length}
         refreshCounts={refreshCounts}
         weekLabel={weekLabel}
         isThisWeek={selectedCycleWeek === 0}
@@ -239,10 +245,13 @@ export function MenuItems({
   }
 
   if (reviewingArchive) {
+    const matchingStations = leavingStations.filter(s => s.name.toLowerCase().includes(query));
     return (
       <ArchivingSoonList
         items={inWeek}
         total={archivingSoon}
+        hasStations={matchingStations.length > 0}
+        stations={<LeavingStations stations={matchingStations} menuItems={menuItems} />}
         lastOpenedMrn={lastOpenedMrn}
         onOpen={onOpen}
         onAddToLabel={item => {

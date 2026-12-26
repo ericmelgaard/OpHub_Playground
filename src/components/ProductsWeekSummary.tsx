@@ -18,6 +18,8 @@ interface ProductsWeekSummaryProps {
   summary: WeekSummary;
   // Products archiving soon
   archivingSoon: number;
+  // Stations on Auto Fill that are leaving the menu, or have
+  stationsLeaving: number;
   // The last refresh's New / Updated tags in the week; the row shows while there are any
   refreshCounts: { new: number; updated: number };
   weekLabel?: string;
@@ -32,6 +34,7 @@ interface ProductsWeekSummaryProps {
 export function ProductsWeekSummary({
   summary,
   archivingSoon,
+  stationsLeaving,
   refreshCounts,
   weekLabel,
   isThisWeek,
@@ -148,14 +151,23 @@ export function ProductsWeekSummary({
 
       {/* Archiving (menu platform spec §10.5): what needs a look, else the rule in one line */}
       <div className="px-4 py-2 min-h-12 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-        <Archive className={`h-4 w-4 flex-shrink-0 ${archivingSoon > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}`} />
-        {archivingSoon > 0 ? (
+        <Archive className={`h-4 w-4 flex-shrink-0 ${archivingSoon + stationsLeaving > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}`} />
+        {archivingSoon + stationsLeaving > 0 ? (
           <>
             <p className="flex-1 min-w-0">
-              <span className="font-medium text-gray-900 dark:text-white">
-                {archivingSoon.toLocaleString()} {archivingSoon === 1 ? 'product is' : 'products are'} archiving soon.
-              </span>{' '}
-              {archivingSoon === 1 ? "Its menu has ended and it isn't in use." : "Their menu has ended and they aren't in use."}
+              {archivingSoon > 0 && (
+                <>
+                  <span className="font-medium text-gray-900 dark:text-white">
+                    {archivingSoon.toLocaleString()} {archivingSoon === 1 ? 'product is' : 'products are'} archiving soon.
+                  </span>{' '}
+                  {archivingSoon === 1 ? "Its menu has ended and it isn't in use." : "Their menu has ended and they aren't in use."}{' '}
+                </>
+              )}
+              {stationsLeaving > 0 && (
+                <span className="font-medium text-gray-900 dark:text-white">
+                  {stationsLeaving} {stationsLeaving === 1 ? 'station' : 'stations'} on Auto Fill {stationsLeaving === 1 ? 'has left the menu or is' : 'have left the menu or are'} leaving.
+                </span>
+              )}
             </p>
             <Button
               variant="open"

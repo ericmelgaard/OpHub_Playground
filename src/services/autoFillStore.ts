@@ -51,8 +51,9 @@ const row = (scheduleId: string, e: AutoFillEntry) => ({
 
 // Replaces a schedule's entries, on one page or (no daypart) all of them. Rows that stay are updated and
 // only the ones that went are deleted, so a failure part way never empties the page.
-export async function replaceEntries(scheduleId: string, entries: AutoFillEntry[], daypart?: string): Promise<void> {
+export async function replaceEntries(scheduleId: string, all: AutoFillEntry[], daypart?: string): Promise<void> {
   if (!ready) return;
+  const entries = all.filter(e => !e.sample);
   if (entries.length) {
     const { error } = await supabase.from('auto_fill_entries')
       .upsert(entries.map(e => row(scheduleId, e)), { onConflict: 'schedule_id,daypart,day_of_week,station_key' });

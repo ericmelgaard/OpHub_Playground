@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Archive, Check, ChevronLeft, Clock, Plus, X } from 'lucide-react';
 import { Button } from './ui/button';
@@ -22,10 +22,13 @@ export function ArchivingSoonBadge({ on }: { on: string }) {
   );
 }
 
-export function ArchivingSoonList({ items, total, lastOpenedMrn, onOpen, onAddToLabel, onBack }: {
+export function ArchivingSoonList({ items, total, stations, hasStations, lastOpenedMrn, onOpen, onAddToLabel, onBack }: {
   items: MenuItem[];
   // Without the search and other filters
   total: number;
+  // Stations on Auto Fill that are leaving the menu, above the products
+  stations?: ReactNode;
+  hasStations?: boolean;
   lastOpenedMrn?: string | null;
   onOpen?: (item: MenuItem) => void;
   onAddToLabel: (item: MenuItem) => void;
@@ -49,7 +52,7 @@ export function ArchivingSoonList({ items, total, lastOpenedMrn, onOpen, onAddTo
       <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 space-y-2">
         <div className="flex items-center gap-3">
           <h2 className="flex-1 min-w-0 text-lg font-semibold text-gray-900 dark:text-white">
-            Archiving soon <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{total}</span>
+            Archiving soon {!hasStations && <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{total}</span>}
           </h2>
           <Button variant="ghost" onClick={onBack} className="gap-1 flex-shrink-0">
             <ChevronLeft className="h-4 w-4" />
@@ -61,13 +64,16 @@ export function ArchivingSoonList({ items, total, lastOpenedMrn, onOpen, onAddTo
           them. They're deleted after {PURGE_DAYS} days, or {PURGE_DAYS_EDITED} if you've edited them.
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          These dates are samples. Keep longer and Archive now last until you refresh the page.
+          These dates are samples, and so are the stations that have left. What you do here lasts until you refresh the page.
         </p>
       </div>
 
+      {stations}
+      {hasStations && <h3 className="pl-1 pt-2 text-sm font-semibold text-gray-900 dark:text-white">Products <span className="font-normal text-gray-500 dark:text-gray-400">{total}</span></h3>}
+
       {items.length === 0 ? (
         <p className="py-12 text-center text-gray-600 dark:text-gray-400">
-          {total === 0 ? 'Nothing is archiving soon.' : 'No products archiving soon match your search or filters.'}
+          {total === 0 ? 'No products are archiving soon.' : 'No products archiving soon match your search or filters.'}
         </p>
       ) : (
         <>

@@ -23,6 +23,7 @@ import { NO_AUTO_FILL, autoFillWeek, menuCatalog, pageEntries, withAutoFill } fr
 import { projectScheduleOntoDevice, scheduleDayToggles } from './lib/deviceWeekProjection';
 import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/scheduleCoverage';
 import { productsInUse, useRetentionChoices, withRetention } from './lib/retention';
+import { takeSamplesOff, useStationChoices, withLeavingStations } from './lib/stationLeaving';
 import { initLabelSync, recordLabelChange, sendNow } from './lib/labelSync';
 import { BatchFit, BatchPlacement, canTake, pageMrns } from './lib/batchAdd';
 import type { BatchResult } from './components/BatchAdd';
@@ -114,15 +115,15 @@ function App() {
   // and ones archiving soon carry their day (src/lib/retention.ts)
   // Every schedule from this week on, for which products are in use; null when it couldn't be read
   const [schedulesInUse, setSchedulesInUse] = useState<DeviceWeekSchedule[] | null>(null);
-  const [autoFillData, setAutoFillData] = useState(NO_AUTO_FILL);
+  const [savedAutoFill, setAutoFillData] = useState(NO_AUTO_FILL);
   // A product a station adds is in use only in the weeks it's added. Worked out from the products as
   // loaded, since what's archived depends on this.
   const inUse = useMemo(() => {
     if (!schedulesInUse) return null;
     const loadedCatalog = menuCatalog(loadedItems);
     return productsInUse(schedulesInUse.map(s =>
-      withAutoFill(s, autoFillWeek(s.isRecurring ? null : s.weekStart), { data: autoFillData, catalog: loadedCatalog })));
-  }, [schedulesInUse, autoFillData, loadedItems]);
+      withAutoFill(s, autoFillWeek(s.isRecurring ? null : s.weekStart), { data: savedAutoFill, catalog: loadedCatalog })));
+  }, [schedulesInUse, savedAutoFill, loadedItems]);
   const retentionChoices = useRetentionChoices();
   const menuItems = useMemo(() => withRetention(loadedItems, retentionChoices, inUse), [loadedItems, retentionChoices, inUse]);
   const [loading, setLoading] = useState(false);
@@ -191,6 +192,12 @@ function App() {
   const [recurringSchedules, setRecurringSchedules] = useState<DeviceWeekSchedule[]>([]);
   // Auto Fill: the stations on every schedule and what people chose before (src/lib/autoFill.ts).
   // Schedules are kept as saved; what the stations add is worked out for the week being shown.
+  // With the stations that are leaving the menu (src/lib/stationLeaving.ts)
+  const stationChoices = useStationChoices();
+  const { data: autoFillData, leaving: leavingStations } = useMemo(
+    () => withLeavingStations(savedAutoFill, schedulesInUse, storedDevices, stationChoices),
+    [savedAutoFill, schedulesInUse, storedDevices, stationChoices],
+  );
   const catalog = useMemo(() => menuCatalog(menuItems), [menuItems]);
   const fill = useCallback(
     (schedule: DeviceWeekSchedule, week: string) => withAutoFill(schedule, week, { data: autoFillData, catalog }),
@@ -455,10 +462,14 @@ function App() {
     api.getWeekSchedules(getWeekStartString(selectedCycleWeek))
       .then(setProductWeekOverrides)
       .catch(() => setProductWeekOverrides([]));
+  }, [selectedQuickAction, selectedCycleWeek, refreshScheduleMeta, labelsVersion]);
+  // Which products and stations are in use, on Products and Smart Labels
+  useEffect(() => {
+    if (selectedQuickAction !== 'products' && selectedQuickAction !== 'smart-labels') return;
     api.getSchedulesInUse(getWeekStartString(0))
       .then(schedules => setSchedulesInUse(schedules))
       .catch(err => { console.warn('Could not check which products are in use', err); setSchedulesInUse(null); });
-  }, [selectedQuickAction, selectedCycleWeek, refreshScheduleMeta, labelsVersion]);
+  }, [selectedQuickAction, labelsVersion]);
 
   const deviceIds = useMemo(() => devices.map(d => d.id), [devices]);
 
@@ -697,9 +708,11 @@ function App() {
     choices: autoFillData.choices.filter(c => c.deviceId === selectedDevice.id),
     week: autoFillWeek(deviceWeekContext.weekStart),
     catalog,
+    leaving: leavingStations,
+    menuItems,
     follows: deviceWeekContext.isDefault || !workflowSchedule || weekSchedules.some(s => s.deviceId === selectedDevice.id && s.weekStart === deviceWeekContext.weekStart)
       ? undefined : { repeatWeeks: workflowSchedule.isRecurring ? workflowSchedule.recurrenceWeeks : null },
-  } : undefined), [selectedDevice, deviceWeekContext, workflowSchedule, weekSchedules, autoFillData, catalog]);
+  } : undefined), [selectedDevice, deviceWeekContext, workflowSchedule, weekSchedules, autoFillData, catalog, leavingStations, menuItems]);
 
   // Device opened for a week shows that week's resolved items
   const projectedWorkflowDevice = useMemo(() => {
@@ -852,7 +865,8 @@ function App() {
     await api.saveAutoFill(target, deviceId, page.daypart, draft.autoFill.entries
       .filter(e => e.daypart === page.daypart)
       .map(e => ({ ...e, before: mrnOf.get(page.itemOrder[e.place]) })));
-  }, [draftContext]);
+    takeSamplesOff(deviceId, (workflowSchedule?.autoFill ?? []).filter(e => e.daypart === page.daypart), draft.autoFill.entries);
+  }, [draftContext, workflowSchedule]);
 
   const queueReorder = useCallback((deviceId: string, pageId: string, itemOrder: number[]) => {
     const target = deviceWeekContext && { isDefault: deviceWeekContext.isDefault, weekStart: deviceWeekContext.weekStart };
@@ -891,6 +905,9 @@ function App() {
           await prepareWeek(target, deviceId);
           await saveStations(target, deviceId, pageId);
         }
+        // Choices for a sample station aren't saved either
+        const placed = draft.autoFill.entries.filter(e => e.daypart === daypart && e.stationKey === stationKey);
+        if (placed.length > 0 && placed.every(e => e.sample)) return;
         if (draft.autoFill.cleared.includes(`${daypart}|${stationKey}`)) await api.clearPastChoices(deviceId, daypart, stationKey);
         await api.savePastChoices(draft.autoFill.choices.filter(c => c.daypart === daypart && c.stationKey === stationKey));
       },
@@ -1194,6 +1211,16 @@ function App() {
     go(...args);
   };
 
+  // The bell's station notices open Archiving soon
+  const reviewLeavingStations = guardLeave(() => {
+    setProductSheetItem(null);
+    setShowSiteSettings(false);
+    setShowDeviceWorkflow(false);
+    setSelectedDevice(null);
+    switchQuickAction('products');
+    setActiveFilters([{ id: 'filter-menu_status', type: 'menu_status', selectedValues: ['archive_soon'] }]);
+  });
+
   // User guide → Show me: open the screen an update is about, then point at the spot.
   // Switching pages can ask about pending changes first, so the rest waits for the page.
   const [pendingShowMe, setPendingShowMe] = useState<GuideShowMe | null>(null);
@@ -1467,6 +1494,8 @@ function App() {
           onShowMe={handleShowMe}
           notifications={notifications}
           setNotifications={setNotifications}
+          leavingStations={leavingStations}
+          onReviewStations={reviewLeavingStations}
           theme={theme}
           setTheme={setTheme}
           onMenuClick={() => setIsSidebarOpen(true)}
@@ -1810,6 +1839,7 @@ function App() {
                         activeFilters={activeFilters}
                         onFilteredCountChange={setFilteredItemCount}
                         refreshTags={refreshTags}
+                        leavingStations={leavingStations}
                         onOpen={setProductSheetItem}
                         lastOpenedMrn={lastOpenedProductMrn}
                         labelDaysByMrn={productLabelDays}

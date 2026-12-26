@@ -23,6 +23,8 @@ export interface AutoFillEntry {
   // Its place among the page's own products, in their sort order (between two of them)
   sortOrder: number;
   usePast: boolean;
+  // Made up for the demo (src/lib/stationLeaving.ts): the sample's own key. Never saved
+  sample?: string;
 }
 
 // What someone chose for a product on a label, page, station and day; it counts from its week on
@@ -266,6 +268,7 @@ export function pageEntries(schedule: DeviceWeekSchedule | undefined): PageEntry
     stationName: e.stationName,
     sourceDaypart: e.sourceDaypart,
     usePast: e.usePast,
+    ...(e.sample ? { sample: e.sample } : {}),
     place: new Set((own?.items ?? []).filter(i => i.daypart === e.daypart && i.sortOrder < e.sortOrder).map(i => i.menuItemMrn)).size,
     rank,
   }));
