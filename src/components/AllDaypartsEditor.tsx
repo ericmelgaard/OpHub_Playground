@@ -17,6 +17,7 @@ import { plainText } from '../lib/richText';
 import { LabelName } from './RichText';
 import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import type { DisplayToggle } from './DayToggle';
+import { STATION } from '../lib/fieldNames';
 
 interface AllDaypartsEditorProps {
   device: Device;
@@ -258,7 +259,7 @@ export function AllDaypartsEditor({
             })}
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Changes here apply to every page an item is on. Pick a page to reorder, substitute or Auto Fill.
+            Changes here apply to every page an item is on. Pick a page to reorder, substitute or add a whole {STATION.one}.
           </p>
         </div>
 

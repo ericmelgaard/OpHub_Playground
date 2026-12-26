@@ -2,7 +2,6 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { Device, Substitution } from '../types';
 import type { LabelDayOverrides } from './labelDisplay';
 import { recordLabelChange, sendNow } from './labelSync';
-import type { AutoFillPage } from './stations';
 
 // Edits on a label page wait here as pending changes until they're applied or
 // discarded. Nothing is written until then, so leaving without applying loses them.
@@ -31,14 +30,12 @@ export interface PendingChange {
   commit: () => Promise<void>;
 }
 
-// Page-only edits (display toggles, substitutions, Auto Fill stations) aren't stored by the
+// Page-only edits (display toggles, substitutions) aren't stored by the
 // prototype's API, so they're kept here after applying too.
 export interface LabelLocalState {
   // Per-day On / Off for the week being edited
   toggles: LabelDayOverrides;
   substitutions: Substitution[];
-  // Per page
-  autoFill: Record<string, AutoFillPage>;
 }
 
 export interface LabelDraft extends LabelLocalState {
@@ -107,6 +104,13 @@ export function getAppliedLocalState(draftKey: string): LabelLocalState | undefi
   return applied.get(draftKey);
 }
 
+export const pendingChangesFor = (draftKey: string) => snapshot.changes.filter(c => c.draftKey === draftKey);
+
+// Puts a label's pending changes back as they were (undoing several made in one tap)
+export function restorePendingChanges(draftKey: string, changes: PendingChange[]) {
+  set({ changes: [...snapshot.changes.filter(c => c.draftKey !== draftKey), ...changes] });
+}
+
 export function hasPendingChanges() {
   return snapshot.changes.length > 0;
 }
@@ -143,7 +147,7 @@ export async function applyPendingChanges(deviceIds?: string[]) {
   for (const key of new Set(appliedChanges.map(c => c.draftKey))) {
     const draft = drafts.get(key);
     if (draft && !batch.some(c => c.draftKey === key && !done.has(c.id))) {
-      applied.set(key, { toggles: draft.toggles, substitutions: draft.substitutions, autoFill: draft.autoFill });
+      applied.set(key, { toggles: draft.toggles, substitutions: draft.substitutions });
     }
   }
 

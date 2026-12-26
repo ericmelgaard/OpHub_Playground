@@ -56,26 +56,6 @@ export function stationOptions(
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }
 
-// Auto Fill for one page: the stations it draws from and the items it added
-export interface AutoFillPage {
-  stations: string[];
-  itemIds: number[];
-}
-
-// Items Auto Fill would add to a page: from the stations, served in its daypart, not already on it
-export function autoFillCandidates(
-  items: MenuItem[],
-  stations: string[],
-  daypart: string,
-  assignedIds: Set<number>,
-): MenuItem[] {
-  const keys = new Set(stations.map(stationKey));
-  return items
-    // Custom products aren't auto filled: they have no source days to follow
-    .filter(i => !i.mrn.startsWith('CUSTOM-') && !assignedIds.has(i.id) && servesDaypart(i, daypart) && inStations(i, keys, daypart))
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
-}
-
 // Older custom products with no dayparts stored are offered at each one; shown as this.
 // (Not a daypart, and not the label page's "All pages" view.)
 export const ALL_DAYPARTS = 'Every daypart';

@@ -25,6 +25,8 @@ import { productSource, sourceSystem, type ProductSource } from '../lib/sources'
 import { CopyButton } from './CopyButton';
 import { VariantList, money, variantRows } from './ProductVariants';
 import { VariantEditPage } from './VariantEditPage';
+import { CopyFromProduct } from './CopyFromProduct';
+import { STATION } from '../lib/fieldNames';
 import { ServedAtEditor, stationChoices } from './ServedAtEditor';
 import { labelChanges, type LabelChanges, type LabelPlacement } from '../lib/sectionLabels';
 import { activeEntries, customServedAt, daypartChoices, type ServedStation } from '../lib/servedAt';
@@ -116,6 +118,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     fat: item?.nutrition?.fat?.value ?? '',
     sugar: item?.nutrition?.sugar?.value ?? '',
   }));
+  // A new product filled from another one: the one it came from
+  const [copiedFrom, setCopiedFrom] = useState<MenuItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [triedSave, setTriedSave] = useState(false);
@@ -143,6 +147,30 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     if (next.has(value)) next.delete(value); else next.add(value);
     return next;
   };
+  // Every value on this page comes along, allergens and icons too. A name already typed is kept.
+  // Where it's served comes along from a custom product; a source's own stations and days don't.
+  const copyFrom = (from: MenuItem) => {
+    if (!name.trim() || name === copiedFrom?.name.trim()) {
+      setName(from.name.trim());
+      setDisplayName(from.displayName?.trim() ?? '');
+    }
+    const amount = (v?: string) => (v && v !== '0' ? v : '');
+    setPrice(parseFloat(from.price) > 0 ? parseFloat(from.price).toFixed(2) : '');
+    setCalories(amount(from.calories));
+    setDescription(from.enticingDescription || from.description || '');
+    setIngredients(parseIngredients(from.ingredients));
+    setIcons(new Set(from.iconImages?.map(i => i.name) ?? []));
+    setAllergens(new Set(splitAllergens(from.allergens)));
+    setNutrition({
+      protein: amount(from.nutrition?.protein?.value),
+      carbohydrates: amount(from.nutrition?.carbohydrates?.value),
+      fat: amount(from.nutrition?.fat?.value),
+      sugar: amount(from.nutrition?.sugar?.value),
+    });
+    setServedAt(customServedAt(menuItems, isCustomItem(from) ? from : null).filter(s => !s.removed));
+    setCopiedFrom(from);
+  };
+  const copiedDietary = !!copiedFrom && (splitAllergens(copiedFrom.allergens).length > 0 || !!copiedFrom.iconImages?.length);
   const nameMissing = !name.trim();
 
   // What the form holds now, to compare with the source field by field
@@ -462,10 +490,21 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
             className="max-w-5xl mx-auto p-4 sm:p-6 space-y-5 safe-area-bottom"
             onSubmit={e => { e.preventDefault(); handleSave(); }}
           >
+            {!item && (
+              <div data-guide="copy-product" className="space-y-2">
+                <CopyFromProduct menuItems={menuItems} copiedFrom={copiedFrom?.name.trim() ?? null} onPick={copyFrom} />
+                {copiedFrom && (
+                  <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+                    {copiedDietary ? 'Allergens and dietary icons were copied too.' : `${copiedFrom.name.trim()} has no allergens or dietary icons.`}{' '}
+                    <button type="button" onClick={() => jumpTo('dietary')} className="font-medium underline">{copiedDietary ? 'Check them' : 'Add any that apply'}</button> before you create it.
+                  </p>
+                )}
+              </div>
+            )}
             <Card id="basics" icon={Package} title="Basics">
               {servedCount > 1 && (
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {source ? 'Changes here apply to' : 'Used at'} {servedCount === 2 ? 'both' : `all ${servedCount}`} {source ? 'stations, unless one has a Local value' : 'sections, unless one has its own'}.
+                  {source ? 'Changes here apply to' : 'Used at'} {servedCount === 2 ? 'both' : `all ${servedCount}`} {STATION.many}, {source ? 'unless one has a Local value' : 'unless one has its own'}.
                 </p>
               )}
               <div className="space-y-1.5">
@@ -501,7 +540,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
                         {byAmount[0]} – {byAmount[byAmount.length - 1]}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Differs by {servedCount > 1 ? (source ? 'station' : 'section') : 'daypart'}.{' '}
+                        Differs by {servedCount > 1 ? STATION.one : 'daypart'}.{' '}
                         <button type="button" onClick={() => jumpTo('dayparts')} className="text-sky-700 dark:text-sky-400 hover:underline">Change it in Served at</button>
                       </p>
                     </>
@@ -529,7 +568,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
               {!source ? (typeof placements === 'string' ? (
                 <div className="flex items-center gap-3 min-h-12 text-sm text-gray-500 dark:text-gray-400">
                   {placements === 'loading' ? 'Checking which labels use it…' : (<>
-                    <span className="flex-1">Couldn't check which labels use it, so sections can't be changed yet.</span>
+                    <span className="flex-1">Couldn't check which labels use it, so {STATION.many} can't be changed yet.</span>
                     <Button type="button" variant="outline" className="h-12 px-4" onClick={() => setPlacements('loading')}>Try again</Button>
                   </>)}
                 </div>
@@ -575,6 +614,9 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
             </Card>
 
             <Card id="dietary" icon={Leaf} title="Dietary and nutrition" aside={localMark('icons')}>
+              {copiedFrom && (
+                <p className="text-sm text-amber-700 dark:text-amber-300">{copiedDietary ? `Copied from ${copiedFrom.name.trim()}. Change what's different.` : `${copiedFrom.name.trim()} has none. Add any that apply.`}</p>
+              )}
               {iconOptions.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {iconOptions.map(icon => {

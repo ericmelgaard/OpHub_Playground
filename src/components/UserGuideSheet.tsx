@@ -13,7 +13,6 @@ const SECTION_ICONS: Record<GuideSection['icon'], typeof Tag> = {
   every: Layers,
   weeks: CalendarRange,
   apply: Send,
-  autofill: Sparkles,
   products: Package,
   sync: RefreshCw,
 };

@@ -10,12 +10,13 @@ import {
   AlertTriangle,
   Search,
   ArrowLeftRight,
-  Sparkles, CalendarOff } from 'lucide-react';
+  CalendarOff,
+  Undo2, Sparkles } from 'lucide-react';
 import { Device, MenuItem, DevicePage as DevicePageType, Substitution, SubstitutionKey, SubstitutionContext, ResolvedItem } from '../types';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { isItemActiveForDaypart, DAY_ABBR } from '../lib/availability';
+import { DAY_NAMES, isItemActiveForDaypart, DAY_ABBR } from '../lib/availability';
 import { resolveItemsForDay, hasSubstitutionOnAnyDay } from '../lib/substitutions';
 import { QuickAddModal } from './QuickAddModal';
 import { ItemActionSheet } from './ItemActionSheet';
@@ -28,11 +29,12 @@ import { LabelAnchor } from './LabelAnchor';
 import { ProductDayStrip } from './ProductDays';
 import { getShownItems, isBaseOffered, isOfferedOnDay, isOfferedEveryDay, isCustomItem, offeredDays, toggleFor, labelName, labelPrice, labelPortion, followsSource, customOfferedOn, followsLabel, localDaypartSource, LabelDayOverrides, ItemDayOverrides } from '../lib/labelDisplay';
 import { daypartColor } from '../lib/daypartColors';
-import { AutoFillPage, autoFillCandidates, inStations, itemStations, servesDaypart, stationKey, stationOptions } from '../lib/stations';
-import { StationFilter, AutoFillPicker, DaypartFilter, type DaypartOption } from './StationPicker';
+import { inStations, itemStations, servesDaypart, stationKey, stationOptions } from '../lib/stations';
+import { STATION } from '../lib/fieldNames';
+import { StationFilter, DaypartFilter, type DaypartOption } from './StationPicker';
 import { itemDayparts } from '../lib/productValues';
 import { productDayparts } from '../lib/stations';
-import { sortDayparts, WEEK_ORDER } from '../lib/weekSchedule';
+import { formatWeekRange, formatEditingDay, sortDayparts, WEEK_ORDER } from '../lib/weekSchedule';
 import { plainText } from '../lib/richText';
 import { LabelName } from './RichText';
 import { useOpenDays } from '../lib/siteSettings';
@@ -73,13 +75,16 @@ interface DeviceSettingsModalProps {
   substitutionMap?: Map<SubstitutionKey, Substitution>;
   onAddSubstitution?: (sub: Omit<Substitution, 'id' | 'createdAt'>) => void;
   onRemoveSubstitution?: (id: string) => void;
-  // Auto Fill stations per page, and setting them (empty list turns it off)
-  autoFill?: Record<string, AutoFillPage>;
-  onSetAutoFill?: (pageId: string, stations: string[]) => void;
+  // Runs several adds made with one tap, so one Undo takes them all back. onUndoAdd is there while
+  // that's still possible (nothing else changed since)
+  onAddTogether?: (add: () => void) => void;
+  onUndoAdd?: () => void;
   // Starting text for the Available Items search
   initialItemSearch?: string;
   // First day (Sunday, YYYY-MM-DD) of the week being edited, for the day strip's dates
   weekStart?: string | null;
+  // How often the dated week being edited repeats on a label, in weeks; null when it doesn't
+  repeatsEvery?: (deviceId: string) => number | null;
   // Day to start on (defaults to today); changes are reported back
   initialDay?: number | 'every-day';
   onSelectedDayChange?: (day: number | 'every-day') => void;
@@ -115,6 +120,7 @@ export function DeviceSettingsModal({
   onSelectedDaypartChange,
   initialItemSearch = '',
   weekStart = null,
+  repeatsEvery,
   initialDay,
   onSelectedDayChange,
   animateIn = true,
@@ -132,8 +138,8 @@ export function DeviceSettingsModal({
   substitutionMap = new Map(),
   onAddSubstitution,
   onRemoveSubstitution,
-  autoFill = {},
-  onSetAutoFill,
+  onAddTogether,
+  onUndoAdd,
 }: DeviceSettingsModalProps) {
   const [internalDaypart, setInternalDaypart] = useState<string | null>(selectedDaypart);
   const [selectedDay, setSelectedDayState] = useState<number | 'every-day'>(() => initialDay ?? new Date().getDay());
@@ -146,6 +152,8 @@ export function DeviceSettingsModal({
   }, [onSelectedDayChange]);
   const [searchValue, setSearchValue] = useState(initialItemSearch);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  // The last Auto Fill, for its Undo
+  const [addedTogether, setAddedTogether] = useState<{ count: number; station: string; pageId: string; day: number | 'every-day' } | null>(null);
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<Set<number>>(new Set());
   // Items waiting for a station / portion choice (adding, or fixing one on the page), one at a time
   const [choosing, setChoosing] = useState<{
@@ -485,9 +493,7 @@ export function DeviceSettingsModal({
   const availableDays = (item: MenuItem) => currentPage && assignedIds.has(item.id)
     ? <DayPills item={currentPage.assignedItems.find(i => i.id === item.id) ?? item} daypart={currentPage.daypart} overrides={itemDisplayToggles[currentPage.id]?.[item.id]} />
     : <DayPills item={browseAs(item)} daypart={browseDp ?? ""} onLabel={false} />;
-  const pageAutoFill = currentPage ? autoFill[currentPage.id] : undefined;
-  // Station filtering is off while the page auto-fills from stations, and while the station picked
-  // doesn't serve the daypart browsed (switching to one it doesn't serve shows every station, and
+  // Station filtering is off while the station picked doesn't serve the daypart browsed (switching to one it doesn't serve shows every station, and
   // the chip says so; it comes back when you switch to a daypart it serves)
   const stationServesBrowsed = (dp: string | null) => !stationFilter || !dp
     || menuItems.some(i => itemStations(i, dp).some(n => stationKey(n) === stationFilter));
@@ -503,7 +509,7 @@ export function DeviceSettingsModal({
   // It opens on the page's daypart when there is one to list; otherwise nothing is picked.
   const pageBrowseDp = activeDaypart && browseDayparts.includes(activeDaypart) ? activeDaypart : null;
   const browseDp: string | null = browseDaypart ?? pageBrowseDp;
-  const effectiveStationFilter = pageAutoFill || !stationServesBrowsed(browseDp) ? null : stationFilter;
+  const effectiveStationFilter = !stationServesBrowsed(browseDp) ? null : stationFilter;
   const filterStationKeys = new Set(effectiveStationFilter ? [effectiveStationFilter] : []);
   // What narrows a product's serving location: the Station filter, else the one picked in its sheet
   const stationKeysFor = (item: MenuItem, dp: string) =>
@@ -577,23 +583,6 @@ export function DeviceSettingsModal({
     ? menuItems.filter(i => !onPageIds.has(i.id) && offeredHere(i)).length
     : 0;
 
-  // Auto Fill counts what each station would add (any day) plus what it already added
-  const autoFillIds = new Set(pageAutoFill?.itemIds.filter(id => assignedIds.has(id)) ?? []);
-  const autoFillOptions = currentPage
-    ? stationOptions(
-        menuItems,
-        i => servesDaypart(i, currentPage.daypart) && (!assignedIds.has(i.id) || autoFillIds.has(i.id)),
-        pageAutoFill?.stations ?? [],
-      )
-    : [];
-  const previewAutoFill = (keys: string[]) => {
-    if (!currentPage) return { add: 0, remove: 0 };
-    const keySet = new Set(keys);
-    const add = autoFillCandidates(menuItems, keys, currentPage.daypart, assignedIds).length;
-    const remove = currentPage.assignedItems.filter(i => autoFillIds.has(i.id) && !inStations(i, keySet)).length;
-    return { add, remove };
-  };
-
   const { availableItems, notAvailableItems } = useMemo(() => {
     if (!currentPage) return { availableItems: [], notAvailableItems: [] };
     const stationKeys = new Set(effectiveStationFilter ? [effectiveStationFilter] : []);
@@ -629,6 +618,39 @@ export function DeviceSettingsModal({
     notAvail.sort((a, b) => a.name.localeCompare(b.name));
     return { availableItems: avail, notAvailableItems: notAvail };
   }, [menuItems, assignedIds, onPageKey, searchValue, effectiveStationFilter, dayNum, activeDaypart, currentPage, browseDp, itemDisplayToggles]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto Fill this station: what's listed for the daypart and station picked, as tapping + on each would. Ones that
+  // ask which station or portion stay in the list to add one at a time.
+  const addable = currentPage && browseDp && effectiveStationFilter && onInlineAddItems && onAddTogether
+    ? availableItems.filter(i => {
+        if (assignedIds.has(i.id)) return true;
+        const dp = isCustomItem(i) ? customAddDaypart(i, currentPage.daypart, browseFollow) : browseDp;
+        return pickVariant(i, dp, stationKeysFor(i, dp)).kind !== 'choose';
+      })
+    : [];
+  // What Auto Fill will do, said before it's tapped. These products stay for as long
+  // as the week does (Default Week and recurring weeks repeat); it never looks for new ones by itself.
+  const autoFillScope = !currentPage ? '' : (() => {
+    const what = `Adds ${addable.length === 1 ? 'this 1 product' : `these ${addable.length} products`} to ${currentPage.daypart}`;
+    const left = availableItems.length - addable.length;
+    const rest = left > 0 ? ` ${left} more ${left === 1 ? 'needs' : 'need'} a choice, so add ${left === 1 ? 'it' : 'them'} with +.` : '';
+    const allDays = selectedDay === 'every-day' || !!dayOverridesLocked;
+    const offered = allDays ? ", on the days they're offered" : '';
+    const every = weekStart ? repeatsEvery?.(device.id) ?? null : 1;
+    if (!every) return `${what} for ${allDays ? formatWeekRange(weekStart!) : formatEditingDay(selectedDay, weekStart)} only${offered}.${rest}`;
+    const from = weekStart ? `, starting ${allDays ? formatWeekRange(weekStart) : formatEditingDay(selectedDay, weekStart)}` : '';
+    const when = every === 1 ? `every ${allDays ? 'week' : DAY_NAMES[selectedDay as number]}` : `every ${every} weeks${allDays ? '' : ` on ${DAY_NAMES[selectedDay as number]}`}`;
+    return `${what} ${when}${from}${offered}.${rest}`;
+  })();
+  const addAll = () => {
+    if (!currentPage || !onAddTogether) return;
+    onAddTogether(() => addable.forEach(i => addToPage(device, i, currentPage.id, browseFollow)));
+    setAddedTogether({
+      count: addable.length, pageId: currentPage.id, day: selectedDay,
+      station: stationFilterOptions.find(o => o.key === effectiveStationFilter)?.name ?? '',
+    });
+  };
+  const addedHere = onUndoAdd && currentPage && addedTogether?.pageId === currentPage.id && addedTogether.day === selectedDay ? addedTogether : null;
 
   const handleQuickAdd = async (data: { name: string; price: string; mealPeriod: string; mealStation: string; activeDays?: number[] }) => {
     if (!onCreateMenuItem) return;
@@ -862,15 +884,6 @@ export function DeviceSettingsModal({
                                                       Follows {followsLabel(baseItem, currentPage.daypart)}
                                                     </span>
                                                   )}
-                                                  {autoFillIds.has(originalId) && (
-                                                    <span
-                                                      title={`Added by Auto Fill from ${item.mealStation}`}
-                                                      className="inline-flex items-center gap-0.5 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 text-[9px] font-semibold px-1.5 py-0.5 rounded flex-shrink-0"
-                                                    >
-                                                      <Sparkles className="h-2.5 w-2.5" />
-                                                      Auto
-                                                    </span>
-                                                  )}
                                                 </div>
                                                 <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 min-w-0">
                                                   ${labelPrice(item)}
@@ -892,7 +905,7 @@ export function DeviceSettingsModal({
                                                         className="mt-1 inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50"
                                                       >
                                                         <AlertTriangle className="h-3 w-3" />
-                                                        {isCustomItem(baseItem) ? 'Choose section' : 'Choose station'}
+                                                        Choose {STATION.one}
                                                       </button>
                                                     );
                                                   }
@@ -901,7 +914,7 @@ export function DeviceSettingsModal({
                                                   // Shown only; it's changed from the item's menu (Change meal station)
                                                   return (
                                                     <span
-                                                      title={`The ${isCustomItem(baseItem) ? 'section' : 'meal station'} this item stands for. Tap the item to change it.`}
+                                                      title={`The ${STATION.one} this item stands for. Tap the item to change it.`}
                                                       className="mt-0.5 block max-w-full text-[11px] text-gray-500 dark:text-gray-400 truncate"
                                                     >
                                                       {variantLabel(vs.variant, false)}
@@ -1022,15 +1035,6 @@ export function DeviceSettingsModal({
                         <Plus className="h-4 w-4 text-sky-500" />Available Items
                       </h4>
                       <span className="text-xs text-gray-400">{availableItems.length}</span>
-                      {onSetAutoFill && (
-                        <AutoFillPicker
-                          key={currentPage.id}
-                          options={autoFillOptions}
-                          stations={pageAutoFill?.stations ?? []}
-                          preview={previewAutoFill}
-                          onApply={stations => onSetAutoFill(currentPage.id, stations)}
-                        />
-                      )}
                     </div>
                     <div className="relative">
                       <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
@@ -1063,10 +1067,23 @@ export function DeviceSettingsModal({
                         onChange={setStationFilter}
                         totalCount={unfilteredAvailableCount}
                         triggerClassName={filterChipClass(!!effectiveStationFilter)}
-                        disabled={!!pageAutoFill}
-                        disabledReason="Station filter is off while Auto Fill is on for this page"
                       />
                     </div>
+                    {/* A daypart and station picked: everything listed, in one tap. Undo is right there after */}
+                    {addedHere && (
+                      <div role="status" className="mt-2 flex items-center gap-2 h-12 pl-3 pr-1 rounded-lg bg-sky-50 dark:bg-sky-900/20 border border-sky-100 dark:border-sky-800/50 text-sm text-sky-700 dark:text-sky-300">
+                        <span className="flex-1 min-w-0 truncate">Added {addedHere.count} from {addedHere.station}</span>
+                        <Button type="button" variant="ghost" onClick={onUndoAdd} className="h-10 px-3 gap-1.5"><Undo2 className="h-4 w-4" /> Undo</Button>
+                      </div>
+                    )}
+                    {addable.length > 0 && (
+                      <div className="mt-2">
+                        <Button data-guide="add-all" type="button" variant="outline" onClick={addAll} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
+                          <Sparkles className="h-4 w-4" /> Auto Fill this station
+                        </Button>
+                        <p id="auto-fill-scope" className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">{autoFillScope}</p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Available items list */}

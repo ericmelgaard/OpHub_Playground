@@ -29,13 +29,28 @@ export type GuideFigureId = 'days' | 'every-day' | 'apply' | 'products';
 export interface GuideSection {
   id: string;
   title: string;
-  icon: 'labels' | 'items' | 'days' | 'every' | 'weeks' | 'apply' | 'autofill' | 'products' | 'sync';
+  icon: 'labels' | 'items' | 'days' | 'every' | 'weeks' | 'apply' | 'products' | 'sync';
   intro?: string;
   figure?: GuideFigureId;
   entries: GuideEntry[];
 }
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
+  {
+    id: '2026-12-26-add-all',
+    date: '2026-12-26',
+    title: 'Auto Fill a page from a station',
+    text: 'On a label page, pick a daypart and a station above Available Items, then tap Auto Fill this station. Everything listed goes on the page, for the day or week shown under the button. In the Default Week that\'s every week. Undo takes it all back.',
+    section: 'items',
+    showMe: { open: 'label', target: 'add-daypart', note: 'Pick a daypart and a station here. Then Auto Fill this station appears.' },
+  },
+  {
+    id: '2026-12-26-copy-product',
+    date: '2026-12-26',
+    title: 'Create a product from another one',
+    text: 'In Create Product, tap Fill from an existing product. Its price, description, ingredients, allergens, dietary icons and nutrition are filled in, and you can change any of them. Check the allergens and icons before you create it. Products you create now say "station" where they said "section".',
+    section: 'products',
+  },
   {
     id: '2026-12-25-archiving-soon',
     date: '2026-12-25',
@@ -48,7 +63,7 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     id: '2026-12-25-served-at',
     date: '2026-12-25',
     title: 'One Edit for a product and where it\'s served',
-    text: 'Edit now opens everything about a product on one page. Under Served at, tap a station to change its name, price or portion there, then Save once for all of it. If a product\'s price is the same everywhere, change it at the top; if prices differ, change them under Served at. Products you create have Served at too, with sections like Outdoor or Sides, each with its own dayparts, days and price. Labels show the price of the section you add.',
+    text: 'Edit now opens everything about a product on one page. Under Served at, tap a station to change its name, price or portion there, then Save once for all of it. If a product\'s price is the same everywhere, change it at the top; if prices differ, change them under Served at. Products you create have Served at too, with stations like Outdoor or Sides, each with its own dayparts, days and price. Labels show the price of the station you add.',
     section: 'products',
     showMe: { open: 'product', target: 'product-edit', note: 'Edit the product and where it\'s served, all on one page.' },
   },
@@ -56,7 +71,7 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     id: '2026-12-24-custom-dayparts-days',
     date: '2026-12-24',
     title: 'Pick dayparts and days for custom products',
-    text: 'Products you create are offered at every daypart, every day. To narrow one, open it, tap Edit, tap Any section under Served at and untick dayparts, or tap a daypart\'s pencil to pick its days. Labels it\'s already on don\'t change.',
+    text: 'Products you create are offered at every daypart, every day. To narrow one, open it, tap Edit, tap Any station under Served at and untick dayparts, or tap a daypart\'s pencil to pick its days. Labels it\'s already on don\'t change.',
     section: 'products',
   },
   {
@@ -271,6 +286,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     icon: 'items',
     entries: [
       { term: 'Add items', text: 'Find the item in Available Items and tap +. Search by name, or narrow by Station and daypart.' },
+      { term: 'Auto Fill this station', text: 'Pick a daypart and a station above Available Items, then tap Auto Fill this station. It adds everything listed. The line under the button says how many, and for which day or week. In the Default Week they stay every week, like every Monday. New products aren\'t added by themselves. Tap Undo to take it all back; it\'s there until you change something else or save. Items that need a choice stay in the list.' },
       { term: 'Pick a daypart', text: 'Available Items lists one daypart at a time. It starts on the page\'s daypart. Pick another, like Brunch, to add its items to this page. They follow that daypart\'s days and are marked "Follows Brunch".' },
       { term: 'Pick the station', text: 'Some products are served at more than one station. When it isn\'t clear which you mean, adding asks you to pick, and the + shows a small arrow first. Items that still need a choice show "Choose station". Each size of a product (cup, bowl) is its own product.' },
       { term: 'Can\'t find it?', text: 'If your search matches items in other dayparts, "2 more in Breakfast" shows under the list. Tap it to switch.' },
@@ -334,15 +350,6 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
   },
   {
-    id: 'autofill',
-    title: 'Auto Fill',
-    icon: 'autofill',
-    entries: [
-      { term: 'Fill a page', text: 'Tap Auto Fill, pick one or more stations, and confirm. Their items for the daypart are added to the page with an "Auto" tag.' },
-      { term: 'After that', text: 'Order them and turn them on or off like any other item. The Station filter is off while a page uses Auto Fill.' },
-    ],
-  },
-  {
     id: 'products',
     title: 'Products',
     icon: 'products',
@@ -356,11 +363,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Day letters', text: 'An outline means the source offers it that day. A blue fill means it\'s on a label that day in the week you picked.' },
       { term: 'Usage filter', text: 'In Filters, Usage finds products that are on labels, not in use, or on labels but not on the menu.' },
       { term: 'New and updated', text: 'After Refresh products, Last refresh in the summary and in Filters counts the products the refresh added (New) or changed (Updated). Tap one to see them.' },
-      { term: 'Custom products', text: 'Create and edit them from the product sheet.' },
-      { term: 'Price', text: 'When a product has one price everywhere, change it at the top of Edit. When prices differ by station, section or daypart, the top shows the range: change them under Served at.' },
+      { term: 'Custom products', text: 'Create and edit them from the product sheet. To start from one you have, tap Fill from an existing product in Create Product.' },
+      { term: 'Price', text: 'When a product has one price everywhere, change it at the top of Edit. When prices differ by station or daypart, the top shows the range: change them under Served at.' },
       { term: 'Editing products from a source', text: 'Tap Edit in the product sheet. Your changes are kept here and the source isn\'t changed. Changed fields are marked "Local"; tap "Use source" to go back to the source\'s value.' },
       { term: 'Dayparts', text: 'Custom products are offered at every daypart and day unless you untick some in Edit, under Served at. The dayparts they show at are the label pages they\'re on; the product page lists them.' },
-      { term: 'Sections', text: 'A product you created starts at Any section. Under Served at in Edit, add sections like Outdoor with their own dayparts, days, name and price. Pick the section in the product before Add to label, or with the Station filter on the label. To change it later, tap the item on the label, then Change serving location. Removing a section or daypart that labels use asks whether to take the product off them too, or keep it there with Any section\'s price or the product\'s own. Labels change when you save the product.' },
+      { term: 'Stations', text: 'A product you created starts at Any station. Under Served at in Edit, add stations like Outdoor with their own dayparts, days, name and price. Pick the station in the product before Add to label, or with the Station filter on the label. To change it later, tap the item on the label, then Change serving location. Removing a station or daypart that labels use asks whether to take the product off them too, or keep it there with Any station\'s price or the product\'s own. Labels change when you save the product.' },
       { term: 'Display name', text: 'A product can have a display name for labels. Lists and search use its own name.' },
     ],
   },

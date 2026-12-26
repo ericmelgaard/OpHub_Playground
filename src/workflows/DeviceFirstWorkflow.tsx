@@ -10,10 +10,8 @@ import { DeviceConfigPage } from '../components/DeviceConfigPage';
 import type { DisplayToggle } from '../components/DayToggle';
 import { useModalHistory } from '../hooks/useModalHistory';
 import { api } from '../services/api';
-import { MergeMode, getDraft, getAppliedLocalState, saveDraft, useHasDraft } from '../lib/pendingChanges';
+import { MergeMode, PendingChange, getDraft, getAppliedLocalState, pendingChangesFor, restorePendingChanges, saveDraft, useHasDraft, usePendingStore } from '../lib/pendingChanges';
 import { DAY_ABBR } from '../lib/availability';
-import { AutoFillPage, autoFillCandidates, inStations, stationKey } from '../lib/stations';
-import { placed } from '../lib/variants';
 import { LabelDayOverrides, WEEK_DAYS, type ItemDayOverrides } from '../lib/labelDisplay';
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -27,12 +25,14 @@ interface DeviceFirstWorkflowProps {
   initialItemSearch?: string;
   // First day (Sunday, YYYY-MM-DD) of the week being edited, if any
   weekStart?: string | null;
+  // How often the dated week being edited repeats on a label, in weeks; null when it doesn't
+  repeatsEvery?: (deviceId: string) => number | null;
   weekContextLabel?: string;
   // Shown after the week banner, e.g. when edits there don't push to the label yet
   weekContextNote?: string;
   // Label + week being edited; pending edits are kept under it until applied or discarded
   draftKey: string;
-  // Edits kept on this page only (day On / Off, substitutions, auto-fill) that still change the label
+  // Edits kept on this page only (day On / Off, substitutions) that still change the label
   onLocalChange?: (deviceId: string, change: LocalChange) => void;
   // An item's day settings changed on a page (stored with the week when applied)
   onItemDaysChange?: (deviceId: string, pageId: string, itemId: number, change: LocalChange) => void;
@@ -89,6 +89,7 @@ export function DeviceFirstWorkflow({
   preSelectedDaypart = null,
   initialItemSearch = '',
   weekStart = null,
+  repeatsEvery,
   weekContextLabel,
   weekContextNote,
   draftKey,
@@ -142,7 +143,6 @@ export function DeviceFirstWorkflow({
   const togglesFor = (key: string) => getDraft(key)?.toggles ?? storedToggles ?? getAppliedLocalState(key)?.toggles ?? {};
   const [itemDisplayToggles, setItemDisplayToggles] = useState<LabelDayOverrides>(() => togglesFor(draftKey));
   const [substitutions, setSubstitutions] = useState<Substitution[]>(() => localStateFor(draftKey)?.substitutions ?? []);
-  const [autoFill, setAutoFill] = useState<Record<string, AutoFillPage>>(() => localStateFor(draftKey)?.autoFill ?? {});
   const [deviceGroups, setDeviceGroups] = useState<DeviceGroup[]>([]);
   const [allBrands, setAllBrands] = useState<Brand[]>([]);
 
@@ -161,7 +161,6 @@ export function DeviceFirstWorkflow({
     setRecentlyAddedItemIds(new Set());
     setItemDisplayToggles(togglesFor(draftKey));
     setSubstitutions(local?.substitutions ?? []);
-    setAutoFill(local?.autoFill ?? {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, preSelectedDevice]);
 
@@ -175,9 +174,8 @@ export function DeviceFirstWorkflow({
       device: optimisticDevice,
       toggles: itemDisplayToggles,
       substitutions,
-      autoFill,
     });
-  }, [draftKey, hasDraft, optimisticDevice, itemDisplayToggles, substitutions, autoFill]);
+  }, [draftKey, hasDraft, optimisticDevice, itemDisplayToggles, substitutions]);
 
   // With nothing pending (none yet, applied, or discarded) the page shows the label as stored
   useEffect(() => {
@@ -187,7 +185,6 @@ export function DeviceFirstWorkflow({
     setOptimisticDevice(clone(preSelectedDevice));
     setItemDisplayToggles(storedToggles ?? local?.toggles ?? {});
     setSubstitutions(local?.substitutions ?? []);
-    setAutoFill(local?.autoFill ?? {});
   }, [hasDraft, draftKey, preSelectedDevice, storedToggles]);
 
   useEffect(() => {
@@ -277,7 +274,7 @@ export function DeviceFirstWorkflow({
 
     optimisticRef.current = updatedDevice;
     setOptimisticDevice(updatedDevice);
-    setRecentlyAddedItemIds(new Set(newItems.map(i => i.id)));
+    setRecentlyAddedItemIds(prev => new Set([...prev, ...newItems.map(i => i.id)]));
 
     try {
       if (newItems.length > 0) await onAddItems(selectedDevice!, newItems, pageId, note);
@@ -335,64 +332,29 @@ export function DeviceFirstWorkflow({
     }
   };
 
-  // Auto Fill a page from stations: adds their items for the page's daypart and removes
-  // items it added from stations no longer picked. One update, so adds and removes don't race.
-  const handleSetAutoFill = (pageId: string, stations: string[]) => {
-    if (!optimisticDevice) return;
-    const updatedDevice: Device = clone(optimisticRef.current!);
-    const page = updatedDevice.pages.find(p => p.id === pageId);
-    if (!page) return;
-
-    const keys = new Set(stations.map(stationKey));
-    const assigned = new Set(page.assignedItems.map(i => i.id));
-    const previous = autoFill[pageId]?.itemIds.filter(id => assigned.has(id)) ?? [];
-    const toRemove = previous.filter(id => {
-      const item = page.assignedItems.find(i => i.id === id);
-      return !item || !inStations(item, keys);
-    });
-    // Each item names its variant: the picked station's, chosen by logic. When more than one picked
-    // station serves it, the first in the list is used and marked for review (menu platform spec F8)
-    const toAdd = autoFillCandidates(menuItems, stations, page.daypart, assigned).map(item => {
-      const fits = (item.variants ?? []).filter(v =>
-        v.daypart === page.daypart && keys.has(stationKey(v.station)));
-      if (fits.length === 0) return item;
-      return { ...item, variant: placed(fits[0], fits.length > 1 ? 'review' : 'inferred') };
-    });
-
-    page.assignedItems = page.assignedItems.filter(i => !toRemove.includes(i.id));
-    page.itemOrder = page.itemOrder.filter(id => !toRemove.includes(id));
-    for (const item of toAdd) {
-      page.assignedItems.push(item);
-      page.itemOrder.push(item.id);
-    }
-    updatedDevice.assignedItems = [
-      ...updatedDevice.assignedItems.filter(i =>
-        !toRemove.includes(i.id) || updatedDevice.pages.some(p => p.assignedItems.some(a => a.id === i.id))),
-      ...toAdd.filter(i => !updatedDevice.assignedItems.some(a => a.id === i.id)),
-    ];
-
-    optimisticRef.current = updatedDevice;
-    setOptimisticDevice(updatedDevice);
-    setRecentlyAddedItemIds(new Set(toAdd.map(i => i.id)));
-    setTimeout(() => setRecentlyAddedItemIds(new Set()), 2000);
-    setAutoFill(prev => {
-      const next = { ...prev };
-      if (stations.length === 0) delete next[pageId];
-      else next[pageId] = {
-        stations,
-        itemIds: [...previous.filter(id => !toRemove.includes(id)), ...toAdd.map(i => i.id)],
-      };
-      return next;
-    });
-
-    for (const id of toRemove) onRemoveItem(id, optimisticDevice.id, pageId);
-    if (toAdd.length > 0) onAddItems(optimisticDevice, toAdd, pageId);
-    onLocalChange?.(optimisticDevice.id, {
-      summary: stations.length > 0 ? `Auto Fill from ${stations.join(', ')}` : 'Turned off Auto Fill',
-      mergeKey: `autofill|${pageId}`,
-      mode: stations.length > 0 ? 'replace' : 'toggle',
-      daypart: page.daypart,
-    });
+  // Several items added in one tap can be undone in one tap, until anything else changes on the
+  // label or it's saved: the label and its pending changes go back exactly as they were
+  const [undoAdd, setUndoAdd] = useState<{
+    draftKey: string; changes: PendingChange[]; device: Device; toggles: LabelDayOverrides; after: string;
+  } | null>(null);
+  usePendingStore(); // re-renders when pending changes do
+  const changeIds = pendingChangesFor(draftKey).map(c => c.id).join();
+  const canUndoAdd = undoAdd?.draftKey === draftKey && undoAdd.after === changeIds;
+  const handleAddTogether = (add: () => void) => {
+    if (!optimisticRef.current) return;
+    const before = { draftKey, changes: pendingChangesFor(draftKey), device: clone(optimisticRef.current), toggles: clone(itemDisplayToggles) };
+    add();
+    setUndoAdd({ ...before, after: pendingChangesFor(draftKey).map(c => c.id).join() });
+  };
+  const handleUndoAdd = () => {
+    if (!undoAdd || !canUndoAdd) return;
+    restorePendingChanges(draftKey, undoAdd.changes);
+    optimisticRef.current = undoAdd.device;
+    setOptimisticDevice(undoAdd.device);
+    setSelectedDevice(undoAdd.device);
+    setItemDisplayToggles(undoAdd.toggles);
+    setRecentlyAddedItemIds(new Set());
+    setUndoAdd(null);
   };
 
   // Day settings are stored with the week when there is one; otherwise kept like other page-only edits
@@ -505,6 +467,7 @@ export function DeviceFirstWorkflow({
         showDeviceSettingsModal={showDeviceSettingsModal}
         initialItemSearch={initialItemSearch}
         weekStart={weekStart}
+        repeatsEvery={repeatsEvery}
         initialDay={editingDay}
         onSelectedDayChange={handleDayChange}
         animateIn={animateIn}
@@ -579,8 +542,8 @@ export function DeviceFirstWorkflow({
         substitutionMap={substitutionMap}
         onAddSubstitution={handleAddSubstitution}
         onRemoveSubstitution={handleRemoveSubstitution}
-        autoFill={autoFill}
-        onSetAutoFill={handleSetAutoFill}
+        onAddTogether={handleAddTogether}
+        onUndoAdd={canUndoAdd ? handleUndoAdd : undefined}
       />
 
       {optimisticDevice && (
@@ -588,9 +551,6 @@ export function DeviceFirstWorkflow({
           device={optimisticDevice}
           isOpen={showConfigPage}
           onClose={handleCloseConfig}
-          autoFillSummary={optimisticDevice.pages
-            .filter(p => autoFill[p.id]?.stations.length)
-            .map(p => ({ daypart: p.daypart, stations: autoFill[p.id].stations }))}
           deviceGroup={deviceGroup}
           groupBrands={groupBrands}
           onRename={onRenameDevice && (async (name) => {

@@ -1803,6 +1803,9 @@ function App() {
             preSelectedDaypart={workflowDaypart}
             initialItemSearch={deviceItemSearch}
             weekStart={deviceWeekContext?.weekStart ?? null}
+            // A recurring week is edited in its first week; editing a later one gives that week its own schedule
+            repeatsEvery={deviceId => weekSchedules.find(s =>
+              s.deviceId === deviceId && s.isRecurring && s.weekStart === deviceWeekContext?.weekStart)?.recurrenceWeeks ?? null}
             weekContextLabel={deviceWeekContext?.label}
             weekContextNote={weekContextNote}
             initialDay={labelDay}
