@@ -26,7 +26,7 @@ interface MenuFiltersProps {
   scheduleOpen?: boolean;
   onToggleSchedule?: () => void;
   scheduleGapCount?: number;
-  // What the open schedule is editing ("Tue, Nov 3", "Nov 2 – 8", "Default · Tue")
+  // What the open schedule is editing ("Tue, Nov 3", "Nov 2 – 8", "Core Menu · Tue")
   scheduleContextLabel?: string;
   scheduleDaypart?: string;
 }

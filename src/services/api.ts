@@ -975,7 +975,7 @@ export const api = {
     return attachDaySettings((data || []).map(mapScheduleRow));
   },
 
-  // Persistent per-device default week (week_start IS NULL, is_default = true)
+  // Persistent per-device Core Menu (week_start IS NULL, is_default = true)
   getDefaultSchedules: async (): Promise<DeviceWeekSchedule[]> => {
     const { data, error } = await supabase
       .from('device_week_schedules')
@@ -988,7 +988,7 @@ export const api = {
     return attachDaySettings((data || []).map(mapScheduleRow));
   },
 
-  // Every schedule still in use from a week on: later weeks, repeating ones and the Default Weeks.
+  // Every schedule still in use from a week on: later weeks, repeating ones and the Core Menus.
   // Throws on failure, unlike the ones above: what's on labels must not look like nothing is.
   getSchedulesInUse: async (fromWeekStart: string): Promise<DeviceWeekSchedule[]> => {
     const { data, error } = await supabase
@@ -1053,7 +1053,7 @@ export const api = {
   },
 
   // Writes a set of schedules (device + items) into a target week as overrides.
-  // Used by copy/paste from any source week or from the default week.
+  // Used by copy/paste from any source week or from the Core Menu.
   pasteWeekSchedule: async (
     targetWeekStart: string,
     sourceSchedules: DeviceWeekSchedule[],
@@ -1091,7 +1091,7 @@ export const api = {
     return api.pasteWeekSchedule(targetWeekStart, sourceSchedules, sourceWeekStart);
   },
 
-  // Persists the default week for a set of devices (used to edit the canvas).
+  // Persists the Core Menu for a set of devices (used to edit the canvas).
   saveDefaultSchedules: async (schedules: DeviceWeekSchedule[]): Promise<boolean> => {
     for (const schedule of schedules) {
       const rowId = await ensureScheduleRow(schedule.deviceId, { isDefault: true, weekStart: null });
@@ -1244,7 +1244,7 @@ export const api = {
   savePastChoices: (choices: PastChoice[]) => saveChoices(choices),
   clearPastChoices: clearChoices,
 
-  // Before the first edit to a week that has no schedule of its own (it shows the Default Week or
+  // Before the first edit to a week that has no schedule of its own (it shows the Core Menu or
   // a recurring one), copy what it shows into it, so the edit doesn't leave the week empty.
   ensureWeekCopy: async (weekStart: string, deviceId: string, shown: DeviceWeekSchedule | undefined): Promise<void> => {
     if (!shown) return;
@@ -1390,7 +1390,7 @@ export const api = {
   },
 
   // Removes a week's own schedules, on one label or all of them, so the week shows its repeating
-  // week or the Default Week again.
+  // week or the Core Menu again.
   resetWeek: async (weekStart: string, deviceId?: string): Promise<void> => {
     let query = supabase
       .from('device_week_schedules')

@@ -126,7 +126,7 @@ joins them.
 |---|---|---|---|
 | Product fields + variants | Product database | Product, link, override or harvested value changes (F9) | `location_products`, `location_product_variants` (spec §7.3) |
 | `sourceDays`, `published` | ETL | A validation pull changes a day (hash differs) | `source_menu_items` for the two weeks (~9,000 rows per store, spec §10.2) |
-| `labelDays`, `labels` | Scheduling | A week or Default Week is saved | `menu_week_items` for the two weeks |
+| `labelDays`, `labels` | Scheduling | A week or Core Menu is saved | `menu_week_items` for the two weeks |
 
 **Proposed addition:** a read model `store_product_rows (store_id, product_id, row jsonb, version,
 updated_at)` with the two weeks inside `row.weeks`, written by a small projector that listens to
@@ -328,7 +328,7 @@ is **use**, not "seen". They're archived automatically after **90 days unused**,
 same 366-day rule. There's no "Not on the menu" step for them; the summary's warning ("48 will be
 archived on Jan 3") covers it.
 
-- **Used** = on a target: a placement on a smart label (Default Week or any kept week), a retail label
+- **Used** = on a target: a placement on a smart label (Core Menu or any kept week), a retail label
   showing it, or a signage zone; or created or edited. `last_used` is the latest of those dates, so a
   product made today and not placed yet has 90 days.
 - A retail product still in the POS catalog but on no label for 90 days is archived too. Its link and
@@ -337,7 +337,7 @@ archived on Jan 3") covers it.
   under "N archived match" in search, which restores it first.
 
 Rules:
-- **Never archived while scheduled.** A product on any label in the Default Week, this week or a
+- **Never archived while scheduled.** A product on any label in the Core Menu, this week or a
   future week isn't archived, by hand or automatically (spec F2b: "never removed while scheduled").
   It shows under Needs attention instead (§10.1).
 - **Custom and retail products** are archived after 90 days unused (above), or by hand.
@@ -393,7 +393,7 @@ scheduled, and the archive stays near one year's worth.
 - **What goes, company-wide:** when no store still has the product (every store purged it, or never
   had it) and nothing at concept or company level references it, the `products` row, its variants,
   links, harvested values and company / concept `product_values` go too.
-- **Never purged while referenced:** a placement (any week still kept, Default Week), a menu item
+- **Never purged while referenced:** a placement (any week still kept, Core Menu), a menu item
   link or a `shown_menus` row inside its retention. By 366 days archived (456 days unseen) nothing
   should still point at it; the job checks anyway and skips (and logs) any that do.
 - **After a purge** the product is new if the source serves it again: new WAND ID, no past edits.
@@ -407,7 +407,7 @@ scheduled, and the archive stays near one year's worth.
 2. **Search scope. Decided 2026-12-03:** search matches name, display name and IDs; not
    descriptions. Descriptions are detail, shown in the sheet and edited on the edit pages (§6).
 3. **Which weeks are in the row.** This week + next week only (matches the week picker and the ETL's
-   cache window), or also the Default Week's `labelDays`?
+   cache window), or also the Core Menu's `labelDays`?
 4. **Materialized read model or compute on read** for the week parts (§4)? Start on read?
 5. **Dietary and allergen filters.** Coming? If so, codes stay in the row (they're small).
 6. **Variant days per week vs per cycle.** `location_product_variants.available_days` is the cycle

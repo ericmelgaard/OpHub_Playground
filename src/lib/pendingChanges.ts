@@ -22,7 +22,7 @@ export interface PendingChange {
   draftKey: string;
   summary: string;           // "Added Pancakes"
   daypart?: string;
-  context?: string;          // "This Week", "Default Week"
+  context?: string;          // "This Week", "Core Menu"
   live: boolean;             // affects today's label, so it's sent right away
   // Same key as an earlier change: 'replace' keeps only the newest,
   // 'toggle' cancels both (an add then a remove of the same item)

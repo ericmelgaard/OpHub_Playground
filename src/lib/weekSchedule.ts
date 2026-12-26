@@ -85,7 +85,7 @@ export function findRecurringMatch(
 }
 
 // Resolves the effective schedules for a week: explicit override, else the most
-// recent matching recurring pattern, else the device's default week.
+// recent matching recurring pattern, else the device's Core Menu.
 export function resolveWeekSchedules(
   targetWeekStart: string,
   overrides: DeviceWeekSchedule[],

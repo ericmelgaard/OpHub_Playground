@@ -71,7 +71,7 @@ interface DeviceSettingsModalProps {
   onSetItemVariant?: (device: Device, pageId: string, itemId: number, variant: PlacedVariant, followsDaypart: string | null) => void;
   recentlyAddedItemIds?: Set<number>;
   itemDisplayToggles?: LabelDayOverrides;
-  // Why day On / Off can't be used here (Default Week); toggles show but are disabled
+  // Why day On / Off can't be used here (Core Menu); toggles show but are disabled
   dayOverridesLocked?: string;
   onCreateMenuItem?: (item: { name: string; price: string; mealPeriod: string; mealStation: string }) => Promise<MenuItem | null>;
   substitutionMap?: Map<SubstitutionKey, Substitution>;
@@ -320,7 +320,7 @@ export function DeviceSettingsModal({
   // to (or Auto would leave them hidden).
   // All pages adds to every page, like Every day adds to every day; a page whose daypart doesn't
   // serve the product gets it following the product's own daypart, as adding it there would.
-  // The Default Week can't hold day settings, so there it always follows the product.
+  // The Core Menu can't hold day settings, so there it always follows the product.
   // Turn a day back on for an item already on the page: Auto when its source offers that day, else On
   const dayBackState = (item: MenuItem, daypart: string, day: number): DisplayToggle =>
     !isCustomItem(item) && isBaseOffered(item, daypart, day) ? 'auto' : 'on';
@@ -640,7 +640,7 @@ export function DeviceSettingsModal({
       })
     : [];
   // What Auto Fill will do, said before it's tapped. These products stay for as long
-  // as the week does (Default Week and recurring weeks repeat); it never looks for new ones by itself.
+  // as the week does (Core Menu and recurring weeks repeat); it never looks for new ones by itself.
   const autoFillScope = !currentPage ? '' : (() => {
     const what = `Adds ${addable.length === 1 ? 'this 1 product' : `these ${addable.length} products`} to ${currentPage.daypart}`;
     const left = availableItems.length - addable.length;
