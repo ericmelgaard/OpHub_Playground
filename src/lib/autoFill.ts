@@ -23,7 +23,7 @@ export interface AutoFillEntry {
   // Its place among the page's own products, in their sort order (between two of them)
   sortOrder: number;
   usePast: boolean;
-  // Made up for the demo (src/lib/stationLeaving.ts): the sample's own key. Never saved
+  // Made up for the demo (src/lib/stationSamples.ts): the sample's own key. Never saved
   sample?: string;
 }
 

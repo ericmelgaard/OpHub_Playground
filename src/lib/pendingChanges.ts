@@ -31,6 +31,16 @@ export interface PendingChange {
   commit: () => Promise<void>;
 }
 
+// An edit as the label page hands it over; what saving it does is added where it's queued
+export interface LocalChange {
+  summary: string;
+  mergeKey: string;
+  mode: MergeMode;
+  daypart?: string;
+  // Day of week the change applies to; none means every day
+  day?: number;
+}
+
 // Page-only edits (display toggles, substitutions) aren't stored by the
 // prototype's API, so they're kept here after applying too.
 export interface LabelLocalState {

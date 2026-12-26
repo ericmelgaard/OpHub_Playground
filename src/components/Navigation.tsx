@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { keepStation, leavingText, type LeavingStation } from '../lib/stationLeaving';
+import { leavingText, type LeavingStation } from '../lib/stationLeaving';
 import { ArrowUp, Bell, Search, BookOpen, Sun, Moon, Laptop, Menu, CheckCircle, Wand2, Map as MapIcon, ChevronDown, Loader2, Building2, Building, Settings, Store as StoreIcon } from 'lucide-react';
 import { Theme } from '../types';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ interface NavigationProps {
   // One notice per station leaving the menu, and per one removed from Auto Fill
   leavingStations?: LeavingStation[];
   onReviewStations?: () => void;
+  onRestoreStation?: (station: LeavingStation) => void;
   setNotifications: (count: number) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
@@ -56,6 +57,7 @@ export function Navigation({
   notifications,
   leavingStations = [],
   onReviewStations,
+  onRestoreStation,
   setNotifications,
   theme,
   setTheme,
@@ -583,7 +585,7 @@ export function Navigation({
                               <p className="text-gray-600 dark:text-gray-300">{leavingText(s)}</p>
                             </div>
                             {s.state === 'removed' ? (
-                              <Button variant="outline" onClick={() => keepStation(s)}>Restore</Button>
+                              <Button variant="outline" onClick={() => onRestoreStation?.(s)}>Restore</Button>
                             ) : onReviewStations && (
                               <Button variant="open" onClick={() => { setShowNotificationsMenu(false); onReviewStations(); }}>Review</Button>
                             )}
@@ -591,7 +593,7 @@ export function Navigation({
                         ))}
                       </ul>
                     )}
-                    {notices.length > 0 && <p className="pt-2 text-xs text-gray-500 dark:text-gray-400">Sample dates. What you do here lasts until you refresh the page.</p>}
+                    {notices.some(s => s.sample) && <p className="pt-2 text-xs text-gray-500 dark:text-gray-400">Sample dates. What you do here lasts until you refresh the page.</p>}
                   </CardContent>
                 </Card>
               )}

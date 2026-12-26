@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { DeviceWeekSchedule, MenuItem } from '../types';
+import { ARCHIVE_DAYS, PURGE_DAYS, shortDay } from './archiveDays';
 import { showSaveNotice } from './pendingChanges';
 import { addDays, dayIndexInWeek, getWeekStartString, localDate } from './weekSchedule';
 
@@ -10,8 +11,7 @@ import { addDays, dayIndexInWeek, getWeekStartString, localDate } from './weekSc
 //
 // The menu's end isn't in the stored data, so the products are samples (applyDemoRetention) and what's
 // done here (Keep longer, Archive now) lasts until a refresh of the page.
-export const ARCHIVE_DAYS = 7;
-export const PURGE_DAYS = 30;
+export { ARCHIVE_DAYS, PURGE_DAYS, shortDay };
 export const PURGE_DAYS_EDITED = 366;
 
 type Choice = { kept: string } | 'archived';
@@ -41,10 +41,6 @@ export function archiveNow(items: MenuItem[]) {
   choose(items, 'archived');
   showSaveNotice(`Archived ${named(items)}`);
 }
-
-// "Tue, Dec 29"
-export const shortDay = (date: string) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
 // Changed here: its own values, what labels show, or a station's values. Archived ones are kept longer
 export const hasEdits = (item: MenuItem) =>
