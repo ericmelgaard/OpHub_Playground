@@ -23,7 +23,7 @@ import { NO_AUTO_FILL, autoFillWeek, menuCatalog, pageEntries, withAutoFill } fr
 import { projectScheduleOntoDevice, scheduleDayToggles } from './lib/deviceWeekProjection';
 import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/scheduleCoverage';
 import { productsInUse, useRetentionChoices, withRetention } from './lib/retention';
-import { takeSamplesOff, useStationChoices, withLeavingStations } from './lib/stationLeaving';
+import { keepStation, nameStation, removeStation, takeSamplesOff, useStationChoices, withLeavingStations } from './lib/stationSamples';
 import { initLabelSync, recordLabelChange, sendNow } from './lib/labelSync';
 import { BatchFit, BatchPlacement, canTake, pageMrns } from './lib/batchAdd';
 import type { BatchResult } from './components/BatchAdd';
@@ -32,8 +32,8 @@ import { orderedDayparts } from './components/DaypartSelector';
 import { SmartLabelFilters } from './components/SmartLabelFilters';
 import { Sidebar, type NavLevel } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
-import { DeviceFirstWorkflow, LabelNav, LocalChange } from './workflows/DeviceFirstWorkflow';
-import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange, showSaveNotice } from './lib/pendingChanges';
+import { DeviceFirstWorkflow, LabelNav } from './workflows/DeviceFirstWorkflow';
+import { addPendingChange, getDraft, hasPendingChanges, setAfterApply, usePendingSummary, PendingChange, showSaveNotice, type LocalChange } from './lib/pendingChanges';
 import { isOfferedOnDay, isCustomItem, customOfferedOn, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
 import { valuesOf, localDiff } from './lib/productValues';
 import { PendingChangesBar, PendingChangesSheet } from './components/PendingChanges';
@@ -192,7 +192,7 @@ function App() {
   const [recurringSchedules, setRecurringSchedules] = useState<DeviceWeekSchedule[]>([]);
   // Auto Fill: the stations on every schedule and what people chose before (src/lib/autoFill.ts).
   // Schedules are kept as saved; what the stations add is worked out for the week being shown.
-  // With the stations that are leaving the menu (src/lib/stationLeaving.ts)
+  // With the stations that are leaving the menu (src/lib/stationSamples.ts)
   const stationChoices = useStationChoices();
   const { data: autoFillData, leaving: leavingStations } = useMemo(
     () => withLeavingStations(savedAutoFill, schedulesInUse, storedDevices, stationChoices),
@@ -709,6 +709,8 @@ function App() {
     week: autoFillWeek(deviceWeekContext.weekStart),
     catalog,
     leaving: leavingStations,
+    onKeepStation: keepStation,
+    onNameStation: nameStation,
     menuItems,
     follows: deviceWeekContext.isDefault || !workflowSchedule || weekSchedules.some(s => s.deviceId === selectedDevice.id && s.weekStart === deviceWeekContext.weekStart)
       ? undefined : { repeatWeeks: workflowSchedule.isRecurring ? workflowSchedule.recurrenceWeeks : null },
@@ -1496,6 +1498,7 @@ function App() {
           setNotifications={setNotifications}
           leavingStations={leavingStations}
           onReviewStations={reviewLeavingStations}
+          onRestoreStation={keepStation}
           theme={theme}
           setTheme={setTheme}
           onMenuClick={() => setIsSidebarOpen(true)}
@@ -1840,6 +1843,9 @@ function App() {
                         onFilteredCountChange={setFilteredItemCount}
                         refreshTags={refreshTags}
                         leavingStations={leavingStations}
+                        onKeepStation={keepStation}
+                        onRemoveStation={removeStation}
+                        onNameStation={nameStation}
                         onOpen={setProductSheetItem}
                         lastOpenedMrn={lastOpenedProductMrn}
                         labelDaysByMrn={productLabelDays}

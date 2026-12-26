@@ -1,15 +1,14 @@
 import { useMemo, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { Device, MenuItem } from '../types';
 import type { DisplayToggle } from '../components/DayToggle';
-import type { LocalChange } from './DeviceFirstWorkflow';
 import {
   choiceFor, draftChoices, fillDay, fillLabel, ownOnDay, stationChoices,
   type AutoFillDraft, type MenuCatalog, type PageEntry, type PastChoice, type StationOnPage,
 } from '../lib/autoFill';
 import { WEEK_DAYS, type ItemDayOverrides, type LabelDayOverrides } from '../lib/labelDisplay';
 import { DAY_ABBR, DAY_NAMES } from '../lib/availability';
-import { pendingChangesFor, restorePendingChanges, showSaveNotice } from '../lib/pendingChanges';
-import { nameStation, type LeavingStation } from '../lib/stationLeaving';
+import { pendingChangesFor, restorePendingChanges, showSaveNotice, type LocalChange } from '../lib/pendingChanges';
+import type { LeavingStation } from '../lib/stationLeaving';
 import { formatEditingDay, formatWeekRange, WEEK_ORDER } from '../lib/weekSchedule';
 
 // Auto Fill for the label being edited: its stations and the label's saved choices as loaded
@@ -21,6 +20,8 @@ export interface LabelAutoFill {
   catalog: MenuCatalog;
   // Stations leaving the menu, and the products to pick a new name from
   leaving?: LeavingStation[];
+  onKeepStation?: (station: LeavingStation) => void;
+  onNameStation?: (station: LeavingStation, to: { key: string; name: string }) => void;
   menuItems?: MenuItem[];
   // The week has no schedule of its own: it shows the Default Week (null), or one that repeats every so
   // many weeks. Its first change to the schedule makes it a copy; past choices don't.
@@ -58,6 +59,7 @@ export interface AutoFillView {
   clearPage: (pageId: string) => void;
   // Set when the station is leaving the menu, or has left
   leaving: (station: StationOnPage) => LeavingStation | undefined;
+  keep: (station: LeavingStation) => void;
   // It's now called: on every label, not just this one
   rename: (station: LeavingStation, to: { key: string; name: string }) => void;
   menuItems: MenuItem[];
@@ -312,12 +314,13 @@ export function useAutoFillPage({
     },
     leaving: s => autoFill.leaving?.find(l => l.key === s.key),
     menuItems: autoFill.menuItems ?? [],
+    keep: s => autoFill.onKeepStation?.(s),
     rename: (s, to) => {
       // The page's copy follows; it's already so for every label, so there's nothing to save
       update(d => ({ ...d, entries: d.entries.flatMap(e => (e.stationKey !== s.key ? [e]
         : d.entries.some(o => o.stationKey === to.key && o.daypart === e.daypart && o.dayOfWeek === e.dayOfWeek) ? []
           : [{ ...e, stationKey: to.key, stationName: to.name }])) }));
-      nameStation(s, to);
+      autoFill.onNameStation?.(s, to);
     },
     clearPage: pageId => {
       const daypart = daypartOf(pageId);

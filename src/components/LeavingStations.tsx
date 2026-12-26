@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Clock, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
-import { Button } from './ui/button';
+import { Button } from '@/components/ui/button';
 import type { MenuItem } from '../types';
-import { shortDay } from '../lib/retention';
+import { shortDay } from '../lib/archiveDays';
 import {
-  keepStation, leavingText, nameStation, removeStation, restoreUntil, stationKeptUntil, type LeavingStation,
+  leavingText, restoreUntil, stationKeptUntil, type LeavingStation,
 } from '../lib/stationLeaving';
 import { inStations, stationOptions } from '../lib/stations';
 import { itemDayparts } from '../lib/productValues';
 
 // Stations on Auto Fill that are leaving the menu, above the products in Archiving soon
-export function LeavingStations({ stations, menuItems }: { stations: LeavingStation[]; menuItems: MenuItem[] }) {
+export function LeavingStations({ stations, menuItems, onKeep, onRemove, onName }: {
+  stations: LeavingStation[];
+  menuItems: MenuItem[];
+  // Keep longer, and Restore for one that was removed
+  onKeep: (station: LeavingStation) => void;
+  onRemove: (station: LeavingStation) => void;
+  onName: (station: LeavingStation, to: { key: string; name: string }) => void;
+}) {
   const [naming, setNaming] = useState<LeavingStation | null>(null);
   const [removing, setRemoving] = useState<LeavingStation | null>(null);
   if (stations.length === 0) return null;
@@ -36,11 +43,11 @@ export function LeavingStations({ stations, menuItems }: { stations: LeavingStat
             {s.state !== 'leaving' && (
               <div className="flex flex-wrap items-center gap-2 ml-auto">
                 {s.state === 'removed' ? (
-                  <Button variant="outline" onClick={() => keepStation(s)} className="gap-2"><RotateCcw className="h-4 w-4" /> Restore</Button>
+                  <Button variant="outline" onClick={() => onKeep(s)} className="gap-2"><RotateCcw className="h-4 w-4" /> Restore</Button>
                 ) : (
                   <>
                     <Button variant="open" onClick={() => setNaming(s)}>It's now called…</Button>
-                    <Button variant="outline" disabled={s.removeOn! >= stationKeptUntil()} title={s.removeOn! >= stationKeptUntil() ? 'Kept today' : undefined} onClick={() => keepStation(s)} className="gap-2">
+                    <Button variant="outline" disabled={s.removeOn! >= stationKeptUntil()} title={s.removeOn! >= stationKeptUntil() ? 'Kept today' : undefined} onClick={() => onKeep(s)} className="gap-2">
                       <Clock className="h-4 w-4" /> Keep longer
                     </Button>
                     <Button variant="outline" onClick={() => setRemoving(s)} className="gap-2"><Trash2 className="h-4 w-4" /> Remove now</Button>
@@ -51,7 +58,7 @@ export function LeavingStations({ stations, menuItems }: { stations: LeavingStat
           </li>
         ))}
       </ul>
-      {naming && <NowCalled station={naming} menuItems={menuItems} onClose={() => setNaming(null)} onPick={to => { nameStation(naming, to); setNaming(null); }} />}
+      {naming && <NowCalled station={naming} menuItems={menuItems} onClose={() => setNaming(null)} onPick={to => { onName(naming, to); setNaming(null); }} />}
       {removing && (
         <Sheet title={`Remove Auto Fill for ${removing.name}?`} onClose={() => setRemoving(null)}>
           <p className="px-4 pb-4 text-sm text-gray-600 dark:text-gray-300">
@@ -60,7 +67,7 @@ export function LeavingStations({ stations, menuItems }: { stations: LeavingStat
           </p>
           <div className="flex justify-end gap-2 p-4 border-t border-gray-200 dark:border-gray-700">
             <Button variant="outline" onClick={() => setRemoving(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { removeStation(removing); setRemoving(null); }}>Remove</Button>
+            <Button variant="destructive" onClick={() => { onRemove(removing); setRemoving(null); }}>Remove</Button>
           </div>
         </Sheet>
       )}

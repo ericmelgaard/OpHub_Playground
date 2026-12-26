@@ -8,7 +8,7 @@ import type { FilledProduct, StationOnPage } from '../lib/autoFill';
 import type { AutoFillView } from '../workflows/useAutoFillPage';
 import { DAY_ABBR } from '../lib/availability';
 import { labelName } from '../lib/labelDisplay';
-import { keepStation, leavingText, stationKeptUntil } from '../lib/stationLeaving';
+import { leavingText, stationKeptUntil } from '../lib/stationLeaving';
 import { NowCalled } from './LeavingStations';
 
 // "Last time": on the label because someone chose it before, in an earlier week or on another day
@@ -61,7 +61,7 @@ export function AutoFillStation({ station, view, open, setOpen }: {
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="min-h-12" onSelect={() => setNaming(true)}>It's now called…</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-12" disabled={gone.removeOn! >= stationKeptUntil()} onSelect={() => keepStation(gone)}>Keep longer</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-12" disabled={gone.removeOn! >= stationKeptUntil()} onSelect={() => view.keep(gone)}>Keep longer</DropdownMenuItem>
               </>
             )}
             {(up || down) && <DropdownMenuSeparator />}
@@ -83,7 +83,7 @@ export function AutoFillStation({ station, view, open, setOpen }: {
         </div>
       ) : (
         <div className="px-3 pb-2 text-xs text-gray-600 dark:text-gray-300">
-          {gone && <p className="pb-1 font-medium text-amber-700 dark:text-amber-300">{leavingText(gone)} <span className="font-normal">(sample date)</span></p>}
+          {gone && <p className="pb-1 font-medium text-amber-700 dark:text-amber-300">{leavingText(gone)}{gone.sample && <span className="font-normal"> (sample date)</span>}</p>}
           {nothing ? gone?.state !== 'left' && <p className="pb-1">Serves nothing {station.days.length === 1 ? 'this day' : 'this week'}, so nothing is added.</p>
             : !station.usePast ? <p className="pb-1">Adds everything it serves. Past choices are off.</p>
             : shown.length === 0 && <p className="pb-1">{fresh.length ? 'Nothing chosen before is served, so nothing shows yet.' : 'Everything it serves is left off.'}</p>}

@@ -296,7 +296,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   - A station never keeps a product from archiving; a product counts as in use only in weeks it's really added.
   - The line under the button always says what it does and how long. On tablets, no single tap adds or removes a batch
     **unless Undo is right there**.
-  - **A station leaving the menu** (`src/lib/stationLeaving.ts`, `LeavingStations.tsx`) follows the products' clock: a notice
+  - **A station leaving the menu** (`src/lib/stationLeaving.ts`, `LeavingStations.tsx`, the samples in `stationSamples.ts`) follows the products' clock: a notice
     up to 7 days before its last menu ends, Archiving soon for 7 days after, then Auto Fill for it is removed (Restore for
     30 days). Shown on its card, in Archiving soon above the products, and once per station in the bell. **It's now
     called…** carries its place and past choices to the new name on every label. Being off for some weeks isn't leaving.

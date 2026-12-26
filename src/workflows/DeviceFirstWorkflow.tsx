@@ -10,7 +10,7 @@ import { DeviceConfigPage } from '../components/DeviceConfigPage';
 import type { DisplayToggle } from '../components/DayToggle';
 import { useModalHistory } from '../hooks/useModalHistory';
 import { api } from '../services/api';
-import { MergeMode, PendingChange, getDraft, getAppliedLocalState, pendingChangesFor, restorePendingChanges, saveDraft, useHasDraft, usePendingStore } from '../lib/pendingChanges';
+import { LocalChange, PendingChange, getDraft, getAppliedLocalState, pendingChangesFor, restorePendingChanges, saveDraft, useHasDraft, usePendingStore } from '../lib/pendingChanges';
 import { DAY_ABBR } from '../lib/availability';
 import { useAutoFillPage, type LabelAutoFill } from './useAutoFillPage';
 import { NO_DRAFT, type AutoFillDraft } from '../lib/autoFill';
@@ -65,15 +65,6 @@ interface DeviceFirstWorkflowProps {
   // Step through the labels on Smart Labels without going back to the list
   labelNav?: LabelNav;
   animateIn?: boolean;
-}
-
-export interface LocalChange {
-  summary: string;
-  mergeKey: string;
-  mode: MergeMode;
-  daypart?: string;
-  // Day of week the change applies to; none means every day
-  day?: number;
 }
 
 const displayToggleSummary = (toggle: DisplayToggle, name: string) =>

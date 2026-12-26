@@ -48,6 +48,9 @@ interface MenuItemsProps {
   refreshTags?: Map<number, 'new' | 'updated'>;
   // Stations on Auto Fill that are leaving the menu, in Archiving soon
   leavingStations?: LeavingStation[];
+  onKeepStation: (station: LeavingStation) => void;
+  onRemoveStation: (station: LeavingStation) => void;
+  onNameStation: (station: LeavingStation, to: { key: string; name: string }) => void;
 }
 
 export function MenuItems({
@@ -74,6 +77,9 @@ export function MenuItems({
   weekLabel,
   refreshTags,
   leavingStations = [],
+  onKeepStation,
+  onRemoveStation,
+  onNameStation,
 }: MenuItemsProps) {
   // Days picked in the Day filter, underlined in each product's day strip
   const markDays = activeFilters.find(f => f.type === 'date')?.selectedValues.map(Number);
@@ -251,7 +257,7 @@ export function MenuItems({
         items={inWeek}
         total={archivingSoon}
         hasStations={matchingStations.length > 0}
-        stations={<LeavingStations stations={matchingStations} menuItems={menuItems} />}
+        stations={<LeavingStations stations={matchingStations} menuItems={menuItems} onKeep={onKeepStation} onRemove={onRemoveStation} onName={onNameStation} />}
         lastOpenedMrn={lastOpenedMrn}
         onOpen={onOpen}
         onAddToLabel={item => {
