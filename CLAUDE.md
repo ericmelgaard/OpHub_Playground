@@ -280,15 +280,23 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   Labels (or the page) with pending changes asks first: Keep editing / Discard and leave / Save and leave.
   **Changing location from the header asks the same** (2026-12-22, `guardLeave()` in `App.tsx`):
   pending changes belong to this location's labels. Leaving closes the open label, then changes location.
-- **Auto Fill this station (2026-12-26, replaces the Auto Fill dropdown):** once a daypart and a station are
-  picked, a full-width button above the list says "Auto Fill this station". It does what tapping `+` on each would: same
-  days, station and follow link. Ones that need a choice stay in the list. **The line under the
-  button always says what it will do**: how many, to which page, and for which day or week
-  ("Adds these 7 products to Breakfast for Mon, Dec 21 only."). In the Default Week
-  or a recurring week it says so instead ("every Monday", "every 4 weeks on Monday, starting Mon, Dec 21").
-  The same products stay; it never looks for new ones by itself.
-  "Added 12 from Pizza · Undo" takes its place until anything else changes on the label or it's saved.
-  On tablets, no single tap should add or remove a batch of items **unless Undo is right there**.
+- **Auto Fill this station (2026-12-26): the station goes on the schedule, not its products.** With a daypart and a
+  station picked, a full-width button puts the **station** on the page for the day(s) being edited. Its products are
+  worked out each time a week is shown and are **never saved as schedule rows**. Rules in `src/lib/autoFill.ts`, edits in
+  `src/workflows/useAutoFillPage.ts`, card in `AutoFillStation.tsx`, saving in `src/services/autoFillStore.ts`.
+  - **It lasts as long as the schedule it's on**: Default Week = every week, repeating = each repeat, dated = that week.
+    Copies of a week take its stations along. It's not a device setting.
+  - **Past choices** belong to the label (page + station + day), not to a week: (1) the latest choice for that day,
+    (2) else the latest on another day ("Last time, Mon"), (3) else the product is **new** and waits. A choice counts
+    from its own week on, so later choices never change earlier weeks. Empty week and Reset don't touch them.
+  - The first time on a page and station, everything served that day is added and counts as chosen.
+  - **Use past choices** off = everything the station serves, nothing to choose. **Clear past choices** asks first.
+  - What a person did wins: a product added by hand stays when the station goes, and shows once.
+  - Smart Labels shows "3 new" (`toChooseCount`) until they're chosen, not until the label is opened.
+  - A station never keeps a product from archiving; a product counts as in use only in weeks it's really added.
+  - The line under the button always says what it does and how long. On tablets, no single tap adds or removes a batch
+    **unless Undo is right there**.
+  - Needs `supabase/migrations/20261226210000_auto_fill.sql`. Without it the button adds what's listed one by one.
 - **Available Items daypart: the daypart picked is the link (approved 2026-11-15).** A dropdown
   chip next to Station (`DaypartFilter` in `src/components/StationPicker.tsx`), with counts.
   - It always lists **one daypart**; there's no All dayparts choice. It opens on the page's

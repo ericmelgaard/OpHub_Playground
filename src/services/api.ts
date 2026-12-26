@@ -1,11 +1,13 @@
 import { nutritionFrom, storedNutrition } from '../lib/nutrition';
-import { MenuItem, Device, Concept, Company, Store, Brand, DeviceGroup, DeviceWeekSchedule, DeviceScheduleItem, ScheduledState, DaySetting, ProductValues, PlacedVariant, ProductVariant, VariantField } from '../types';
+import { MenuItem, Device, Concept, Company, Store, Brand, DeviceGroup, DeviceWeekSchedule, ScheduledState, DaySetting, ProductValues, PlacedVariant, ProductVariant, VariantField } from '../types';
 import { ServedStation, daypartChoices, sectionVariants, sectionsToStore, withDayparts } from '../lib/servedAt';
 import { applyLocalValues } from '../lib/productValues';
 import { mockDevices, mockPlacements } from './mockData';
 import { supabase } from '../lib/supabase';
 import { SiteSettings, withDefaults } from '../lib/siteSettings';
 import { applyDemoRetention } from './demoMenuData';
+import { daySettingsFromRows, type PageEntry, type PastChoice } from '../lib/autoFill';
+import { clearChoices, loadAutoFill, replaceEntries, saveChoices } from './autoFillStore';
 
 export class NoContentError extends Error {
   constructor(message: string = 'No content available') {
@@ -126,26 +128,7 @@ async function ensureScheduleRow(deviceId: string, target: ScheduleTarget): Prom
 }
 
 // Each row is the item on one day (spec v2.7, D66). The label page still works in Off / Auto / On
-// per day, so those are worked out from the rows: no row that day = Off, 'on' = On, 'auto' = Auto
-// (nothing stored), 'hidden' = Off.
-function daySettingsFromRows(items: DeviceScheduleItem[]): DaySetting[] {
-  const groups = new Map<string, DeviceScheduleItem[]>();
-  for (const i of items) {
-    const key = `${i.daypart}|${i.menuItemMrn}`;
-    groups.set(key, [...(groups.get(key) ?? []), i]);
-  }
-  const out: DaySetting[] = [];
-  for (const rows of groups.values()) {
-    const { daypart, menuItemMrn } = rows[0];
-    for (const d of ALL_DAYS) {
-      const row = rows.find(r => r.dayOfWeek === d);
-      if (!row || row.state === 'hidden') out.push({ daypart, menuItemMrn, dayOfWeek: d, state: 'off' });
-      else if (row.state === 'on') out.push({ daypart, menuItemMrn, dayOfWeek: d, state: 'on' });
-    }
-  }
-  return out;
-}
-
+// per day, so those are worked out from the rows (daySettingsFromRows in src/lib/autoFill.ts).
 async function attachDaySettings(schedules: DeviceWeekSchedule[]): Promise<DeviceWeekSchedule[]> {
   return schedules.map(s => ({ ...s, daySettings: daySettingsFromRows(s.items ?? []) }));
 }
@@ -1074,7 +1057,9 @@ export const api = {
   ): Promise<boolean> => {
     if (sourceSchedules.length === 0) return false;
 
-    for (const schedule of sourceSchedules) {
+    for (const shown of sourceSchedules) {
+      // As saved: what its stations add is looked up again in the week it's copied to
+      const schedule = { ...(shown.stored ?? shown), deviceId: shown.deviceId };
       const rowId = await ensureScheduleRow(schedule.deviceId, { isDefault: false, weekStart: targetWeekStart });
       if (!rowId) continue;
       await supabase
@@ -1092,6 +1077,7 @@ export const api = {
         variant: i.variant ?? null,
         state: i.state ?? 'auto',
       })), schedule.daySettings ?? []);
+      await replaceEntries(rowId, shown.autoFill ?? []);
     }
     return true;
   },
@@ -1224,6 +1210,35 @@ export const api = {
       .in('day_of_week', days);
     if (error) throw new Error(error.message);
   },
+
+  // Auto Fill: every schedule's stations, and what people chose before
+  getAutoFill: loadAutoFill,
+
+  // Saves the stations on one page of a schedule. Each goes just above the page's own product named by
+  // `before`, or last.
+  saveAutoFill: async (
+    target: ScheduleTarget,
+    deviceId: string,
+    daypart: string,
+    entries: (PageEntry & { before?: string })[],
+  ): Promise<void> => {
+    const rowId = await ensureScheduleRow(deviceId, target);
+    if (!rowId) throw new Error("Couldn't find this label's schedule");
+    const { data, error } = await supabase
+      .from('device_schedule_items')
+      .select('menu_item_mrn, sort_order')
+      .eq('schedule_id', rowId)
+      .eq('daypart', daypart);
+    if (error) throw new Error(error.message);
+    const sortOf = new Map((data ?? []).map((r: any) => [r.menu_item_mrn, r.sort_order as number]));
+    const last = Math.max(0, ...sortOf.values());
+    await replaceEntries(rowId, entries.map(({ place: _place, rank, before, ...e }) => ({
+      ...e,
+      sortOrder: (before !== undefined && sortOf.has(before) ? sortOf.get(before)! - 0.5 : last + 0.5) + rank / 1000,
+    })), daypart);
+  },
+  savePastChoices: (choices: PastChoice[]) => saveChoices(choices),
+  clearPastChoices: clearChoices,
 
   // Before the first edit to a week that has no schedule of its own (it shows the Default Week or
   // a recurring one), copy what it shows into it, so the edit doesn't leave the week empty.
@@ -1360,7 +1375,10 @@ export const api = {
   emptyWeekSchedule: async (weekStart: string, deviceIds: string[]): Promise<boolean> => {
     for (const deviceId of deviceIds) {
       const rowId = await ensureScheduleRow(deviceId, { isDefault: false, weekStart });
-      if (rowId) await replaceScheduleItems(rowId, []);
+      if (rowId) {
+        await replaceScheduleItems(rowId, []);
+        await replaceEntries(rowId, []);
+      }
     }
     return true;
   },

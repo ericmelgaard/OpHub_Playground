@@ -19,6 +19,7 @@ import { inProductsWeek } from './lib/productsWeek';
 // Products offers this week and next week (both loaded from the source at startup)
 const PRODUCT_WEEKS = 2;
 import { filterLabels } from './lib/labelFilter';
+import { NO_AUTO_FILL, autoFillWeek, menuCatalog, pageEntries, withAutoFill } from './lib/autoFill';
 import { projectScheduleOntoDevice, scheduleDayToggles } from './lib/deviceWeekProjection';
 import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/scheduleCoverage';
 import { productsInUse, useRetentionChoices, withRetention } from './lib/retention';
@@ -111,7 +112,17 @@ function App() {
   const [loadedItems, setMenuItems] = useState<MenuItem[]>([]);
   // Products on labels from today on; null until known. Archived products are gone from everywhere,
   // and ones archiving soon carry their day (src/lib/retention.ts)
-  const [inUse, setInUse] = useState<Set<string> | null>(null);
+  // Every schedule from this week on, for which products are in use; null when it couldn't be read
+  const [schedulesInUse, setSchedulesInUse] = useState<DeviceWeekSchedule[] | null>(null);
+  const [autoFillData, setAutoFillData] = useState(NO_AUTO_FILL);
+  // A product a station adds is in use only in the weeks it's added. Worked out from the products as
+  // loaded, since what's archived depends on this.
+  const inUse = useMemo(() => {
+    if (!schedulesInUse) return null;
+    const loadedCatalog = menuCatalog(loadedItems);
+    return productsInUse(schedulesInUse.map(s =>
+      withAutoFill(s, autoFillWeek(s.isRecurring ? null : s.weekStart), { data: autoFillData, catalog: loadedCatalog })));
+  }, [schedulesInUse, autoFillData, loadedItems]);
   const retentionChoices = useRetentionChoices();
   const menuItems = useMemo(() => withRetention(loadedItems, retentionChoices, inUse), [loadedItems, retentionChoices, inUse]);
   const [loading, setLoading] = useState(false);
@@ -178,6 +189,13 @@ function App() {
   const [weekSchedules, setWeekSchedules] = useState<DeviceWeekSchedule[]>([]);
   const [defaultSchedules, setDefaultSchedules] = useState<DeviceWeekSchedule[]>([]);
   const [recurringSchedules, setRecurringSchedules] = useState<DeviceWeekSchedule[]>([]);
+  // Auto Fill: the stations on every schedule and what people chose before (src/lib/autoFill.ts).
+  // Schedules are kept as saved; what the stations add is worked out for the week being shown.
+  const catalog = useMemo(() => menuCatalog(menuItems), [menuItems]);
+  const fill = useCallback(
+    (schedule: DeviceWeekSchedule, week: string) => withAutoFill(schedule, week, { data: autoFillData, catalog }),
+    [autoFillData, catalog],
+  );
   const [overrideWeekStarts, setOverrideWeekStarts] = useState<string[]>([]);
   const [weekClipboard, setWeekClipboard] = useState<DeviceWeekSchedule[] | null>(null);
   const [deviceWeekContext, setDeviceWeekContext] = useState<{ isDefault: boolean; weekStart: string | null; label: string } | null>(null);
@@ -410,11 +428,13 @@ function App() {
 
   // Load default week, recurring patterns and the set of overridden weeks
   const refreshScheduleMeta = useCallback(async () => {
-    const [defs, recs, overs] = await Promise.all([
+    const [defs, recs, overs, auto] = await Promise.all([
       api.getDefaultSchedules(),
       api.getRecurringSchedules(),
       api.getOverrideWeekStarts(),
+      api.getAutoFill().catch(err => { console.warn('Auto Fill not loaded', err); return null; }),
     ]);
+    if (auto) setAutoFillData(auto);
     setDefaultSchedules(defs);
     setRecurringSchedules(recs);
     setOverrideWeekStarts(overs);
@@ -436,8 +456,8 @@ function App() {
       .then(setProductWeekOverrides)
       .catch(() => setProductWeekOverrides([]));
     api.getSchedulesInUse(getWeekStartString(0))
-      .then(schedules => setInUse(productsInUse(schedules)))
-      .catch(err => { console.warn('Could not check which products are in use', err); setInUse(null); });
+      .then(schedules => setSchedulesInUse(schedules))
+      .catch(err => { console.warn('Could not check which products are in use', err); setSchedulesInUse(null); });
   }, [selectedQuickAction, selectedCycleWeek, refreshScheduleMeta, labelsVersion]);
 
   const deviceIds = useMemo(() => devices.map(d => d.id), [devices]);
@@ -480,8 +500,11 @@ function App() {
 
   // Every label's schedule for the week Products shows (also the label picker's list view)
   const productWeekSchedules = useMemo(
-    () => resolveWeekSchedules(getWeekStartString(selectedCycleWeek), productWeekOverrides, defaultSchedules, recurringSchedules, deviceIds),
-    [selectedCycleWeek, productWeekOverrides, defaultSchedules, recurringSchedules, deviceIds],
+    () => {
+      const week = getWeekStartString(selectedCycleWeek);
+      return resolveWeekSchedules(week, productWeekOverrides, defaultSchedules, recurringSchedules, deviceIds).map(s => fill(s, week));
+    },
+    [selectedCycleWeek, productWeekOverrides, defaultSchedules, recurringSchedules, deviceIds, fill],
   );
   const productLabelUse = useMemo(() => {
     return labelUseByMrn(
@@ -494,6 +517,7 @@ function App() {
   // Product edit page → Schedule: where one product is on labels in a week (null = the Default Week)
   const loadProductSchedule = useCallback(async (mrn: string, weekOffset: number | null): Promise<ProductScheduleRow[]> => {
     let schedules = defaultSchedules;
+    const week = getWeekStartString(weekOffset ?? 0);
     if (weekOffset !== null) {
       const weekStart = getWeekStartString(weekOffset);
       const overrides = await api.getWeekSchedules(weekStart);
@@ -501,7 +525,7 @@ function App() {
     }
     const names = new Map(devices.map(d => [d.id, deviceName(d)]));
     const rows: ProductScheduleRow[] = [];
-    for (const s of schedules) {
+    for (const s of schedules.map(x => fill(x, week))) {
       const byDaypart = new Map<string, number[]>();
       for (const i of s.items ?? []) {
         if (i.menuItemMrn === mrn) byDaypart.set(i.daypart, [...(byDaypart.get(i.daypart) ?? []), i.dayOfWeek]);
@@ -517,7 +541,7 @@ function App() {
       }
     }
     return rows;
-  }, [defaultSchedules, recurringSchedules, deviceIds, devices, stationOfDevice, shownDaysOnPage]);
+  }, [defaultSchedules, recurringSchedules, deviceIds, devices, stationOfDevice, shownDaysOnPage, fill]);
   // Product edit page → Served at: every label page a custom product is on, from this week on
   const loadPlacements = useCallback(async (mrn: string) =>
     labelPlacements(mrn, await api.getSchedulesInUse(getWeekStartString(0)), new Map(devices.map(d => [d.id, deviceName(d)]))),
@@ -541,10 +565,15 @@ function App() {
 
   // The schedules actually shown for the current selection (override -> recurring -> default)
   const effectiveSchedules = useMemo(() => {
-    if (isDefaultWeekSelected) return defaultSchedules;
-    const weekStart = getWeekStartString(labelWeekOffset);
-    return resolveWeekSchedules(weekStart, weekSchedules, defaultSchedules, recurringSchedules, deviceIds);
-  }, [isDefaultWeekSelected, defaultSchedules, labelWeekOffset, weekSchedules, recurringSchedules, deviceIds]);
+    const weekStart = getWeekStartString(isDefaultWeekSelected ? 0 : labelWeekOffset);
+    if (isDefaultWeekSelected) return defaultSchedules.map(s => fill(s, weekStart));
+    return resolveWeekSchedules(weekStart, weekSchedules, defaultSchedules, recurringSchedules, deviceIds).map(s => fill(s, weekStart));
+  }, [isDefaultWeekSelected, defaultSchedules, labelWeekOffset, weekSchedules, recurringSchedules, deviceIds, fill]);
+  // The Default Weeks as they'd be in the week shown, to compare it with
+  const defaultsThatWeek = useMemo(
+    () => defaultSchedules.map(s => fill(s, getWeekStartString(isDefaultWeekSelected ? 0 : labelWeekOffset))),
+    [defaultSchedules, isDefaultWeekSelected, labelWeekOffset, fill],
+  );
 
   const overrideWeekStartSet = useMemo(() => new Set(overrideWeekStarts), [overrideWeekStarts]);
   const productWeekStateOf = useCallback(
@@ -589,8 +618,8 @@ function App() {
   );
 
   const differingLabelCount = useMemo(
-    () => countLabelsDifferingFromDefault(effectiveSchedules, defaultSchedules),
-    [effectiveSchedules, defaultSchedules],
+    () => countLabelsDifferingFromDefault(effectiveSchedules, defaultsThatWeek),
+    [effectiveSchedules, defaultsThatWeek],
   );
 
   const resetLabelSession = useCallback(() => {
@@ -653,23 +682,35 @@ function App() {
   // The schedule the open label shows for the week being edited (override -> recurring -> default)
   const workflowSchedule = useMemo((): DeviceWeekSchedule | undefined => {
     if (!selectedDevice || !deviceWeekContext) return undefined;
-    if (deviceWeekContext.isDefault) return defaultSchedules.find(s => s.deviceId === selectedDevice.id);
-    return resolveWeekSchedules(
-      deviceWeekContext.weekStart as string,
-      weekSchedules, defaultSchedules, recurringSchedules, [selectedDevice.id],
-    )[0];
-  }, [selectedDevice, deviceWeekContext, defaultSchedules, weekSchedules, recurringSchedules]);
+    const own = deviceWeekContext.isDefault
+      ? defaultSchedules.find(s => s.deviceId === selectedDevice.id)
+      : resolveWeekSchedules(
+          deviceWeekContext.weekStart as string,
+          weekSchedules, defaultSchedules, recurringSchedules, [selectedDevice.id],
+        )[0];
+    return own && fill(own, autoFillWeek(deviceWeekContext.weekStart));
+  }, [selectedDevice, deviceWeekContext, defaultSchedules, weekSchedules, recurringSchedules, fill]);
+
+  // The label page lays its stations over the label's own products itself, with changes not saved yet
+  const workflowAutoFill = useMemo(() => (selectedDevice && deviceWeekContext && autoFillData.ready ? {
+    entries: pageEntries(workflowSchedule),
+    choices: autoFillData.choices.filter(c => c.deviceId === selectedDevice.id),
+    week: autoFillWeek(deviceWeekContext.weekStart),
+    catalog,
+    follows: deviceWeekContext.isDefault || !workflowSchedule || weekSchedules.some(s => s.deviceId === selectedDevice.id && s.weekStart === deviceWeekContext.weekStart)
+      ? undefined : { repeatWeeks: workflowSchedule.isRecurring ? workflowSchedule.recurrenceWeeks : null },
+  } : undefined), [selectedDevice, deviceWeekContext, workflowSchedule, weekSchedules, autoFillData, catalog]);
 
   // Device opened for a week shows that week's resolved items
   const projectedWorkflowDevice = useMemo(() => {
     if (!selectedDevice) return null;
     if (!deviceWeekContext) return selectedDevice;
-    return projectScheduleOntoDevice(selectedDevice, workflowSchedule, menuItems);
+    return projectScheduleOntoDevice(selectedDevice, workflowSchedule?.stored ?? workflowSchedule, menuItems);
   }, [selectedDevice, deviceWeekContext, workflowSchedule, menuItems]);
 
   // Its stored day settings (Off / On per item and day); the Default Week's are each item's base
   const storedDayToggles = useMemo(
-    () => (deviceWeekContext && projectedWorkflowDevice ? scheduleDayToggles(projectedWorkflowDevice, workflowSchedule) : undefined),
+    () => (deviceWeekContext && projectedWorkflowDevice ? scheduleDayToggles(projectedWorkflowDevice, workflowSchedule?.stored ?? workflowSchedule) : undefined),
     [deviceWeekContext, projectedWorkflowDevice, workflowSchedule],
   );
 
@@ -802,6 +843,17 @@ function App() {
     });
   }, [deviceWeekContext, menuItems, projectedWorkflowDevice, queueChange, prepareWeek]);
 
+  // A page's stations as the label's working copy has them, each above the product it sits above there
+  const saveStations = useCallback(async (target: { isDefault: boolean; weekStart: string | null }, deviceId: string, pageId: string) => {
+    const draft = getDraft(`${deviceId}|${draftContext}`);
+    const page = draft?.device.pages.find(p => p.id === pageId);
+    if (!draft?.autoFill || !page) return;
+    const mrnOf = new Map(page.assignedItems.map(i => [i.id, i.mrn]));
+    await api.saveAutoFill(target, deviceId, page.daypart, draft.autoFill.entries
+      .filter(e => e.daypart === page.daypart)
+      .map(e => ({ ...e, before: mrnOf.get(page.itemOrder[e.place]) })));
+  }, [draftContext]);
+
   const queueReorder = useCallback((deviceId: string, pageId: string, itemOrder: number[]) => {
     const target = deviceWeekContext && { isDefault: deviceWeekContext.isDefault, weekStart: deviceWeekContext.weekStart };
     const daypart = projectedWorkflowDevice?.pages.find(p => p.id === pageId)?.daypart;
@@ -818,10 +870,32 @@ function App() {
             if (!daypart) return;
             await prepareWeek(target, deviceId);
             await api.reorderScheduleItems(target, deviceId, daypart, mrns);
+            await saveStations(target, deviceId, pageId);
           }
         : () => api.reorderPageItems(deviceId, pageId, itemOrder),
     });
-  }, [deviceWeekContext, projectedWorkflowDevice, menuItems, queueChange, prepareWeek]);
+  }, [deviceWeekContext, projectedWorkflowDevice, menuItems, queueChange, prepareWeek, saveStations]);
+
+  // Auto Fill: a page's stations, or the choices for one of them. Read from the label's working copy
+  // when applied, so changes that build on each other all save the latest.
+  const queueAutoFill = useCallback((deviceId: string, pageId: string, stationKey: string, stations: boolean, change: LocalChange) => {
+    const target = deviceWeekContext && { isDefault: deviceWeekContext.isDefault, weekStart: deviceWeekContext.weekStart };
+    const key = `${deviceId}|${draftContext}`;
+    queueChange(deviceId, {
+      ...change,
+      commit: async () => {
+        const draft = getDraft(key);
+        const daypart = draft?.device.pages.find(p => p.id === pageId)?.daypart;
+        if (!target || !draft?.autoFill || !daypart) return;
+        if (stations) {
+          await prepareWeek(target, deviceId);
+          await saveStations(target, deviceId, pageId);
+        }
+        if (draft.autoFill.cleared.includes(`${daypart}|${stationKey}`)) await api.clearPastChoices(deviceId, daypart, stationKey);
+        await api.savePastChoices(draft.autoFill.choices.filter(c => c.daypart === daypart && c.stationKey === stationKey));
+      },
+    });
+  }, [deviceWeekContext, draftContext, queueChange, prepareWeek, saveStations]);
 
   // An item's day settings on a page: written as its whole week when applied, from the
   // label's working copy at that moment
@@ -1689,7 +1763,7 @@ function App() {
                           selectedPlacements={selectedPlacementIds}
                           selectedWeekStart={isDefaultWeekSelected ? null : getWeekStartString(labelWeekOffset)}
                           weekSchedules={effectiveSchedules}
-                          defaultSchedules={scheduleOpen && !isDefaultWeekSelected ? defaultSchedules : undefined}
+                          defaultSchedules={scheduleOpen && !isDefaultWeekSelected ? defaultsThatWeek : undefined}
                           selectedDay={labelDay}
                           reviewedIds={reviewedLabelIds}
                           lastOpenedId={lastOpenedLabelId}
@@ -1819,6 +1893,8 @@ function App() {
             draftKey={`${selectedDevice.id}|${draftContext}`}
             onLocalChange={queueLocalChange}
             onItemDaysChange={queueItemDays}
+            autoFill={workflowAutoFill}
+            onAutoFillChange={queueAutoFill}
             storedToggles={storedDayToggles}
             onAddItems={queueAddItems}
             onSetItemVariant={queueSetVariant}

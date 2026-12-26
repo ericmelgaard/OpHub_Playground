@@ -3,6 +3,8 @@ import { Device, DeviceWeekSchedule, LabelSize, MenuItem } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Wifi, WifiOff } from 'lucide-react';
 import { ReviewedTag } from './ReviewedTag';
+import { ToChooseTag } from './AutoFillStation';
+import { toChooseCount } from '../lib/autoFill';
 import { filterLabels } from '../lib/labelFilter';
 import { SyncStatus, PendingPill } from './SyncStatus';
 import { getDeviceGaps, ShownOnDay, SlotGap, WEEK_DAYS } from '../lib/scheduleCoverage';
@@ -133,6 +135,7 @@ export function SmartLabelGrid({
               gaps={showGaps && scheduleByDevice ? getDeviceGaps(device, schedule, openDays, shownOnDay) : undefined}
               openDayCount={openDays.length}
               reviewed={reviewedIds?.has(device.id) ?? false}
+              toChoose={toChooseCount(schedule, selectedDay)}
               lastOpened={device.id === lastOpenedId}
             />
           );
@@ -154,10 +157,11 @@ interface LabelCardProps {
   // How many days the site is open, so a gap on all of them reads "every day"
   openDayCount?: number;
   reviewed: boolean;
+  toChoose: number;
   lastOpened: boolean;
 }
 
-function LabelCard({ device, daypart, onOpen, highlight, summaries, day, showLive, gaps, openDayCount = WEEK_DAYS.length, reviewed, lastOpened }: LabelCardProps) {
+function LabelCard({ device, daypart, onOpen, highlight, summaries, day, showLive, gaps, openDayCount = WEEK_DAYS.length, reviewed, toChoose, lastOpened }: LabelCardProps) {
   const battery = batteryOf(device);
   const BatteryIcon = battery.icon;
   // A card tap opens the picked daypart; with none, the one on now (today), else the first page
@@ -218,6 +222,7 @@ function LabelCard({ device, daypart, onOpen, highlight, summaries, day, showLiv
       <div className="px-3 py-2 space-y-1.5 border-t border-gray-100 dark:border-gray-700">
         <div className="flex items-center gap-2">
           <p className="flex-1 min-w-0 text-xs text-gray-500 dark:text-gray-400 truncate">{device.location}</p>
+          <ToChooseTag count={toChoose} />
           {reviewed && <ReviewedTag />}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

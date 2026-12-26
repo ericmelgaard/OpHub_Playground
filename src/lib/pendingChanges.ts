@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { Device, Substitution } from '../types';
 import type { LabelDayOverrides } from './labelDisplay';
+import type { AutoFillDraft } from './autoFill';
 import { recordLabelChange, sendNow } from './labelSync';
 
 // Edits on a label page wait here as pending changes until they're applied or
@@ -40,6 +41,8 @@ export interface LabelLocalState {
 
 export interface LabelDraft extends LabelLocalState {
   device: Device;
+  // Auto Fill's stations on the label and the choices not saved yet
+  autoFill?: AutoFillDraft;
 }
 
 export type PendingSheet =
