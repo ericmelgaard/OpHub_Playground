@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { Device, Substitution } from '../types';
+import { Device } from '../types';
+import type { SubstitutionEdit } from './substitutions';
 import type { LabelDayOverrides } from './labelDisplay';
 import type { AutoFillDraft } from './autoFill';
 import { recordLabelChange, sendNow } from './labelSync';
@@ -28,6 +29,8 @@ export interface PendingChange {
   // 'toggle' cancels both (an add then a remove of the same item)
   mergeKey?: string;
   mode?: MergeMode;
+  // A substitution, so the label shows it before it's saved
+  substitution?: SubstitutionEdit;
   commit: () => Promise<void>;
 }
 
@@ -41,12 +44,11 @@ export interface LocalChange {
   day?: number;
 }
 
-// Page-only edits (display toggles, substitutions) aren't stored by the
-// prototype's API, so they're kept here after applying too.
+// Page-only edits (display toggles) aren't stored by the prototype's API, so they're kept here
+// after applying too.
 export interface LabelLocalState {
   // Per-day On / Off for the week being edited
   toggles: LabelDayOverrides;
-  substitutions: Substitution[];
 }
 
 export interface LabelDraft extends LabelLocalState {
@@ -166,7 +168,7 @@ export async function applyPendingChanges(deviceIds?: string[]) {
   for (const key of new Set(appliedChanges.map(c => c.draftKey))) {
     const draft = drafts.get(key);
     if (draft && !batch.some(c => c.draftKey === key && !done.has(c.id))) {
-      applied.set(key, { toggles: draft.toggles, substitutions: draft.substitutions });
+      applied.set(key, { toggles: draft.toggles });
     }
   }
 

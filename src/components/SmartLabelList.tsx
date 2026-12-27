@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { SubstituteOf } from '../lib/substitutions';
 import { Device, LabelSize, DeviceWeekSchedule, MenuItem } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Wifi, WifiOff, ChevronRight, Calendar, Tag } from 'lucide-react';
@@ -39,6 +40,7 @@ interface SmartLabelListProps {
   lastOpenedId?: string | null;
   // The product behind a scheduled item (by MRN), for the name the label shows
   productOf?: (mrn: string) => MenuItem | undefined;
+  substituteOf?: SubstituteOf;
 }
 
 const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -71,6 +73,7 @@ export function SmartLabelList({
   lastOpenedId,
   shownOnDay,
   productOf,
+  substituteOf,
 }: SmartLabelListProps) {
   const filteredDevices = useMemo(
     () => filterLabels(devices, searchValue, selectedPlacements),
@@ -145,6 +148,7 @@ export function SmartLabelList({
           lastOpened={device.id === lastOpenedId}
           shownOnDay={shownOnDay}
           productOf={productOf}
+          substituteOf={substituteOf}
         />
       ))}
     </div>
@@ -164,6 +168,7 @@ interface LabelRowProps {
   lastOpened: boolean;
   shownOnDay?: ShownOnDay;
   productOf?: (mrn: string) => MenuItem | undefined;
+  substituteOf?: SubstituteOf;
 }
 
 // closed: no items on a day the site is closed (Site settings → Business days); not a warning
@@ -179,7 +184,7 @@ function mrnsFor(schedule: DeviceWeekSchedule | undefined, daypart: string, dow:
     .join(',');
 }
 
-function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compareToDefault, selectedWeekStart, selectedDay, reviewed, lastOpened, shownOnDay, productOf }: LabelRowProps) {
+function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compareToDefault, selectedWeekStart, selectedDay, reviewed, lastOpened, shownOnDay, productOf, substituteOf }: LabelRowProps) {
   const battery = batteryOf(device);
   const BattIcon = battery.icon;
   const dpColor = daypartColor(daypart).solid;
@@ -187,8 +192,8 @@ function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compare
   // What the page shows on the picked day (or every day), from the week's schedule
   const day = selectedDay ?? new Date().getDay();
   const summary = useMemo(
-    () => summarizePages(device, schedule, day, openDays, shownOnDay, productOf).find(s => s.page.daypart === daypart),
-    [device, schedule, day, openDays, shownOnDay, productOf, daypart],
+    () => summarizePages(device, schedule, day, openDays, shownOnDay, productOf, substituteOf).find(s => s.page.daypart === daypart),
+    [device, schedule, day, openDays, shownOnDay, productOf, substituteOf, daypart],
   );
   const items = summary?.items ?? [];
   const toChoose = toChooseCount(schedule, day, daypart);
