@@ -47,8 +47,12 @@ people filter, then pick from a few.
   A source product is archiving soon for 7 days from the day its last menu ended while it isn't in use
   (Core Menu, repeating weeks, or a label from today on), then archived, then deleted after 30 days, or
   366 with edits. The same tag is on its card, and its day on its sheet. **Sample data:** the menu's end
-  isn't stored, so `applyDemoRetention()` picks six products (fewer show: any in use are left out), and the choices last until a refresh. Not
-  built: the Archived list and Restore, and custom products waiting for approval.
+  isn't stored, so `applyDemoRetention()` picks six products (fewer show: any in use are left out) and three already archived, and the choices last until a
+  refresh. Approving custom products is Studio's, so it isn't here.
+- **Archived** (filter `menu_status` `archived`, `ArchivedList.tsx`; approved 2026-12-27): the first to be deleted first, with the
+  day it's deleted, the day it was archived and by whom, and **Restore** for one or several. Restore gives it 7 new days, like Keep
+  longer, and doesn't put it back on labels. Reached from the summary, Archiving soon, and a search ("1 archived product
+  matches · Show archived"), which never lists them itself. The button only shows when there are some.
 - **"On labels, not on the menu" is per day:** a label uses it on a day the source doesn't serve it
   that day (`onLabelsNotServed()`); with the Day filter set, only those days count.
 - Searching or filtering shows the list; clearing everything returns to the summary, not the list.

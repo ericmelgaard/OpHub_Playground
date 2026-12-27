@@ -372,7 +372,7 @@ export function FilterSidebar({
                   } else if (filter.type === 'menu_item_mrn') {
                     label = `ID: ${filter.selectedValues[0]}`;
                   } else if (filter.type === 'menu_status') {
-                    label = 'Archiving soon';
+                    label = filter.selectedValues[0] === 'archived' ? 'Archived' : 'Archiving soon';
                   } else if (filter.type === 'refresh') {
                     label = filter.selectedValues
                       .map(v => REFRESH_OPTIONS.find(o => o.value === v)?.label ?? v)

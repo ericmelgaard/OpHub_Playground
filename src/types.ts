@@ -142,6 +142,9 @@ export interface MenuItem {
   // it's archived (src/lib/retention.ts)
   menuEnded?: string;
   archiveOn?: string;
+  // The day it was archived, and by whom; without a name it happened by itself
+  archivedAt?: string;
+  archivedBy?: string;
   activeMealPeriods?: string[];
   availabilityData?: {
     dayOfWeek: number;

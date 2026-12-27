@@ -129,7 +129,7 @@ function App() {
       withAutoFill(s, autoFillWeek(s.isRecurring ? null : s.weekStart), { data: savedAutoFill, catalog: loadedCatalog })));
   }, [schedulesInUse, savedAutoFill, loadedItems]);
   const retentionChoices = useRetentionChoices();
-  const menuItems = useMemo(() => withRetention(loadedItems, retentionChoices, inUse), [loadedItems, retentionChoices, inUse]);
+  const { active: menuItems, archived: archivedItems } = useMemo(() => withRetention(loadedItems, retentionChoices, inUse), [loadedItems, retentionChoices, inUse]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -1888,7 +1888,8 @@ function App() {
                     menuItems={productWeekItems}
                     filteredCount={filteredItemCount}
                     // Reviewing products no longer on the menu reaches past the week
-                    totalCount={activeFilters.some(f => f.type === 'menu_status') ? menuItems.length : productWeekItems.length}
+                    totalCount={activeFilters.some(f => f.type === 'menu_status' && f.selectedValues[0] === 'archived') ? archivedItems.length
+                      : activeFilters.some(f => f.type === 'menu_status') ? menuItems.length : productWeekItems.length}
                     labelDaysByMrn={productLabelDays}
                     usageWeekLabel={formatWeekRange(getWeekStartString(selectedCycleWeek))}
                     weekOffset={selectedCycleWeek}
@@ -2021,6 +2022,7 @@ function App() {
                         loading={loading}
                         error={error}
                         menuItems={menuItems}
+                        archivedItems={archivedItems}
                         weekItems={productWeekItems}
                         weekLabel={formatWeekRange(getWeekStartString(selectedCycleWeek))}
                         onFiltersChange={handleFiltersChange}

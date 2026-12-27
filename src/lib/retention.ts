@@ -7,14 +7,14 @@ import { addDays, dayIndexInWeek, getWeekStartString, localDate } from './weekSc
 // Archiving (menu platform spec §10.5, D67, D161–D167). A source product whose last menu ended, and
 // that isn't in use, is Archiving soon for 7 days, then archived, then deleted 30 days later (366 if it
 // has edits). Using it or a new menu stops that; Keep longer starts the 7 days again. Custom products
-// waiting for approval follow the same 7 days; approval isn't built here yet.
+// waiting for approval follow the same 7 days; approval is Studio's, so it isn't shown here.
 //
 // The menu's end isn't in the stored data, so the products are samples (applyDemoRetention) and what's
-// done here (Keep longer, Archive now) lasts until a refresh of the page.
+// done here (Keep longer, Archive now, Restore) lasts until a refresh of the page.
 export { ARCHIVE_DAYS, PURGE_DAYS, shortDay };
 export const PURGE_DAYS_EDITED = 366;
 
-type Choice = { kept: string } | 'archived';
+type Choice = { kept: string } | { archived: string };
 let choices: ReadonlyMap<string, Choice> = new Map();
 const listeners = new Set<() => void>();
 function choose(items: MenuItem[], choice: Choice) {
@@ -38,8 +38,14 @@ export function keepLonger(items: MenuItem[]) {
 }
 
 export function archiveNow(items: MenuItem[]) {
-  choose(items, 'archived');
+  choose(items, { archived: today() });
   showSaveNotice(`Archived ${named(items)}`);
+}
+
+// Back with 7 new days, as if it was kept today
+export function restoreProducts(items: MenuItem[]) {
+  choose(items, { kept: today() });
+  showSaveNotice(`Restored ${named(items)}. Archives ${shortDay(keptUntil())} unless ${items.length === 1 ? "it's" : "they're"} used`);
 }
 
 // Changed here: its own values, what labels show, or a station's values. Archived ones are kept longer
@@ -63,13 +69,27 @@ export function productsInUse(schedules: DeviceWeekSchedule[]): Set<string> {
   return used;
 }
 
-// The products as the site has them: archived ones are left out, and ones archiving soon carry their
-// day (archiveOn). inUse: null until it's known; nothing is marked before that.
-export function withRetention(items: MenuItem[], made: ReadonlyMap<string, Choice>, inUse: Set<string> | null): MenuItem[] {
-  return items.flatMap(item => {
+// The products as the site has them, and the archived ones apart. Ones archiving soon carry their day
+// (archiveOn), archived ones the day and who did it. inUse: null until it's known; nothing goes before that.
+export function withRetention(items: MenuItem[], made: ReadonlyMap<string, Choice>, inUse: Set<string> | null) {
+  const active: MenuItem[] = [];
+  const archived: MenuItem[] = [];
+  for (const item of items) {
     const choice = made.get(item.mrn);
-    if (choice === 'archived') return [];
-    if (!item.menuEnded || !inUse || inUse.has(item.mrn)) return [item];
-    return [{ ...item, archiveOn: addDays(choice ? choice.kept : item.menuEnded, ARCHIVE_DAYS) }];
-  });
+    if (choice && 'archived' in choice) {
+      archived.push({ ...item, archivedAt: choice.archived, archivedBy: 'you' });
+      continue;
+    }
+    if (!item.menuEnded || !inUse || inUse.has(item.mrn)) {
+      active.push(item);
+      continue;
+    }
+    const archiveOn = addDays(choice ? choice.kept : item.menuEnded, ARCHIVE_DAYS);
+    if (archiveOn <= today()) archived.push({ ...item, archivedAt: archiveOn });
+    else active.push({ ...item, archiveOn });
+  }
+  return { active, archived };
 }
+
+export const deletesOn = (item: MenuItem) =>
+  addDays(item.archivedAt!, hasEdits(item) ? PURGE_DAYS_EDITED : PURGE_DAYS);
