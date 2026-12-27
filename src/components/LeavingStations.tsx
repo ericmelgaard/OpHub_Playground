@@ -10,7 +10,7 @@ import {
 import { inStations, stationOptions } from '../lib/stations';
 import { itemDayparts } from '../lib/productValues';
 import { PinLock } from './Tablet';
-import { withPin } from '../lib/tablet';
+import { useTablet, withPin } from '../lib/tablet';
 
 // Stations on Auto Fill that are leaving the menu, above the products in Archiving soon
 export function LeavingStations({ stations, menuItems, onKeep, onRemove, onName }: {
@@ -23,6 +23,7 @@ export function LeavingStations({ stations, menuItems, onKeep, onRemove, onName 
 }) {
   const [naming, setNaming] = useState<LeavingStation | null>(null);
   const [removing, setRemoving] = useState<LeavingStation | null>(null);
+  const { can } = useTablet();
   if (stations.length === 0) return null;
   return (
     <section aria-label="Stations on Auto Fill" className="space-y-2">
@@ -42,7 +43,7 @@ export function LeavingStations({ stations, menuItems, onKeep, onRemove, onName 
                 {s.state === 'leaving' && '. It works as usual until then.'}
               </p>
             </div>
-            {s.state !== 'leaving' && (
+            {s.state !== 'leaving' && can.stations && (
               <div className="flex flex-wrap items-center gap-2 ml-auto">
                 {s.state === 'removed' ? (
                   <Button variant="outline" onClick={withPin(() => onKeep(s))} className="gap-2"><RotateCcw className="h-4 w-4" /> Restore <PinLock /></Button>

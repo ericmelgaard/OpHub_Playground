@@ -305,6 +305,8 @@ Reference: `src/lib/tablet.ts`, `src/components/Tablet.tsx`. Sample data, no rea
   give is left out, not shown disabled; a PIN or a login brings it. On the label page, Every day, the Core
   Menu, the order and removing count as `weeks`; adding or turning off for one day as `days`.
 - An action that needs the PIN: run it through `withPin(fn)` and show `<PinLock />` on its button.
+  Auto Fill's setup, images, stations that left and the all-labels week actions also check `can.autoFill`,
+  `can.image`, `can.stations` and `can.allLabels`: a person's seat in Operator Hub can leave each out.
   One that needs a login is left out until then (`tablet.needsLogin`), not shown disabled.
 - A queued label change that needed the PIN is marked `pin`, so Save asks again after a lock.
 - Full-screen pages start at `top-app` (`--app-top`), never `top-16`: the header bar can be hidden.

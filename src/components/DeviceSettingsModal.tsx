@@ -884,8 +884,8 @@ export function DeviceSettingsModal({
                                 image={pageImages.get(cover)}
                                 when={dayNum === null ? 'every day' : `on ${DAY_ABBR[dayNum]}`}
                                 behind={resolvedItems.length}
-                                onReplace={pageImages.size && canEdit ? withPin(() => imageInput.current?.click()) : undefined}
-                                onRemove={canEdit ? withPin(() => pageImages.set(currentPage.id, selectedDay, null)) : undefined}
+                                onReplace={pageImages.size && canEdit && can.image ? withPin(() => imageInput.current?.click()) : undefined}
+                                onRemove={canEdit && can.image ? withPin(() => pageImages.set(currentPage.id, selectedDay, null)) : undefined}
                               />
                             )}
                             <div className={`space-y-2 ${cover ? 'opacity-60' : ''}`}>
@@ -1124,7 +1124,7 @@ export function DeviceSettingsModal({
 
                       <PageActionBar
                         onQuickAdd={() => setShowQuickAdd(true)}
-                        onAddImage={canEdit && pageImages?.size && !cover ? () => imageInput.current?.click() : undefined}
+                        onAddImage={canEdit && can.image && pageImages?.size && !cover ? () => imageInput.current?.click() : undefined}
                         onClearPage={can.weeks ? () => setConfirmClearPage(true) : undefined}
                         hasItems={currentPage.assignedItems.length > 0 || pageStations.length > 0}
                         canQuickAdd={!!onCreateMenuItem && canEdit}
@@ -1185,7 +1185,7 @@ export function DeviceSettingsModal({
                         <Button type="button" variant="ghost" onClick={onUndoAdd} className="h-10 px-3 gap-1.5"><Undo2 className="h-4 w-4" /> Undo</Button>
                       </div>
                     )}
-                    {canAddStation && (
+                    {canAddStation && can.autoFill && (
                       <div className="mt-2">
                         <Button data-guide="add-all" type="button" variant="open" onClick={withPin(addStation)} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
                           <Sparkles className="h-4 w-4" /> Auto Fill this station <PinLock />
@@ -1193,7 +1193,7 @@ export function DeviceSettingsModal({
                         <p id="auto-fill-scope" className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">{stationScope}</p>
                       </div>
                     )}
-                    {!autoFill && addable.length > 0 && (
+                    {!autoFill && can.autoFill && addable.length > 0 && (
                       <div className="mt-2">
                         <Button data-guide="add-all" type="button" variant="outline" onClick={withPin(addAll)} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
                           <Sparkles className="h-4 w-4" /> Auto Fill this station <PinLock />
