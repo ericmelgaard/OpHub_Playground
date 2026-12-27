@@ -1,3 +1,4 @@
+import { managersOnly } from './tablet';
 import { useMemo, useSyncExternalStore } from 'react';
 import { Device } from '../types';
 import type { SubstitutionEdit } from './substitutions';
@@ -104,7 +105,7 @@ export function addPendingChange(change: Omit<PendingChange, 'id'>) {
       return;
     }
   }
-  changes.push({ ...change, id: crypto.randomUUID() });
+  changes.push({ ...change, pin: change.pin || managersOnly(), id: crypto.randomUUID() });
   set({ changes });
 }
 

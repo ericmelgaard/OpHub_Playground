@@ -1,3 +1,4 @@
+import { AddsToLabels } from './Tablet';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   RefreshCw, Cloud, Database, Check, Loader2, Circle, X, PackagePlus, PencilLine,
@@ -379,7 +380,7 @@ function ReportView({ refresh, devices, onShowProduct, onPlaceOnLabel }: Omit<Sh
                 <ProductSummary item={item} badge={<span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[11px] font-semibold text-white">New</span>} />
                 <div className="flex gap-2 sm:flex-shrink-0">
                   <RowButton onClick={() => onShowProduct(item)} icon={Search}>Show</RowButton>
-                  <RowButton onClick={() => onPlaceOnLabel(item)} icon={Tag} primary>Place on label</RowButton>
+                  <AddsToLabels><RowButton onClick={() => onPlaceOnLabel(item)} icon={Tag} primary>Place on label</RowButton></AddsToLabels>
                 </div>
               </li>
             ))}

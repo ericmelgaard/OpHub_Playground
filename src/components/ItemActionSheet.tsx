@@ -11,9 +11,10 @@ interface ItemActionSheetProps {
   anchorRect: DOMRect | null;
   isOpen: boolean;
   onClose: () => void;
-  onSubstitute: () => void;
+  // Left out where this isn't allowed (a tablet's level)
+  onSubstitute?: () => void;
   onEndSubstitution: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   // Its place in the list as shown; null when it isn't in the list. The menu stays open while moving
   position?: { index: number; total: number } | null;
   onMove?: (toIndex: number) => void;
@@ -92,7 +93,7 @@ export function ItemActionSheet({
                 variant={station.needsChoice ? 'amber' : undefined}
               />
             )}
-            {isSubstituted ? (
+            {onSubstitute && (isSubstituted ? (
               <>
                 <ActionButton icon={<Undo2 className="h-4 w-4" />} label="End Substitution" onClick={onEndSubstitution} variant="amber" disabled={!canSubstitute} />
                 <ActionButton icon={<RefreshCw className="h-4 w-4" />} label="Re-substitute" onClick={onSubstitute} disabled={!canSubstitute} />
@@ -101,10 +102,12 @@ export function ItemActionSheet({
               <>
                 <ActionButton icon={<ArrowLeftRight className="h-4 w-4" />} label="Substitute" subtitle={substituteNote} onClick={onSubstitute} disabled={!canSubstitute} variant="primary" />
               </>
-            )}
+            ))}
             {position && onMove && <MoveButtons position={position} onMove={onMove} />}
-            <div className="h-px bg-gray-100 dark:bg-gray-700 my-1" />
-            <ActionButton icon={<Trash2 className="h-4 w-4" />} label="Remove from page" onClick={onRemove} variant="danger" />
+            {onRemove && <>
+              <div className="h-px bg-gray-100 dark:bg-gray-700 my-1" />
+              <ActionButton icon={<Trash2 className="h-4 w-4" />} label="Remove from page" onClick={onRemove} variant="danger" />
+            </>}
           </div>
         </div>
       </div>
@@ -145,7 +148,7 @@ export function ItemActionSheet({
               variant={station.needsChoice ? 'amber' : undefined}
             />
           )}
-          {isSubstituted ? (
+          {onSubstitute && (isSubstituted ? (
             <>
               <MobileAction icon={<Undo2 className="h-5 w-5" />} label="End Substitution" subtitle="Restore original item" onClick={onEndSubstitution} variant="amber" disabled={!canSubstitute} />
               <MobileAction icon={<RefreshCw className="h-5 w-5" />} label="Re-substitute" subtitle="Choose a different replacement" onClick={onSubstitute} disabled={!canSubstitute} />
@@ -159,10 +162,12 @@ export function ItemActionSheet({
               disabled={!canSubstitute}
               variant="primary"
             />
-          )}
+          ))}
           {position && onMove && <MoveButtons position={position} onMove={onMove} />}
-          <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2" />
-          <MobileAction icon={<Trash2 className="h-5 w-5" />} label="Remove from page" onClick={onRemove} variant="danger" />
+          {onRemove && <>
+            <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2" />
+            <MobileAction icon={<Trash2 className="h-5 w-5" />} label="Remove from page" onClick={onRemove} variant="danger" />
+          </>}
         </div>
       </div>
     </div>

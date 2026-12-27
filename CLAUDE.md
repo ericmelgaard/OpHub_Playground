@@ -301,6 +301,9 @@ Reference: `src/components/AddImage.tsx`, rules in `src/lib/pageImages.ts`.
 Reference: `src/lib/tablet.ts`, `src/components/Tablet.tsx`. Sample data, no real sign-in or security.
 - On from the side panel or with `?tablet=1`, in that browser only. Off, nothing changes.
 - **Everyday** (no header bar) → **PIN** → **manager login** (header bar and side panel back).
+- **Level** (Full, Limited, Free): what staff can do without a PIN, in `tablet.can`. What a level doesn't
+  give is left out, not shown disabled; a PIN or a login brings it. On the label page, Every day, the Core
+  Menu, the order and removing count as `weeks`; adding or turning off for one day as `days`.
 - An action that needs the PIN: run it through `withPin(fn)` and show `<PinLock />` on its button.
   One that needs a login is left out until then (`tablet.needsLogin`), not shown disabled.
 - A queued label change that needed the PIN is marked `pin`, so Save asks again after a lock.

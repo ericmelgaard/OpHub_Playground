@@ -159,7 +159,7 @@ export function PageImageCard({ image, when, behind, onReplace, onRemove }: {
   // How many products it covers
   behind: number;
   onReplace?: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
   return (
     <div className="mb-2 rounded-md border border-sky-300 dark:border-sky-500 bg-sky-50 dark:bg-sky-900/30 p-3">
@@ -174,7 +174,7 @@ export function PageImageCard({ image, when, behind, onReplace, onRemove }: {
       </div>
       <div className="flex gap-2 mt-2">
         {onReplace && <Button variant="outline" size="sm" onClick={onReplace} className="flex-1 text-xs">Replace</Button>}
-        <Button variant="outline" size="sm" onClick={onRemove} className="flex-1 text-xs gap-1.5 text-red-600 dark:text-red-400"><Trash2 className="h-3.5 w-3.5" />Remove image</Button>
+        {onRemove && <Button variant="outline" size="sm" onClick={onRemove} className="flex-1 text-xs gap-1.5 text-red-600 dark:text-red-400"><Trash2 className="h-3.5 w-3.5" />Remove image</Button>}
       </div>
       {behind > 0 && (
         <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">

@@ -1702,7 +1702,12 @@ function App() {
     setCreatingProduct(false);
     if (tabletStore) setSelectedStore(tabletStore);
   }, [tablet.needsLogin, tabletStore]);
-  const onTabletPage = selectedQuickAction === 'smart-labels' || selectedQuickAction === 'products';
+  const onTabletPage = selectedQuickAction === 'smart-labels' || (selectedQuickAction === 'products' && tablet.can.products);
+  useEffect(() => {
+    if (tablet.can.products) return;
+    setProductSheetItem(null);
+    setShowLabelPicker(false);
+  }, [tablet.can.products]);
   useEffect(() => {
     if (tablet.needsLogin && !onTabletPage) switchQuickAction('smart-labels');
   }, [tablet.needsLogin, onTabletPage, switchQuickAction]);
@@ -1827,7 +1832,8 @@ function App() {
         <div className="w-full mx-auto">
           <main className="pt-app">
             <TabletTop />
-            <QuickActionBar
+            {/* With Products off there's one page, so nothing to pick from */}
+            {tablet.can.products && <QuickActionBar
               selectedAction={selectedQuickAction}
               onActionSelect={handleQuickActionSelect}
               devices={devices}
@@ -1837,7 +1843,7 @@ function App() {
               actionConfigs={tablet.needsLogin
                 ? quickActionConfigs.filter(c => c.id === 'smart-labels' || c.id === 'products').map(c => ({ ...c, visible: true }))
                 : quickActionConfigs}
-            />
+            />}
 
             <div className="mx-auto px-4 sm:px-6 lg:px-8 py-6">
               <div className="flex items-center justify-between mb-6">
@@ -2142,7 +2148,7 @@ function App() {
             weekStart={deviceWeekContext?.weekStart ?? null}
             // A recurring week is edited in its first week; editing a later one gives that week its own schedule
             repeatsEvery={deviceId => contextWeekSchedules.find(s => s.deviceId === deviceId && s.isRecurring)?.recurrenceWeeks ?? null}
-            onResetWeek={openLabelOwnWeek && deviceWeekContext!.weekStart! >= getWeekStartString(0) ? askResetLabel : undefined}
+            onResetWeek={tablet.can.weeks && openLabelOwnWeek && deviceWeekContext!.weekStart! >= getWeekStartString(0) ? askResetLabel : undefined}
             weekContextLabel={deviceWeekContext?.label}
             weekContextNote={weekContextNote}
             initialDay={labelDay}
@@ -2257,7 +2263,7 @@ function App() {
           lastOpenedId={lastPickedLabelId}
           shownOnDay={shownOnDay}
           onViewModeChange={setLabelViewMode}
-          onSaveToLabels={handleSaveToLabels}
+          onSaveToLabels={labelDay === 'every-day' && !tablet.can.weeks ? undefined : handleSaveToLabels}
         />
 
         <GuideSpotlight />

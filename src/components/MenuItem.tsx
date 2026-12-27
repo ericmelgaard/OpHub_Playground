@@ -1,3 +1,4 @@
+import { AddsToLabels } from './Tablet';
 import React, { useState, useMemo } from 'react';
 import { MapPin, MoreVertical, Plus, ChevronRight, Calendar, Eye, Link2, Layers } from 'lucide-react';
 import { MenuItem as MenuItemType, Device } from '../types';
@@ -181,17 +182,17 @@ export function MenuItem({
             View product
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={() => handleOptionClick('assign')}>
+        <AddsToLabels><DropdownMenuItem onSelect={() => handleOptionClick('assign')}>
           <Plus />
           Add to label
-        </DropdownMenuItem>
+        </DropdownMenuItem></AddsToLabels>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 
   // Quick add to a label
   const renderAddButton = () => (
-    <Button
+    <AddsToLabels><Button
       variant="outline"
       size="sm"
       onClick={handleAssignClick}
@@ -200,7 +201,7 @@ export function MenuItem({
       className="h-9 w-9 p-0 text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/30"
     >
       <Plus className="h-4 w-4" />
-    </Button>
+    </Button></AddsToLabels>
   );
 
   if (viewMode === 'list') {

@@ -117,6 +117,9 @@ export function LabelPickerSheet({
   const dayText = day === 'every-day' ? 'Every day' : DAY_NAMES[day];
   const weekText = weekLabel === 'This Week' ? 'this week' : weekLabel === 'Next Week' ? 'next week' : weekLabel;
   const leaveSelecting = () => { setSelecting(false); setSelected(new Set()); setConfirming(false); setSaveError(null); setResult(null); setSavedWith(null); };
+  // On a tablet, Every day can be a manager's only
+  const canSeveral = !!onSaveToLabels;
+  useEffect(() => { if (!canSeveral) leaveSelecting(); }, [canSeveral]);
   const saveBatch = async () => {
     if (!onSaveToLabels || chosen.length === 0) return;
     setSaving(true);

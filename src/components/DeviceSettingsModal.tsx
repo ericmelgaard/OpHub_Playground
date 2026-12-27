@@ -23,7 +23,7 @@ import { ItemActionSheet } from './ItemActionSheet';
 import { SubstitutionFlow } from './SubstitutionFlow';
 import { PageActionBar } from './PageActionBar';
 import { PinLock } from './Tablet';
-import { withPin } from '../lib/tablet';
+import { useTablet, withPin } from '../lib/tablet';
 import { AddImage, IMAGE_TYPES, PageImageCard } from './AddImage';
 import { imageDays, imageOn, type PageImages } from '../lib/pageImages';
 import type { DisplayToggle } from './DayToggle';
@@ -167,6 +167,12 @@ export function DeviceSettingsModal({
     setSelectedDayState(day);
     onSelectedDayChange?.(day);
   }, [onSelectedDayChange]);
+  // What a tablet's level lets staff change here; everything anywhere else. In Every day and in the Core
+  // Menu each change reaches the whole week, and so do the order and removing on any day.
+  const { can } = useTablet();
+  const wholeWeek = selectedDay === 'every-day' || weekStart === null;
+  const canEdit = wholeWeek ? can.weeks : can.days;
+  const canSwitch = wholeWeek ? can.weeks : can.toggle;
   const [searchValue, setSearchValue] = useState(initialItemSearch);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   // A picture picked from the device, being made to fit
@@ -259,6 +265,7 @@ export function DeviceSettingsModal({
   };
 
   const handleItemTap = (resolved: ResolvedItem, e: React.MouseEvent) => {
+    if (!can.weeks && !can.substitute) return;
     const rect = e.currentTarget.getBoundingClientRect();
     setActionSheetState({ isOpen: true, resolvedItem: resolved, anchorRect: rect });
   };
@@ -301,7 +308,7 @@ export function DeviceSettingsModal({
     if (item && currentPage && autoFill?.stationOf(currentPage.id, item.id)) return null;
     // A custom product: only when another of its sections is offered in this daypart
     const choices = item && currentPage && item.servedAt ? variantsIn(item, placedVariantOf(item)?.daypart ?? currentPage.daypart).length : item?.variants?.length ?? 0;
-    return item && currentPage && onSetItemVariant && choices > 1
+    return item && currentPage && onSetItemVariant && can.weeks && choices > 1
       ? variantStatus(item, currentPage.daypart)
       : null;
   };
@@ -682,6 +689,7 @@ export function DeviceSettingsModal({
         key={`station-${s.key}`}
         station={s}
         view={autoFill!}
+        canEdit={canEdit}
         open={stationList?.id === id ? stationList.list : null}
         setOpen={list => setStationList(list && { id, list })}
       />
@@ -766,10 +774,16 @@ export function DeviceSettingsModal({
           highlightItemId={actionSheetState.isOpen ? actionSheetState.resolvedItem?.originalItemId : null}
           onItemTap={handleItemTap}
         />
-        <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
+        <div className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
+        {wholeWeek && !can.weeks && can.toggle && (
+          <p role="status" className="mx-4 sm:mx-6 mt-4 flex-shrink-0 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
+            {weekStart === null ? 'Changing the Core Menu needs a manager on this tablet.' : 'Changing every day at once needs a manager on this tablet. Pick a day to change just that one.'}
+          </p>
+        )}
+        <div className="flex-1 min-h-0">
         {currentPage ? (
           <DragDropContext onDragEnd={handleDragEnd}>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-full p-4 sm:px-6">
+            <div className={`grid grid-cols-1 ${canEdit ? 'lg:grid-cols-2' : ''} gap-4 h-full p-4 sm:px-6`}>
               {/* Left: Assigned items */}
               <div className="flex flex-col min-h-0">
                 <div className={`px-4 py-3 rounded-t-lg border-b dark:border-gray-700 ${getDaypartBg(currentPage.daypart)} flex-shrink-0`}>
@@ -799,7 +813,7 @@ export function DeviceSettingsModal({
                   {dayClosed && (
                     <div className="mt-2 flex items-center gap-2 text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-md">
                       <CalendarOff className="h-4 w-4 flex-shrink-0" />
-                      <span className="text-xs">Closed {DAY_ABBR[selectedDay as number]} (Site settings). Nothing needs to show, but you can still add items.</span>
+                      <span className="text-xs">Closed {DAY_ABBR[selectedDay as number]} (Site settings). Nothing needs to show{canEdit ? ', but you can still add items' : ''}.</span>
                     </div>
                   )}
                   {dayNum === null && !cover && coverDays.length > 0 && (
@@ -836,7 +850,7 @@ export function DeviceSettingsModal({
                       inactiveAssignedItems.push(item);
                     }
                   }
-                  const canToggle = !!onToggleItemDisplay && !dayOverridesLocked;
+                  const canToggle = !!onToggleItemDisplay && !dayOverridesLocked && canSwitch;
                   const setDay = (itemId: number, state: DisplayToggle) => {
                     if (state === 'off' && isFilteringByDay && !autoFill?.stationOf(currentPage.id, itemId)) {
                       setJustTurnedOff(prev => new Set(prev).add(`${currentPage.id}|${itemId}`));
@@ -870,8 +884,8 @@ export function DeviceSettingsModal({
                                 image={pageImages.get(cover)}
                                 when={dayNum === null ? 'every day' : `on ${DAY_ABBR[dayNum]}`}
                                 behind={resolvedItems.length}
-                                onReplace={pageImages.size ? withPin(() => imageInput.current?.click()) : undefined}
-                                onRemove={withPin(() => pageImages.set(currentPage.id, selectedDay, null))}
+                                onReplace={pageImages.size && canEdit ? withPin(() => imageInput.current?.click()) : undefined}
+                                onRemove={canEdit ? withPin(() => pageImages.set(currentPage.id, selectedDay, null)) : undefined}
                               />
                             )}
                             <div className={`space-y-2 ${cover ? 'opacity-60' : ''}`}>
@@ -900,7 +914,7 @@ export function DeviceSettingsModal({
                                 return (
                                   <React.Fragment key={`slot-${originalId}`}>
                                   {heads && stationCard(station)}
-                                  <Draggable draggableId={`${originalId}`} index={index}>
+                                  <Draggable draggableId={`${originalId}`} index={index} isDragDisabled={!can.weeks}>
                                     {(prov, snap) => (
                                       <div
                                         ref={prov.innerRef}
@@ -915,7 +929,7 @@ export function DeviceSettingsModal({
                                             snap.isDragging ? 'ring-2 ring-amber-500 shadow-xl' : ''
                                           }`}>
                                             <div className="flex items-center gap-2 min-w-0 flex-1">
-                                              <div {...prov.dragHandleProps} className="touch-none p-1 rounded transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/30 flex-shrink-0 cursor-grab active:cursor-grabbing">
+                                              <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/30 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-amber-400 dark:text-amber-500 cursor-move" />
                                               </div>
                                               <div className="min-w-0 flex-1">
@@ -933,7 +947,7 @@ export function DeviceSettingsModal({
                                                 <p className="text-xs text-amber-700 dark:text-amber-400">Replaces {resolved.originalItem && labelName(resolved.originalItem)} · {shortDate(resolved.substitution!.date)} only</p>
                                               </div>
                                             </div>
-                                            {onToggleItemDisplay && (
+                                            {onToggleItemDisplay && canSwitch && (
                                               <ThreeStageToggle
                                                 state={toggleState}
                                                 allowAuto={linked}
@@ -953,7 +967,7 @@ export function DeviceSettingsModal({
                                             : ''
                                           } ${station ? 'border-l-4 border-l-teal-400 dark:border-l-teal-600' : ''}`}>
                                             <div className="flex items-center gap-2 min-w-0 flex-1">
-                                              <div {...prov.dragHandleProps} className="touch-none p-1 rounded transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 flex-shrink-0 cursor-grab active:cursor-grabbing">
+                                              <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-gray-400 dark:text-gray-500 cursor-move" />
                                               </div>
                                               <div className="min-w-0 flex-1">
@@ -981,7 +995,7 @@ export function DeviceSettingsModal({
                                                 </div>
                                                 {(() => {
                                                   const vs = variantStatus(baseItem, currentPage.daypart);
-                                                  if (vs.action && onSetItemVariant) {
+                                                  if (vs.action && onSetItemVariant && can.weeks) {
                                                     return (
                                                       <button
                                                         type="button"
@@ -1015,7 +1029,7 @@ export function DeviceSettingsModal({
                                                 </div>
                                               </div>
                                             </div>
-                                            {onToggleItemDisplay && (!station || station.usePast) && (
+                                            {onToggleItemDisplay && canSwitch && (!station || station.usePast) && (
                                               <ThreeStageToggle
                                                 // From its station: on the label, or left off
                                                 state={station ? 'on' : toggleState}
@@ -1040,7 +1054,7 @@ export function DeviceSettingsModal({
                             {currentPage.assignedItems.length === 0 && pageStations.length === 0 && !cover && (
                               <div className="flex flex-col items-center justify-center h-[200px] border-2 border-dashed dark:border-gray-700 rounded-lg gap-1">
                                 <p className="text-sm text-gray-500 dark:text-gray-400">No items assigned yet</p>
-                                <p className="text-xs text-gray-400">Drag items from the right panel</p>
+                                {canEdit && <p className="text-xs text-gray-400">Drag items from the right panel</p>}
                               </div>
                             )}
                             {activeOrderIds.length === 0 && currentPage.assignedItems.length > 0 && inactiveAssignedItems.length > 0 && !dayClosed && (
@@ -1091,7 +1105,7 @@ export function DeviceSettingsModal({
                                       On {DAY_ABBR[selectedDay as number]}
                                     </Button>
                                   )}
-                                  <button
+                                  {can.weeks && <button
                                     onClick={() => {
                                       if (onInlineRemoveItems) onInlineRemoveItems(device, [item.id], currentPage.id);
                                       else removeItemFromDevice(item.id, device.id, currentPage.id);
@@ -1100,7 +1114,7 @@ export function DeviceSettingsModal({
                                     title="Remove from page"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
+                                  </button>}
                                 </div>
                               ))}
                             </div>
@@ -1110,10 +1124,10 @@ export function DeviceSettingsModal({
 
                       <PageActionBar
                         onQuickAdd={() => setShowQuickAdd(true)}
-                        onAddImage={pageImages?.size && !cover ? () => imageInput.current?.click() : undefined}
-                        onClearPage={() => setConfirmClearPage(true)}
+                        onAddImage={canEdit && pageImages?.size && !cover ? () => imageInput.current?.click() : undefined}
+                        onClearPage={can.weeks ? () => setConfirmClearPage(true) : undefined}
                         hasItems={currentPage.assignedItems.length > 0 || pageStations.length > 0}
-                        canQuickAdd={!!onCreateMenuItem}
+                        canQuickAdd={!!onCreateMenuItem && canEdit}
                       />
                     </div>
                   );
@@ -1121,7 +1135,7 @@ export function DeviceSettingsModal({
               </div>
 
               {/* Right: Available items */}
-              <div className="flex flex-col min-h-0">
+              {canEdit && <div className="flex flex-col min-h-0">
                 <div className="flex flex-col bg-gray-50 dark:bg-gray-900/30 rounded-lg border border-gray-200 dark:border-gray-700 h-full overflow-hidden">
                   {/* Header with search + quick add */}
                   <div className="px-3 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 rounded-t-lg flex-shrink-0">
@@ -1341,7 +1355,7 @@ export function DeviceSettingsModal({
                   )}
 
                   {/* Trash zone */}
-                  <Droppable droppableId="trash-zone">
+                  {can.weeks && <Droppable droppableId="trash-zone">
                     {(prov, snap) => (
                       <div
                         ref={prov.innerRef}
@@ -1357,9 +1371,9 @@ export function DeviceSettingsModal({
                         {prov.placeholder}
                       </div>
                     )}
-                  </Droppable>
+                  </Droppable>}
                 </div>
-              </div>
+              </div>}
             </div>
           </DragDropContext>
         ) : (
@@ -1372,18 +1386,19 @@ export function DeviceSettingsModal({
             substitutionMap={substitutionMap}
             dayOverridesLocked={dayOverridesLocked}
             initialSearch={initialItemSearch}
-            onAdd={onInlineAddItems ? (item, pageId, follows) => addToPage(device, item, pageId, follows) : undefined}
-            onAddToPages={onInlineAddItems ? (item, adds) => addToPages(device, item, adds) : undefined}
-            onRemove={(itemId, pageId) => {
+            onAdd={onInlineAddItems && canEdit ? (item, pageId, follows) => addToPage(device, item, pageId, follows) : undefined}
+            onAddToPages={onInlineAddItems && canEdit ? (item, adds) => addToPages(device, item, adds) : undefined}
+            onRemove={can.weeks ? (itemId, pageId) => {
               if (onInlineRemoveItems) onInlineRemoveItems(device, [itemId], pageId);
               else removeItemFromDevice(itemId, device.id, pageId);
-            }}
-            onToggle={onToggleItemDisplay
+            } : undefined}
+            onToggle={onToggleItemDisplay && canSwitch
               ? (pageId, itemId, toggle) => onToggleItemDisplay(device, pageId, itemId, selectedDay, toggle)
               : undefined}
             onEditDaypart={d => { setInternalDaypart(d); onSelectedDaypartChange?.(d); }}
           />
         )}
+        </div>
         </div>
       </div>
 
@@ -1462,15 +1477,15 @@ export function DeviceSettingsModal({
           anchorRect={actionSheetState.anchorRect}
           isOpen={actionSheetState.isOpen}
           onClose={() => setActionSheetState({ isOpen: false, resolvedItem: null, anchorRect: null })}
-          onSubstitute={handleStartSubstitution}
+          onSubstitute={can.substitute ? handleStartSubstitution : undefined}
           onEndSubstitution={handleEndSubstitution}
-          onRemove={handleActionRemove}
+          onRemove={can.weeks ? handleActionRemove : undefined}
           position={(() => {
             const shown = (currentPage && shownOrderRef.current[currentPage.id]) || [];
             const index = shown.indexOf(actionSheetState.resolvedItem.originalItemId);
             return index < 0 ? null : { index, total: shown.length };
           })()}
-          onMove={to => currentPage && moveShown(currentPage.id, actionSheetState.resolvedItem!.originalItemId, to)}
+          onMove={can.weeks ? to => currentPage && moveShown(currentPage.id, actionSheetState.resolvedItem!.originalItemId, to) : undefined}
           station={(() => {
             const st = actionStation();
             return st ? { label: st.variant ? variantLabel(st.variant) : null, needsChoice: st.action === 'station' } : null;

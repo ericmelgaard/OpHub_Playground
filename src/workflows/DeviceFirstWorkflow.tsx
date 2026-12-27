@@ -12,6 +12,7 @@ import { useModalHistory } from '../hooks/useModalHistory';
 import { api } from '../services/api';
 import { LocalChange, PendingChange, getDraft, getAppliedLocalState, pendingChangesFor, restorePendingChanges, saveDraft, useHasDraft, usePendingStore } from '../lib/pendingChanges';
 import { DAY_ABBR } from '../lib/availability';
+import { useTablet } from '../lib/tablet';
 import { useAutoFillPage, type LabelAutoFill } from './useAutoFillPage';
 import { imageOn, withImage, type PageImages } from '../lib/pageImages';
 import { addImage, getImage } from '../services/pageImageStore';
@@ -137,6 +138,7 @@ export function DeviceFirstWorkflow({
   labelNav,
   animateIn = true,
 }: DeviceFirstWorkflowProps) {
+  const { can } = useTablet();
   const [showDeviceSettingsModal, setShowDeviceSettingsModal] = useState(true);
   const [showConfigPage, setShowConfigPage] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(preSelectedDevice || null);
@@ -528,7 +530,7 @@ export function DeviceFirstWorkflow({
               <div className="flex items-center gap-2 px-4 py-2 bg-sky-50 dark:bg-sky-900/20 border-b border-sky-100 dark:border-sky-800/50 text-sky-700 dark:text-sky-300 text-sm">
                 <Calendar className="h-4 w-4 flex-shrink-0" />
                 <span className="flex-1 min-w-0">
-                  Editing <span className="font-semibold">{weekContextLabel}</span>
+                  {can.toggle || can.substitute ? 'Editing' : 'Showing'} <span className="font-semibold">{weekContextLabel}</span>
                   {weekStart && <span className="font-medium"> · {formatWeekRange(weekStart)}</span>}
                   {' '}— items come from this week’s schedule
                   {weekContextNote && <span className="text-sky-700/80 dark:text-sky-400/80"> · {weekContextNote}</span>}
