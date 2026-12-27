@@ -4,6 +4,8 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      // Where pages start: under the header bar, or higher on a tablet without one (App.tsx)
+      spacing: { app: 'var(--app-top)' },
       colors: {
         // Wand Digital brand (shop.wanddigital.com); day-to-day UI uses Tailwind `sky`
         brand: {

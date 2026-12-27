@@ -4,6 +4,7 @@ import { Device } from '../types';
 import { Button } from '@/components/ui/button';
 import { daypartColor } from '../lib/daypartColors';
 import { SaveButton } from './SaveButton';
+import { askPin } from '../lib/tablet';
 import {
   PendingChange,
   PendingSummary,
@@ -14,6 +15,14 @@ import {
   usePendingSummary,
   summarize,
 } from '../lib/pendingChanges';
+
+// Save. On a tablet, changes that need a manager's PIN ask for it again after it locked; the rest can go without.
+function save(changes: PendingChange[], deviceIds?: string[], then?: () => void) {
+  const apply = async () => { await applyPendingChanges(deviceIds); then?.(); };
+  const free = changes.filter(c => !c.pin).length;
+  if (free === changes.length) { void apply(); return; }
+  askPin(apply, free > 0 && !then ? { label: `Save only the ${free} without a PIN`, run: () => applyPendingChanges(deviceIds, c => !c.pin) } : null);
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -33,7 +42,7 @@ export function PendingChangesButton({ deviceId, touch = false }: { deviceId: st
       saving={summary.applying}
       touch={touch}
       noun="pending change"
-      onSave={() => applyPendingChanges([deviceId])}
+      onSave={() => save(summary.changes, [deviceId])}
       onReview={() => openPendingSheet({ mode: 'review', deviceIds: [deviceId] })}
       onDiscard={() => openPendingSheet({ mode: 'discard', deviceIds: [deviceId] })}
     />
@@ -92,7 +101,7 @@ export function PendingChangesBar({ openDeviceId }: { openDeviceId?: string }) {
           count={summary.count}
           saving={summary.applying}
           noun="pending change"
-          onSave={() => applyPendingChanges()}
+          onSave={() => save(summary.changes)}
           onReview={() => openPendingSheet({ mode: 'review' })}
           onDiscard={() => openPendingSheet({ mode: 'discard' })}
         />
@@ -200,7 +209,7 @@ export function PendingChangesSheet({ devices, leaving }: PendingChangesSheetPro
                 <Trash2 className="h-4 w-4" />
                 Discard all
               </Button>
-              <Button onClick={() => applyPendingChanges(deviceIds)} disabled={applying} className="gap-1.5">
+              <Button onClick={() => save(scoped, deviceIds)} disabled={applying} className="gap-1.5">
                 {applying ? <Loader2 className="h-4 w-4 animate-spin" /> : <action.icon className="h-4 w-4" />}
                 {action.label}
               </Button>
@@ -227,7 +236,7 @@ export function PendingChangesSheet({ devices, leaving }: PendingChangesSheetPro
                 Discard and leave
               </Button>
               <Button
-                onClick={async () => { await applyPendingChanges(); leaving.onLeave(); }}
+                onClick={() => save(scoped, undefined, leaving.onLeave)}
                 disabled={applying}
                 className="gap-1.5"
               >

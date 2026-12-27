@@ -8,6 +8,8 @@ import {
   ARCHIVE_DAYS, PURGE_DAYS, PURGE_DAYS_EDITED, archiveNow, hasEdits, keepLonger, keptUntil, shortDay,
 } from '../lib/retention';
 import { CheckButton } from './CheckButton';
+import { PinLock } from './Tablet';
+import { withPin } from '../lib/tablet';
 
 // Products archiving soon (menu platform spec §10.5): when each one goes and why, and what to do about
 // it. Opened from the Products summary. The first to go is first.
@@ -95,11 +97,11 @@ export function ArchivingSoonList({ items, total, stations, hasStations, archive
             </span>
             {selected.length > 0 && (
               <>
-                <Button variant="outline" disabled={!selected.some(canKeep)} onClick={() => { keepLonger(selected.filter(canKeep)); setPicked(new Set()); }} className="gap-2">
-                  <Clock className="h-4 w-4" /> Keep longer
+                <Button variant="outline" disabled={!selected.some(canKeep)} onClick={withPin(() => { keepLonger(selected.filter(canKeep)); setPicked(new Set()); })} className="gap-2">
+                  <Clock className="h-4 w-4" /> Keep longer <PinLock />
                 </Button>
-                <Button variant="outline" onClick={() => setConfirming(selected)} className="gap-2">
-                  <Archive className="h-4 w-4" /> Archive now
+                <Button variant="outline" onClick={withPin(() => setConfirming(selected))} className="gap-2">
+                  <Archive className="h-4 w-4" /> Archive now <PinLock />
                 </Button>
               </>
             )}
@@ -132,11 +134,11 @@ export function ArchivingSoonList({ items, total, stations, hasStations, archive
                 </button>
                 <div className="flex flex-wrap items-center gap-2 ml-auto">
                   <Button variant="open" onClick={() => onAddToLabel(item)} className="gap-2"><Plus className="h-4 w-4" /> Add to label</Button>
-                  <Button variant="outline" disabled={!canKeep(item)} title={canKeep(item) ? undefined : 'Kept today'} onClick={() => keepLonger([item])} className="gap-2">
-                    <Clock className="h-4 w-4" /> Keep longer
+                  <Button variant="outline" disabled={!canKeep(item)} title={canKeep(item) ? undefined : 'Kept today'} onClick={withPin(() => keepLonger([item]))} className="gap-2">
+                    <Clock className="h-4 w-4" /> Keep longer <PinLock />
                   </Button>
-                  <Button variant="outline" onClick={() => setConfirming([item])} className="gap-2">
-                    <Archive className="h-4 w-4" /> Archive now
+                  <Button variant="outline" onClick={withPin(() => setConfirming([item]))} className="gap-2">
+                    <Archive className="h-4 w-4" /> Archive now <PinLock />
                   </Button>
                 </div>
               </li>
@@ -168,11 +170,11 @@ export function ArchivingSoonNotice({ item, onArchived }: { item: MenuItem; onAr
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={item.archiveOn! >= keptUntil()} onClick={() => keepLonger([item])} className="gap-2">
-          <Clock className="h-4 w-4" /> Keep longer
+        <Button variant="outline" disabled={item.archiveOn! >= keptUntil()} onClick={withPin(() => keepLonger([item]))} className="gap-2">
+          <Clock className="h-4 w-4" /> Keep longer <PinLock />
         </Button>
-        <Button variant="outline" onClick={() => setConfirming(true)} className="gap-2">
-          <Archive className="h-4 w-4" /> Archive now
+        <Button variant="outline" onClick={withPin(() => setConfirming(true))} className="gap-2">
+          <Archive className="h-4 w-4" /> Archive now <PinLock />
         </Button>
       </div>
       {confirming && (

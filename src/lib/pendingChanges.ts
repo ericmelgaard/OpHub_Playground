@@ -29,6 +29,8 @@ export interface PendingChange {
   // 'toggle' cancels both (an add then a remove of the same item)
   mergeKey?: string;
   mode?: MergeMode;
+  // Saving it on a tablet needs a manager PIN (lib/tablet.ts)
+  pin?: boolean;
   // A substitution, so the label shows it before it's saved
   substitution?: SubstitutionEdit;
   commit: () => Promise<void>;
@@ -145,9 +147,9 @@ export function discardPendingChanges(deviceIds?: string[]) {
   set({ changes: snapshot.changes.filter(c => !inScope(deviceIds)(c)), sheet: null });
 }
 
-export async function applyPendingChanges(deviceIds?: string[]) {
+export async function applyPendingChanges(deviceIds?: string[], only: (change: PendingChange) => boolean = () => true) {
   if (snapshot.applying) return;
-  const batch = snapshot.changes.filter(inScope(deviceIds));
+  const batch = snapshot.changes.filter(inScope(deviceIds)).filter(only);
   if (batch.length === 0) return;
   set({ applying: true, sheet: null });
 

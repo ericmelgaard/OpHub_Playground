@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   X,
   Settings,
+  TabletSmartphone,
   EyeOff,
   ChevronRight,
   Building2,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { levelIconColor } from '@/lib/levelColors';
+import { startMockup, useTablet } from '@/lib/tablet';
 import { QuickActionConfig, QuickActionType } from './QuickActionBar';
 
 export type NavLevel = 'wand' | 'concept' | 'company' | 'store';
@@ -49,6 +51,7 @@ export function Sidebar({
   locationLevel,
   onChangeLocation,
 }: SidebarProps) {
+  const tablet = useTablet();
   const allActions = useMemo(
     () => [...quickActionConfigs].sort((a, b) => a.order - b.order),
     [quickActionConfigs],
@@ -160,6 +163,19 @@ export function Sidebar({
               <Settings className="h-5 w-5" />
               Site settings
             </button>
+            {!tablet.on && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  startMockup();
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              >
+                <TabletSmartphone className="h-5 w-5" />
+                Try as a tablet
+              </button>
+            )}
             <p className="px-3 text-right text-[11px] font-medium tracking-wide text-gray-400 dark:text-gray-500">
               v0.0.0
             </p>
