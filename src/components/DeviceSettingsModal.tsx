@@ -17,7 +17,7 @@ import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-p
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DAY_NAMES, isItemActiveForDaypart, DAY_ABBR } from '../lib/availability';
-import { resolveItemsForDay, hasSubstitutionOnAnyDay } from '../lib/substitutions';
+import { resolveItemsForDay, hasSubstitutionOnAnyDay, shortDate, substituteDate, thisWeek, type SubstituteWeek, type SubstitutionPlace, type SubstitutionSpot } from '../lib/substitutions';
 import { QuickAddModal } from './QuickAddModal';
 import { ItemActionSheet } from './ItemActionSheet';
 import { SubstitutionFlow } from './SubstitutionFlow';
@@ -77,8 +77,12 @@ interface DeviceSettingsModalProps {
   dayOverridesLocked?: string;
   onCreateMenuItem?: (item: { name: string; price: string; mealPeriod: string; mealStation: string }) => Promise<MenuItem | null>;
   substitutionMap?: Map<SubstitutionKey, Substitution>;
-  onAddSubstitution?: (sub: Omit<Substitution, 'id' | 'createdAt'>) => void;
-  onRemoveSubstitution?: (id: string) => void;
+  // The week a substitute's date is in
+  substituteWeek?: SubstituteWeek;
+  // Other label pages with the product that day
+  placesFor?: (spot: SubstitutionSpot) => SubstitutionPlace[];
+  // Null ends it
+  onSubstitute?: (original: MenuItem, spots: SubstitutionSpot[], item: MenuItem | null) => void;
   // Runs several adds made with one tap, so one Undo takes them all back. onUndoAdd is there while
   // that's still possible (nothing else changed since)
   onAddTogether?: (add: () => void) => void;
@@ -144,8 +148,9 @@ export function DeviceSettingsModal({
   dayOverridesLocked,
   onCreateMenuItem,
   substitutionMap = new Map(),
-  onAddSubstitution,
-  onRemoveSubstitution,
+  substituteWeek = thisWeek(),
+  placesFor,
+  onSubstitute,
   onAddTogether,
   onUndoAdd,
   autoFill,
@@ -257,30 +262,29 @@ export function DeviceSettingsModal({
   };
 
   const handleStartSubstitution = () => {
-    if (!actionSheetState.resolvedItem || !currentPage || selectedDay === 'every-day') return;
+    const on = substituteDate(substituteWeek, selectedDay);
+    if (!actionSheetState.resolvedItem || !currentPage || !device || !('date' in on)) return;
     setSubstitutionContext({
       originalItem: actionSheetState.resolvedItem.originalItem || actionSheetState.resolvedItem.item,
-      pageId: currentPage.id,
-      dayOfWeek: selectedDay as number,
-      deviceId: device?.id || '',
+      deviceId: device.id,
+      daypart: currentPage.daypart,
+      date: on.date,
     });
     setActionSheetState({ isOpen: false, resolvedItem: null, anchorRect: null });
   };
 
   const handleEndSubstitution = () => {
-    if (!actionSheetState.resolvedItem?.substitution || !onRemoveSubstitution) return;
-    onRemoveSubstitution(actionSheetState.resolvedItem.substitution.id);
+    const { originalItem, substitution } = actionSheetState.resolvedItem ?? {};
+    if (!originalItem || !substitution || !currentPage || !device) return;
+    onSubstitute?.(originalItem, [{ deviceId: device.id, daypart: currentPage.daypart, mrn: originalItem.mrn, date: substitution.date }], null);
     setActionSheetState({ isOpen: false, resolvedItem: null, anchorRect: null });
   };
 
-  const handleSubstitutionComplete = (substituteItem: MenuItem) => {
-    if (!substitutionContext || !onAddSubstitution) return;
-    onAddSubstitution({
-      pageId: substitutionContext.pageId,
-      originalItemId: substitutionContext.originalItem.id,
-      substituteItem,
-      dayOfWeek: substitutionContext.dayOfWeek,
-    });
+  const handleSubstitutionComplete = (substituteItem: MenuItem, also: SubstitutionPlace[]) => {
+    if (!substitutionContext) return;
+    const { originalItem, deviceId, daypart, date } = substitutionContext;
+    onSubstitute?.(originalItem, [{ deviceId, daypart }, ...also]
+      .map(p => ({ deviceId: p.deviceId, daypart: p.daypart, mrn: originalItem.mrn, date })), substituteItem);
     setSubstitutionContext(null);
   };
 
@@ -922,9 +926,9 @@ export function DeviceSettingsModal({
                                                 </div>
                                                 <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
                                                   ${labelPrice(item)}
-                                                  <span className="text-[10px] text-amber-600 dark:text-amber-400">replaces {resolved.originalItem && labelName(resolved.originalItem)}</span>
                                                   <RowStatus covered={!!cover} toggle={toggleState} showing={isDisplayed} day={dayNum} />
                                                 </div>
+                                                <p className="text-xs text-amber-700 dark:text-amber-400">Replaces {resolved.originalItem && labelName(resolved.originalItem)} · {shortDate(resolved.substitution!.date)} only</p>
                                               </div>
                                             </div>
                                             {onToggleItemDisplay && (
@@ -1470,7 +1474,7 @@ export function DeviceSettingsModal({
             return st ? { label: st.variant ? variantLabel(st.variant) : null, needsChoice: st.action === 'station' } : null;
           })()}
           onChangeStation={handleActionStation}
-          canSubstitute={selectedDay !== 'every-day' && !!onAddSubstitution}
+          substituteOn={substituteDate(substituteWeek, selectedDay)}
         />,
         document.body,
       )}
@@ -1482,10 +1486,9 @@ export function DeviceSettingsModal({
           context={substitutionContext}
           menuItems={menuItems}
           assignedItemIds={assignedIds}
+          places={placesFor?.({ deviceId: substitutionContext.deviceId, daypart: substitutionContext.daypart, mrn: substitutionContext.originalItem.mrn, date: substitutionContext.date }) ?? []}
           onComplete={handleSubstitutionComplete}
           onClose={() => setSubstitutionContext(null)}
-          availableMealPeriods={mealPeriods}
-          availableStations={stations}
         />,
         document.body,
       )}

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ResolvedItem } from '../types';
 import { labelName } from '../lib/labelDisplay';
 import { levelIconColor } from '../lib/levelColors';
+import { shortDate } from '../lib/substitutions';
 
 interface ItemActionSheetProps {
   resolvedItem: ResolvedItem;
@@ -19,7 +20,8 @@ interface ItemActionSheetProps {
   // The meal station it stands for, when it's served at more than one (else null: nothing to change)
   station?: { label: string | null; needsChoice: boolean } | null;
   onChangeStation?: () => void;
-  canSubstitute: boolean;
+  // The date a substitute would be for, or why it can't be made here
+  substituteOn: { date: string } | { reason: string };
 }
 
 export function ItemActionSheet({
@@ -34,7 +36,7 @@ export function ItemActionSheet({
   onMove,
   station,
   onChangeStation,
-  canSubstitute,
+  substituteOn,
 }: ItemActionSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -57,6 +59,8 @@ export function ItemActionSheet({
 
   const isDesktop = window.innerWidth >= 1024;
   const { isSubstituted } = resolvedItem;
+  const canSubstitute = 'date' in substituteOn;
+  const substituteNote = 'date' in substituteOn ? `Only for ${shortDate(substituteOn.date)}` : substituteOn.reason;
   const itemName = resolvedItem.item.name;
 
   if (isDesktop && anchorRect) {
@@ -90,15 +94,12 @@ export function ItemActionSheet({
             )}
             {isSubstituted ? (
               <>
-                <ActionButton icon={<Undo2 className="h-4 w-4" />} label="End Substitution" onClick={onEndSubstitution} variant="amber" />
+                <ActionButton icon={<Undo2 className="h-4 w-4" />} label="End Substitution" onClick={onEndSubstitution} variant="amber" disabled={!canSubstitute} />
                 <ActionButton icon={<RefreshCw className="h-4 w-4" />} label="Re-substitute" onClick={onSubstitute} disabled={!canSubstitute} />
               </>
             ) : (
               <>
-                <ActionButton icon={<ArrowLeftRight className="h-4 w-4" />} label="Substitute" onClick={onSubstitute} disabled={!canSubstitute} variant="primary" />
-                {!canSubstitute && (
-                  <p className="px-3 py-1 text-[10px] text-gray-400 dark:text-gray-500">Select a specific day first</p>
-                )}
+                <ActionButton icon={<ArrowLeftRight className="h-4 w-4" />} label="Substitute" subtitle={substituteNote} onClick={onSubstitute} disabled={!canSubstitute} variant="primary" />
               </>
             )}
             {position && onMove && <MoveButtons position={position} onMove={onMove} />}
@@ -146,14 +147,14 @@ export function ItemActionSheet({
           )}
           {isSubstituted ? (
             <>
-              <MobileAction icon={<Undo2 className="h-5 w-5" />} label="End Substitution" subtitle="Restore original item" onClick={onEndSubstitution} variant="amber" />
+              <MobileAction icon={<Undo2 className="h-5 w-5" />} label="End Substitution" subtitle="Restore original item" onClick={onEndSubstitution} variant="amber" disabled={!canSubstitute} />
               <MobileAction icon={<RefreshCw className="h-5 w-5" />} label="Re-substitute" subtitle="Choose a different replacement" onClick={onSubstitute} disabled={!canSubstitute} />
             </>
           ) : (
             <MobileAction
               icon={<ArrowLeftRight className="h-5 w-5" />}
               label="Substitute"
-              subtitle={canSubstitute ? 'Replace this item for the selected day' : 'Select a specific day first'}
+              subtitle={substituteNote}
               onClick={onSubstitute}
               disabled={!canSubstitute}
               variant="primary"

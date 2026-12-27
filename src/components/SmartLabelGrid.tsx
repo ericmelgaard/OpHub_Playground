@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import type { SubstituteOf } from '../lib/substitutions';
 import { Device, DeviceWeekSchedule, LabelSize, MenuItem } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Wifi, WifiOff } from 'lucide-react';
@@ -38,6 +39,7 @@ interface SmartLabelGridProps {
   shownOnDay?: ShownOnDay;
   // The product behind a scheduled item (by MRN), for the name the label shows
   productOf?: (mrn: string) => MenuItem | undefined;
+  substituteOf?: SubstituteOf;
   // Labels opened this session (for the selected week, day and daypart)
   reviewedIds?: Set<string>;
   // The label you last opened, so you can find your place on return
@@ -72,6 +74,7 @@ export function SmartLabelGrid({
   lastOpenedId,
   shownOnDay,
   productOf,
+  substituteOf,
 }: SmartLabelGridProps) {
   const openDays = useOpenDays();
   const filteredDevices = useMemo(
@@ -129,7 +132,7 @@ export function SmartLabelGrid({
               daypart={selectedDaypart}
               onOpen={daypart => onDeviceSelect(device, daypart)}
               highlight={searchValue.trim() !== ''}
-              summaries={summarizePages(device, schedule, selectedDay, openDays, shownOnDay, productOf)}
+              summaries={summarizePages(device, schedule, selectedDay, openDays, shownOnDay, productOf, substituteOf)}
               day={selectedDay}
               showLive={showLive}
               gaps={showGaps && scheduleByDevice ? getDeviceGaps(device, schedule, openDays, shownOnDay) : undefined}
