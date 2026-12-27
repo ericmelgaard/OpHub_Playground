@@ -7,7 +7,39 @@ import { useSyncExternalStore } from 'react';
 // Everyday: nobody signed in. PIN: a manager's PIN was entered. Login: a manager signed in.
 export type TabletMode = 'everyday' | 'pin' | 'login';
 export type TabletStatus = 'active' | 'suspended' | 'lost';
-export interface EnrolledTablet { name: string; storeId: string; storeName: string; status: TabletStatus }
+
+// What staff can do on it without a PIN: the tablet's seat. Full is everything here, Free only looks, and
+// Limited is Free plus what's switched on.
+export type TabletLevel = 'full' | 'limited' | 'free';
+export interface TabletCan {
+  // Products on and off. Included in `days`
+  toggle: boolean;
+  // One day of a label. Included in `weeks`
+  days: boolean;
+  // Every day at once, the Core Menu, and what reaches a label's whole week (order, removing)
+  weeks: boolean;
+  substitute: boolean;
+  // The Products page
+  products: boolean;
+}
+export interface TabletSeat { level: TabletLevel; can: TabletCan }
+const ALL: TabletCan = { toggle: true, days: true, weeks: true, substitute: true, products: true };
+const NOTHING: TabletCan = { toggle: false, days: false, weeks: false, substitute: false, products: false };
+// Where a new tablet starts
+export const NEW_SEAT: TabletSeat = { level: 'limited', can: { ...ALL, products: false } };
+const allowed = (seat: TabletSeat): TabletCan => (seat.level === 'full' ? ALL : seat.level === 'free' ? NOTHING : seat.can);
+
+// Turning one on brings what it includes; turning one off takes what includes it
+export function withCan(can: TabletCan, key: keyof TabletCan, on: boolean): TabletCan {
+  const next = { ...can, [key]: on };
+  if (on && key === 'weeks') next.days = true;
+  if (on && (key === 'weeks' || key === 'days')) next.toggle = true;
+  if (!on && key === 'toggle') next.days = false;
+  if (!on && (key === 'toggle' || key === 'days')) next.weeks = false;
+  return next;
+}
+
+export interface EnrolledTablet { name: string; storeId: string; storeName: string; status: TabletStatus; seat: TabletSeat }
 
 // What else Save can do when only some of the changes need the PIN
 export interface PinAlternative { label: string; run: () => void }
@@ -18,7 +50,7 @@ interface Snapshot {
   tablet: EnrolledTablet | null;
   mode: TabletMode;
   person: string | null;
-  screen: 'manager' | 'pin' | 'login' | 'move' | null;
+  screen: 'manager' | 'pin' | 'login' | 'move' | 'level' | null;
   other: PinAlternative | null;
   // Wrong PINs in a row, and when it can be tried again
   wrong: number;
@@ -39,6 +71,8 @@ function load(): Pick<Snapshot, 'on' | 'tablet'> {
   let saved: Pick<Snapshot, 'on' | 'tablet'> = { on: false, tablet: null };
   try {
     saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    // Enrolled before there were levels
+    if (saved.tablet && !saved.tablet.seat) saved.tablet = { ...saved.tablet, seat: { ...NEW_SEAT, level: 'full' } };
     const url = new URL(window.location.href);
     if (url.searchParams.get('tablet') === '1') {
       saved.on = true;
@@ -70,7 +104,16 @@ export function useTablet() {
     pinLocked: s.on && s.mode === 'everyday',
     // Left out until a manager signs in
     needsLogin: s.on && s.mode !== 'login',
+    // What's there. A manager's own seat decides once they're in
+    can: s.on && s.mode === 'everyday' && s.tablet ? allowed(s.tablet.seat) : ALL,
   };
+}
+
+// A manager is changing labels on a tablet whose staff can't: saving it after a lock needs the PIN
+export function managersOnly(): boolean {
+  if (!state.on || state.mode === 'everyday' || !state.tablet) return false;
+  const { weeks, substitute } = allowed(state.tablet.seat);
+  return !weeks || !substitute;
 }
 
 // Runs it now, or after the PIN
@@ -104,6 +147,7 @@ export const enroll = (tablet: Omit<EnrolledTablet, 'status'>) => set({ ...EVERY
 // The mockup's own controls
 export const unblock = () => set({ blockedUntil: 0, wrong: 0 });
 export const setStatus = (status: TabletStatus) => { if (state.tablet) set({ ...EVERYDAY, tablet: { ...state.tablet, status } }); };
+export const setSeat = (seat: TabletSeat) => { if (state.tablet) set({ ...EVERYDAY, tablet: { ...state.tablet, seat } }); };
 export const startOver = () => set({ ...EVERYDAY, tablet: null });
 export const startMockup = () => set({ ...EVERYDAY, on: true });
 export const leaveMockup = () => { afterPin = null; set({ ...EVERYDAY, on: false }); };

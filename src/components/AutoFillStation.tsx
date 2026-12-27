@@ -27,7 +27,9 @@ export function LastTimeTag({ product }: { product: FilledProduct }) {
 // products it adds are the rows under it.
 // `open` is kept by the page: the card moves when its first product is added, and the list must stay open.
 export type StationList = 'fresh' | 'off' | null;
-export function AutoFillStation({ station, view, open, setOpen }: {
+export function AutoFillStation({ station, view, open, setOpen, canEdit }: {
+  // Off: it only says what it does (a tablet's level)
+  canEdit: boolean;
   station: StationOnPage; view: AutoFillView; open: StationList; setOpen: (list: StationList) => void;
 }) {
   const [clearing, setClearing] = useState(false);
@@ -47,7 +49,7 @@ export function AutoFillStation({ station, view, open, setOpen }: {
           <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{station.name}</p>
           <p className="text-xs text-teal-700 dark:text-teal-300">Auto Fill · {view.lasts(station)}</p>
         </div>
-        <DropdownMenu>
+        {canEdit && <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label={`Auto Fill ${station.name} options`} className="h-12 w-12 flex items-center justify-center rounded-md text-gray-600 dark:text-gray-300 hover:bg-teal-100 dark:hover:bg-teal-900/40">
               <MoreVertical className="h-5 w-5" />
@@ -73,7 +75,7 @@ export function AutoFillStation({ station, view, open, setOpen }: {
             <DropdownMenuSeparator />
             <DropdownMenuItem className="min-h-12 text-red-600 dark:text-red-400" onSelect={withPin(() => view.remove(station))}>Remove Auto Fill <PinLock /></DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
       </div>
 
       {clearing ? (
@@ -90,7 +92,7 @@ export function AutoFillStation({ station, view, open, setOpen }: {
           {nothing ? gone?.state !== 'left' && <p className="pb-1">Serves nothing {station.days.length === 1 ? 'this day' : 'this week'}, so nothing is added.</p>
             : !station.usePast ? <p className="pb-1">Adds everything it serves. Past choices are off.</p>
             : shown.length === 0 && <p className="pb-1">{fresh.length ? 'Nothing chosen before is served, so nothing shows yet.' : 'Everything it serves is left off.'}</p>}
-          {(fresh.length > 0 || off.length > 0) && (
+          {canEdit && (fresh.length > 0 || off.length > 0) && (
             <div className="flex flex-wrap gap-2">
               {fresh.length > 0 && <Toggle open={open === 'fresh'} strong onClick={() => setOpen(open === 'fresh' ? null : 'fresh')}>{fresh.length} new: choose</Toggle>}
               {off.length > 0 && <Toggle open={open === 'off'} onClick={() => setOpen(open === 'off' ? null : 'off')}>{off.length} left off</Toggle>}
@@ -103,7 +105,7 @@ export function AutoFillStation({ station, view, open, setOpen }: {
         <NowCalled station={gone} menuItems={view.menuItems} onClose={() => setNaming(false)} onPick={to => { setNaming(false); view.rename(gone, to); }} />
       )}
 
-      {open && list.length > 0 && !clearing && (
+      {canEdit && open && list.length > 0 && !clearing && (
         <ul className="border-t border-teal-200 dark:border-teal-800 divide-y divide-teal-100 dark:divide-teal-900 bg-white dark:bg-gray-800 rounded-b-md">
           {list.map(p => (
             <li key={p.item.id} className="flex items-center gap-2 pl-3 pr-1 py-1">

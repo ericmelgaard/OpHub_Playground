@@ -1,3 +1,4 @@
+import { AddsToLabels } from './Tablet';
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers, Activity } from 'lucide-react';
 import { Device, MenuItem, ProductVariant, VariantField } from '../types';
@@ -441,7 +442,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
             <Pencil className="h-4 w-4" />Edit
           </Button>
         )}
-        <Button
+        <AddsToLabels><Button
           variant="open"
           // The variant shown opens the label page on its daypart and is added as that one, unless
           // another daypart or station is picked there
@@ -452,7 +453,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
           className="flex-1 h-12 gap-2"
         >
           <Plus className="h-5 w-5" />Add to label
-        </Button>
+        </Button></AddsToLabels>
       </div>
     </>
   );

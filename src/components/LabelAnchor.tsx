@@ -1,3 +1,4 @@
+import { useTablet } from '../lib/tablet';
 import React from 'react';
 import { CalendarRange, Layers } from 'lucide-react';
 import { Device, DevicePage, LabelSize, ResolvedItem, Substitution, SubstitutionKey } from '../types';
@@ -342,9 +343,10 @@ const dayTileClass = (selected: boolean) =>
   `h-16 flex flex-col items-center justify-center rounded-xl border-2 transition-colors ${tileState(selected)}`;
 
 function EmptyRow({ compact }: { compact?: boolean }) {
+  const { can } = useTablet();
   return (
     <div className="flex-1 min-h-0 flex items-center px-2 rounded-md border-2 border-dashed border-[#C9C9C0] bg-[repeating-linear-gradient(135deg,#ECECE6_0_6px,#F3F3EE_6px_12px)]">
-      <span className={`${compact ? 'text-[10px]' : 'text-xs'} italic text-[#6F6F6F] truncate`}>Open — the next item added shows here</span>
+      <span className={`${compact ? 'text-[10px]' : 'text-xs'} italic text-[#6F6F6F] truncate`}>{can.days ? 'Open — the next item added shows here' : 'Open'}</span>
     </div>
   );
 }

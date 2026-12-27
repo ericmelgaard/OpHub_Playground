@@ -224,7 +224,7 @@ export function AllDaypartsEditor({
   const canToggle = !!onToggle && !dayOverridesLocked;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-full p-4 sm:px-6 overflow-y-auto lg:overflow-hidden">
+    <div className={`grid grid-cols-1 ${onAdd ? 'lg:grid-cols-2' : ''} gap-4 h-full p-4 sm:px-6 overflow-y-auto lg:overflow-hidden`}>
       {/* Left: everything on the label in scope */}
       <div className="flex flex-col min-h-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex-shrink-0">
@@ -262,9 +262,9 @@ export function AllDaypartsEditor({
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          {onAdd && onRemove && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
             Changes here apply to every page an item is on. Pick a page to reorder, substitute or add a whole {STATION.one}.
-          </p>
+          </p>}
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-3 space-y-1.5">
@@ -273,7 +273,7 @@ export function AllDaypartsEditor({
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 {assignedIds.size === 0 ? 'No items on this label yet' : `Nothing on this label ${when}`}
               </p>
-              <p className="text-xs text-gray-400">Add items from the right panel</p>
+              {onAdd && <p className="text-xs text-gray-400">Add items from the right panel</p>}
             </div>
           )}
           {rows.map(r => {
@@ -418,7 +418,7 @@ export function AllDaypartsEditor({
       </div>
 
       {/* Right: products that can still go on one or more dayparts */}
-      <div className="flex flex-col min-h-0 bg-gray-50 dark:bg-gray-900/30 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+      {onAdd && <div className="flex flex-col min-h-0 bg-gray-50 dark:bg-gray-900/30 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div className="px-3 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0">
           <div className="flex items-center gap-2 mb-2">
             <h4 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
@@ -477,7 +477,6 @@ export function AllDaypartsEditor({
                   )}
                 </div>
                 <span className="text-xs font-semibold flex-shrink-0 text-gray-700 dark:text-gray-300 ml-2">${item.price}</span>
-                {onAdd && (
                   <button
                     onClick={() => addTo(item, targets, again)}
                     aria-label={`Add ${item.name} to ${all.map(p => p.daypart).join(', ')}`}
@@ -486,12 +485,11 @@ export function AllDaypartsEditor({
                   >
                     <Plus className="h-5 w-5" />
                   </button>
-                )}
               </div>
             );
           })}
         </div>
-      </div>
+      </div>}
 
       {/* Removing from several dayparts is a batch, so it asks first */}
       {confirmRemove && (

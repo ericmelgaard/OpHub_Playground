@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   BLOCK_MINUTES, IDLE_MS, PIN_TRIES, SAMPLE_PEOPLE, SAMPLE_PIN, WARN_MS,
-  enroll, enterPin, leaveMockup, lock, openScreen, setStatus, signIn, startOver, unblock, useTablet,
+  NEW_SEAT, enroll, enterPin, leaveMockup, lock, openScreen, setSeat, setStatus, signIn, startOver, unblock, useTablet, withCan,
+  type EnrolledTablet, type TabletCan, type TabletLevel, type TabletSeat,
 } from '../lib/tablet';
 
 // MOCKUP: the screens of an enrolled tablet (ophub_beta docs/tablet.md). The rules are in lib/tablet.ts.
@@ -16,17 +17,23 @@ export function PinLock() {
   return pinLocked ? <Lock role="img" aria-label="Needs a manager PIN" className="h-3.5 w-3.5 flex-shrink-0 opacity-70" /> : null;
 }
 
+// A button that puts a product on a label: left out where the tablet's level doesn't let staff
+export function AddsToLabels({ children }: { children: ReactNode }) {
+  return useTablet().can.days ? <>{children}</> : null;
+}
+
 interface TabletStore { id: string; name: string }
 
 export function TabletScreens({ stores }: { stores: TabletStore[] }) {
   const { on, tablet, mode, screen } = useTablet();
   if (!on) return null;
-  if (!tablet || screen === 'move') return <Enroll key={screen} stores={stores} moving={tablet?.name} />;
+  if (!tablet || screen === 'move') return <Enroll key={screen} stores={stores} moving={tablet ?? undefined} />;
   if (tablet.status !== 'active') return <Stopped />;
   return (
     <>
       {screen === 'manager' && <ManagerChoice />}
       {screen === 'pin' && <PinDialog />}
+      {screen === 'level' && <LevelDialog />}
       {screen === 'login' && <Login onDone={signIn} onCancel={() => openScreen(null)} />}
       {mode !== 'everyday' && <IdleLock />}
     </>
@@ -87,6 +94,7 @@ function MockupMenu() {
         <Button variant="ghost" className="h-12 gap-2 text-gray-500 dark:text-gray-400"><MoreHorizontal className="h-4 w-4" /> Mockup</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuItem className="min-h-12" onSelect={() => openScreen('level')}>Change its level, as Admin would</DropdownMenuItem>
         <DropdownMenuItem className="min-h-12" onSelect={() => setStatus('suspended')}>Suspend it, as Admin would</DropdownMenuItem>
         <DropdownMenuItem className="min-h-12" onSelect={() => setStatus('lost')}>Report it lost</DropdownMenuItem>
         <DropdownMenuItem className="min-h-12" onSelect={startOver}>Enroll it again</DropdownMenuItem>
@@ -129,7 +137,7 @@ function ManagerChoice() {
   return (
     <Dialog title="Manager" onClose={close}>
       <div className="p-4 pt-0 space-y-2">
-        <Choice icon={KeyRound} title="Enter PIN" text="Auto Fill, images, weeks for all labels, keeping and archiving" onClick={() => openScreen('pin')} />
+        <Choice icon={KeyRound} title="Enter PIN" text="Every label change, Auto Fill, images, weeks for all labels, keeping and archiving" onClick={() => openScreen('pin')} />
         <Choice icon={LogIn} title="Sign in" text="Everything your seat allows: products, settings, moving this tablet" onClick={() => openScreen('login')} />
       </div>
     </Dialog>
@@ -280,6 +288,73 @@ function IdleLock() {
   );
 }
 
+// ---- Level ----
+
+const LEVELS: { level: TabletLevel; title: string; text: string }[] = [
+  { level: 'free', title: 'Free', text: "Only look at the labels and what's on them" },
+  { level: 'limited', title: 'Limited', text: 'Free, plus what you switch on here' },
+  { level: 'full', title: 'Full', text: "Change labels and weeks, substitute, and see Products" },
+];
+const CHOICES: { key: keyof TabletCan; title: string; text: string }[] = [
+  { key: 'toggle', title: 'Turn products on and off', text: "What's already on a label" },
+  { key: 'days', title: 'Change one day', text: 'Add products to a label for a day' },
+  { key: 'weeks', title: 'Change whole weeks', text: 'Every day at once, the order, removing, and the Core Menu' },
+  { key: 'substitute', title: 'Substitute', text: 'Another product in its place, for one day' },
+  { key: 'products', title: 'Products page', text: 'Look up products and what labels they are on' },
+];
+
+function LevelPicker({ seat, onChange }: { seat: TabletSeat; onChange: (seat: TabletSeat) => void }) {
+  return (
+    <div className="space-y-2">
+      <div role="radiogroup" aria-label="Level" className="space-y-2">
+        {LEVELS.map(({ level, title, text }) => (
+          <button key={level} type="button" role="radio" aria-checked={seat.level === level} onClick={() => onChange({ ...seat, level })}
+            className={`w-full min-h-14 px-3 py-2 flex items-center gap-3 rounded-lg border text-left ${seat.level === level ? 'border-brand-action bg-sky-50 dark:bg-sky-900/30' : 'border-gray-200 dark:border-gray-700 hover:border-sky-500'}`}>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-medium text-gray-900 dark:text-white">{title}</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400">{text}</span>
+            </span>
+            {seat.level === level && <Check className="h-4 w-4 flex-shrink-0 text-sky-700 dark:text-sky-300" />}
+          </button>
+        ))}
+      </div>
+      {seat.level === 'limited' && (
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
+          {CHOICES.map(({ key, title, text }) => (
+            <button key={key} type="button" role="switch" aria-checked={seat.can[key]} onClick={() => onChange({ ...seat, can: withCan(seat.can, key, !seat.can[key]) })}
+              className="w-full min-h-14 px-3 py-2 flex items-center gap-3 text-left">
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm text-gray-900 dark:text-white">{title}</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">{text}</span>
+              </span>
+              <span aria-hidden className={`h-6 w-11 flex-shrink-0 rounded-full p-0.5 transition-colors ${seat.can[key] ? 'bg-brand-action' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${seat.can[key] ? 'translate-x-5' : ''}`} />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-gray-500 dark:text-gray-400">A manager can still do more here, with a PIN or by signing in.</p>
+    </div>
+  );
+}
+
+function LevelDialog() {
+  const { tablet } = useTablet();
+  const [seat, setSeatHere] = useState(tablet!.seat);
+  return (
+    <Dialog title="What staff can do without a PIN" onClose={close}>
+      <div className="p-4 pt-0 space-y-4">
+        <LevelPicker seat={seat} onChange={setSeatHere} />
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" className="h-12" onClick={close}>Cancel</Button>
+          <Button className="h-12" onClick={() => setSeat(seat)}>Save</Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 // ---- Full screens ----
 
 function Full({ title, children }: { title: string; children: ReactNode }) {
@@ -315,12 +390,13 @@ function Login({ title = 'Manager login', text = 'Sign in with your WAND account
   );
 }
 
-// Setting the tablet up, or moving it to another store (`moving` is its name)
-function Enroll({ stores, moving }: { stores: TabletStore[]; moving?: string }) {
-  const [step, setStep] = useState<'start' | 'store' | 'name' | 'done'>(moving ? 'store' : 'start');
+// Setting the tablet up, or moving it to another store (`moving`; its level stays)
+function Enroll({ stores, moving }: { stores: TabletStore[]; moving?: EnrolledTablet }) {
+  const [step, setStep] = useState<'start' | 'store' | 'name' | 'level' | 'done'>(moving ? 'store' : 'start');
   const [query, setQuery] = useState('');
   const [store, setStore] = useState<TabletStore | null>(null);
-  const [name, setName] = useState(moving ?? '');
+  const [name, setName] = useState(moving?.name ?? '');
+  const [seat, setSeatHere] = useState(moving?.seat ?? NEW_SEAT);
 
   if (step === 'start') {
     return (
@@ -337,7 +413,7 @@ function Enroll({ stores, moving }: { stores: TabletStore[]; moving?: string }) 
     const found = stores.filter(s => s.name.toLowerCase().includes(query.trim().toLowerCase()));
     const shown = found.slice(0, 50);
     return (
-      <Full title={moving ? `Move ${moving}` : 'Which store is it for?'}>
+      <Full title={moving ? `Move ${moving.name}` : 'Which store is it for?'}>
         <label className="flex items-center gap-2 h-12 px-3 rounded-lg border border-gray-300 dark:border-gray-600">
           <Search className="h-4 w-4 text-gray-400" />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search stores" aria-label="Search stores" className="flex-1 min-w-0 bg-transparent text-sm outline-none" />
@@ -364,7 +440,7 @@ function Enroll({ stores, moving }: { stores: TabletStore[]; moving?: string }) 
   if (step === 'name') {
     return (
       <Full title="Name this tablet">
-        <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (name.trim()) setStep('done'); }}>
+        <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (name.trim()) setStep(moving ? 'done' : 'level'); }}>
           <label className="block space-y-1.5 text-sm">
             <span className="font-medium">Name</span>
             <input autoFocus value={name} maxLength={40} onChange={e => setName(e.target.value)} placeholder="Kitchen tablet" className="w-full h-12 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent outline-none focus:border-sky-500" />
@@ -372,9 +448,20 @@ function Enroll({ stores, moving }: { stores: TabletStore[]; moving?: string }) 
           </label>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" className="h-12" onClick={() => setStep('store')}>Back</Button>
-            <Button className="h-12" disabled={!name.trim()}>{moving ? 'Move it' : 'Finish'}</Button>
+            <Button className="h-12" disabled={!name.trim()}>{moving ? 'Move it' : 'Next'}</Button>
           </div>
         </form>
+      </Full>
+    );
+  }
+  if (step === 'level') {
+    return (
+      <Full title="What can staff do on it without a PIN?">
+        <LevelPicker seat={seat} onChange={setSeatHere} />
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" className="h-12" onClick={() => setStep('name')}>Back</Button>
+          <Button className="h-12" onClick={() => setStep('done')}>Finish</Button>
+        </div>
       </Full>
     );
   }
@@ -384,7 +471,7 @@ function Enroll({ stores, moving }: { stores: TabletStore[]; moving?: string }) 
         <TabletSmartphone className="h-5 w-5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
         <span>It's set up for {store!.name}. You're signed out, and the tablet stays on.</span>
       </p>
-      <Button className="w-full h-12" onClick={() => enroll({ name: name.trim(), storeId: store!.id, storeName: store!.name })}>Start using it</Button>
+      <Button className="w-full h-12" onClick={() => enroll({ name: name.trim(), storeId: store!.id, storeName: store!.name, seat })}>Start using it</Button>
     </Full>
   );
 }

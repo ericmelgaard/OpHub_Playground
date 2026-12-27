@@ -12,7 +12,7 @@ import {
 } from '../lib/weekSchedule';
 import { useOpenDays } from '../lib/siteSettings';
 import { PinLock } from './Tablet';
-import { withPin } from '../lib/tablet';
+import { useTablet, withPin } from '../lib/tablet';
 
 // Re-exported for existing importers.
 export const getWeekStartString = libGetWeekStartString;
@@ -121,6 +121,7 @@ export function WeekScheduleBar({
   reviewedCount,
   shownLabelCount,
 }: WeekScheduleBarProps) {
+  const { can } = useTablet();
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
 
@@ -190,7 +191,7 @@ export function WeekScheduleBar({
       <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-2 px-4 py-3 border-b border-gray-200 dark:border-gray-700/70">
         <div className="flex-1 min-w-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Editing
+            {can.toggle || can.substitute ? 'Editing' : 'Showing'}
           </span>
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="text-lg font-semibold text-gray-900 dark:text-gray-100 whitespace-nowrap">{title}</span>
@@ -317,7 +318,7 @@ export function WeekScheduleBar({
       </div>
 
       {/* Actions for the current selection */}
-      <div className="flex items-center gap-2 flex-wrap px-4 py-2.5 border-t border-gray-200 dark:border-gray-700/70 bg-gray-50 dark:bg-gray-900/40 rounded-b-xl">
+      {can.weeks && <div className="flex items-center gap-2 flex-wrap px-4 py-2.5 border-t border-gray-200 dark:border-gray-700/70 bg-gray-50 dark:bg-gray-900/40 rounded-b-xl">
         {loadingSchedules && (
           <span className="flex items-center gap-1.5 text-xs text-gray-400 mr-1">
             <span className="h-3 w-3 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
@@ -365,7 +366,7 @@ export function WeekScheduleBar({
             )}
           </>
         )}
-      </div>
+      </div>}
     </section>
   );
 }

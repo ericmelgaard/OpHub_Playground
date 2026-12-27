@@ -8,7 +8,7 @@ import {
   ARCHIVE_DAYS, PURGE_DAYS, PURGE_DAYS_EDITED, archiveNow, hasEdits, keepLonger, keptUntil, shortDay,
 } from '../lib/retention';
 import { CheckButton } from './CheckButton';
-import { PinLock } from './Tablet';
+import { AddsToLabels, PinLock } from './Tablet';
 import { withPin } from '../lib/tablet';
 
 // Products archiving soon (menu platform spec §10.5): when each one goes and why, and what to do about
@@ -133,7 +133,7 @@ export function ArchivingSoonList({ items, total, stations, hasStations, archive
                   </span>
                 </button>
                 <div className="flex flex-wrap items-center gap-2 ml-auto">
-                  <Button variant="open" onClick={() => onAddToLabel(item)} className="gap-2"><Plus className="h-4 w-4" /> Add to label</Button>
+                  <AddsToLabels><Button variant="open" onClick={() => onAddToLabel(item)} className="gap-2"><Plus className="h-4 w-4" /> Add to label</Button></AddsToLabels>
                   <Button variant="outline" disabled={!canKeep(item)} title={canKeep(item) ? undefined : 'Kept today'} onClick={withPin(() => keepLonger([item]))} className="gap-2">
                     <Clock className="h-4 w-4" /> Keep longer <PinLock />
                   </Button>
