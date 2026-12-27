@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Check, ChevronLeft, Clock, Plus, X } from 'lucide-react';
+import { Archive, ChevronLeft, Clock, Plus, X } from 'lucide-react';
 import { Button } from './ui/button';
 import type { MenuItem } from '../types';
 import { linkedSourceId, wandId } from '../lib/labelDisplay';
 import {
   ARCHIVE_DAYS, PURGE_DAYS, PURGE_DAYS_EDITED, archiveNow, hasEdits, keepLonger, keptUntil, shortDay,
 } from '../lib/retention';
+import { CheckButton } from './CheckButton';
 
 // Products archiving soon (menu platform spec §10.5): when each one goes and why, and what to do about
 // it. Opened from the Products summary. The first to go is first.
@@ -22,16 +23,19 @@ export function ArchivingSoonBadge({ on }: { on: string }) {
   );
 }
 
-export function ArchivingSoonList({ items, total, stations, hasStations, lastOpenedMrn, onOpen, onAddToLabel, onBack }: {
+export function ArchivingSoonList({ items, total, stations, hasStations, archived, lastOpenedMrn, onOpen, onAddToLabel, onShowArchived, onBack }: {
   items: MenuItem[];
   // Without the search and other filters
   total: number;
   // Stations on Auto Fill that are leaving the menu, above the products
   stations?: ReactNode;
   hasStations?: boolean;
+  // How many are archived already
+  archived: number;
   lastOpenedMrn?: string | null;
   onOpen?: (item: MenuItem) => void;
   onAddToLabel: (item: MenuItem) => void;
+  onShowArchived: () => void;
   onBack: () => void;
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -54,6 +58,9 @@ export function ArchivingSoonList({ items, total, stations, hasStations, lastOpe
           <h2 className="flex-1 min-w-0 text-lg font-semibold text-gray-900 dark:text-white">
             Archiving soon {!hasStations && <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{total}</span>}
           </h2>
+          {archived > 0 && (
+            <Button variant="open" onClick={onShowArchived} className="flex-shrink-0">Archived ({archived})</Button>
+          )}
           <Button variant="ghost" onClick={onBack} className="gap-1 flex-shrink-0">
             <ChevronLeft className="h-4 w-4" />
             All products
@@ -61,7 +68,7 @@ export function ArchivingSoonList({ items, total, stations, hasStations, lastOpe
         </div>
         <p className="text-sm text-gray-600 dark:text-gray-300">
           Use a product or keep it longer to stop it being archived. Archived products come back if a new menu has
-          them. They're deleted after {PURGE_DAYS} days, or {PURGE_DAYS_EDITED} if you've edited them.
+          them, or when you restore them. They're deleted after {PURGE_DAYS} days, or {PURGE_DAYS_EDITED} if you've edited them.
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
           These dates are samples, and so are the stations that have left. What you do here lasts until you refresh the page.
@@ -175,17 +182,6 @@ export function ArchivingSoonNotice({ item, onArchived }: { item: MenuItem; onAr
   );
 }
 
-function CheckButton({ checked, label, onClick }: { checked: boolean; label: string; onClick: () => void }) {
-  return (
-    <button type="button" role="checkbox" aria-checked={checked} aria-label={label} onClick={onClick} className="h-12 w-12 flex items-center justify-center flex-shrink-0">
-      <span className={`h-6 w-6 rounded-md border-2 flex items-center justify-center ${
-        checked ? 'bg-brand-action border-brand-action text-white' : 'border-gray-300 dark:border-gray-600'}`}>
-        {checked && <Check className="h-4 w-4" />}
-      </span>
-    </button>
-  );
-}
-
 function ArchiveConfirm({ items, onClose, onConfirm }: { items: MenuItem[]; onClose: () => void; onConfirm: () => void }) {
   // Escape closes this, not the page behind it
   useEffect(() => {
@@ -207,7 +203,7 @@ function ArchiveConfirm({ items, onClose, onConfirm }: { items: MenuItem[]; onCl
         </div>
         <p className="px-4 pb-4 text-sm text-gray-600 dark:text-gray-300">
           {one ? 'It leaves' : 'They leave'} Products now instead of after the {ARCHIVE_DAYS} days, and can't be added to labels.{' '}
-          {one ? 'It comes' : 'They come'} back if a new menu has {one ? 'it' : 'them'}. Otherwise {one ? "it's" : "they're"} deleted after {days}.
+          {one ? 'It comes' : 'They come'} back if a new menu has {one ? 'it' : 'them'}, or when you restore {one ? 'it' : 'them'}. Otherwise {one ? "it's" : "they're"} deleted after {days}.
         </p>
         <div className="flex justify-end gap-2 p-4 border-t border-gray-200 dark:border-gray-700">
           <Button variant="outline" onClick={onClose}>Cancel</Button>

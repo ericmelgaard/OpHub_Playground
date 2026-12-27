@@ -18,6 +18,7 @@ interface ProductsWeekSummaryProps {
   summary: WeekSummary;
   // Products archiving soon
   archivingSoon: number;
+  archived: number;
   // Stations on Auto Fill that are leaving the menu, or have
   stationsLeaving: number;
   // The last refresh's New / Updated tags in the week; the row shows while there are any
@@ -34,6 +35,7 @@ interface ProductsWeekSummaryProps {
 export function ProductsWeekSummary({
   summary,
   archivingSoon,
+  archived,
   stationsLeaving,
   refreshCounts,
   weekLabel,
@@ -150,11 +152,11 @@ export function ProductsWeekSummary({
       </div>
 
       {/* Archiving (menu platform spec §10.5): what needs a look, else the rule in one line */}
-      <div className="px-4 py-2 min-h-12 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+      <div className="px-4 py-2 min-h-12 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
         <Archive className={`h-4 w-4 flex-shrink-0 ${archivingSoon + stationsLeaving > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}`} />
         {archivingSoon + stationsLeaving > 0 ? (
           <>
-            <p className="flex-1 min-w-0">
+            <p className="flex-1 min-w-[14rem]">
               {archivingSoon > 0 && (
                 <>
                   <span className="font-medium text-gray-900 dark:text-white">
@@ -180,7 +182,12 @@ export function ProductsWeekSummary({
             </Button>
           </>
         ) : (
-          <p>Products are archived {ARCHIVE_DAYS} days after their menu ends, unless they're in use.</p>
+          <p className="flex-1 min-w-[14rem]">Products are archived {ARCHIVE_DAYS} days after their menu ends, unless they're in use.</p>
+        )}
+        {archived > 0 && (
+          <Button variant="open" onClick={() => applyFilter('menu_status', 'archived')} className="flex-shrink-0" data-guide="products-archived">
+            Archived ({archived.toLocaleString()})
+          </Button>
         )}
       </div>
     </div>

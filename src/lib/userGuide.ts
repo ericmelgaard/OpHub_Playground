@@ -66,6 +66,14 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     section: 'items',
   },
   {
+    id: '2026-12-27-archived-list',
+    date: '2026-12-27',
+    title: 'Bring back an archived product',
+    text: 'Tap Archived at the bottom of Products to see what was archived and the day each one is deleted. Restore puts it back in Products for 7 days, and it stays while it\'s on a label. The dates are samples for now, and your choices reset when you refresh the page.',
+    section: 'products',
+    showMe: { open: 'products', target: 'products-archived', note: 'Tap Archived to see them.' },
+  },
+  {
     id: '2026-12-27-allergens',
     date: '2026-12-27',
     title: 'Add an allergen to a product',
@@ -412,7 +420,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'The week', text: 'Products shows the week you picked (This week or Next week): what the menu serves that week, what\'s on labels that week, and custom products. It opens on a summary; tap a daypart, station or usage, search, or tap Show all to see products. Search also finds products not on that week\'s menu, listed after the rest.' },
       { term: 'On labels, not on the menu', text: 'Products on a label on a day the menu isn\'t serving them that day. The summary shows today\'s; Usage in Filters finds them for the week (or the days picked in Day).' },
       { term: 'Archiving soon', text: 'When a product\'s last menu ends and it isn\'t in use, it\'s archived 7 days later. Until then you can still use it. Tap Review at the bottom of the summary to see these products, the first to go first. Adding one to a label stops it being archived; Keep longer gives it 7 more days; Archive now doesn\'t wait. In use means on a label from today on, in a repeating week or in the Core Menu.' },
-      { term: 'Archived products', text: 'Archived products leave Products and can\'t be added to labels. They come back, with your edits, if a new menu has them. Otherwise they\'re deleted after 30 days, or 366 days if you\'ve edited them.' },
+      { term: 'Archived products', text: 'Archived products leave Products and can\'t be added to labels. They come back, with your edits, if a new menu has them. Otherwise they\'re deleted after 30 days, or 366 days if you\'ve edited them. Tap Archived at the bottom of the summary to see them, and Restore to use one again: it\'s back for 7 days, and stays while it\'s on a label. A search says when archived products match.' },
       { term: 'Stations in Archiving soon', text: 'Stations on Auto Fill that are leaving the menu are listed above the products, with the labels they\'re on. One that was removed can be restored for 30 days.' },
       { term: 'IDs', text: 'Every product has its own ID. Products that come from a source also show the source ID next to a link icon.' },
       { term: 'Day letters', text: 'An outline means the source offers it that day. A blue fill means it\'s on a label that day in the week you picked.' },

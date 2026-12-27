@@ -8,6 +8,9 @@ import { isCustomItem, matchesItemId } from '../lib/labelDisplay';
 import { productDayparts } from '../lib/stations';
 import { menuDaysInWeek, type LabelUse } from '../lib/weekSchedule';
 import { onLabelsNotServed, weekSummary } from '../lib/productsWeek';
+import { ArchivedList } from './ArchivedList';
+import { Button } from './ui/button';
+import { deletesOn } from '../lib/retention';
 import { ArchivingSoonList } from './ArchivingSoonList';
 import { LeavingStations } from './LeavingStations';
 import type { LeavingStation } from '../lib/stationLeaving';
@@ -15,12 +18,15 @@ import type { LeavingStation } from '../lib/stationLeaving';
 // Rows drawn at first, and added each time the end of the list scrolls into view
 // (docs/PRODUCT_DATA_DELIVERY.md §10)
 const PAGE = 100;
+const NONE: MenuItemType[] = [];
 
 interface MenuItemsProps {
   loading: boolean;
   error: string | null;
   // Every product (search reaches all of them)
   menuItems: MenuItemType[];
+  // Archived ones, which are nowhere else
+  archivedItems?: MenuItemType[];
   // The products in the Products week (lib/productsWeek.ts): what the summary, filters and Show all use
   weekItems: MenuItemType[];
   viewMode: 'grid' | 'list';
@@ -57,6 +63,7 @@ export function MenuItems({
   loading,
   error,
   menuItems,
+  archivedItems = NONE,
   weekItems,
   viewMode,
   setSelectedItem,
@@ -85,7 +92,13 @@ export function MenuItems({
   const markDays = activeFilters.find(f => f.type === 'date')?.selectedValues.map(Number);
   const pickedDays = markDays?.length ? markDays : undefined;
   // Archiving soon reaches past the week (they aren't in it)
-  const reviewingArchive = activeFilters.some(f => f.type === 'menu_status');
+  const reviewing = activeFilters.find(f => f.type === 'menu_status')?.selectedValues[0];
+  const reviewingArchive = reviewing === 'archive_soon';
+  const reviewingArchived = reviewing === 'archived';
+  const review = (status: 'archive_soon' | 'archived' | null) => onFiltersChange?.([
+    ...activeFilters.filter(f => f.type !== 'menu_status'),
+    ...(status ? [{ id: 'filter-menu_status', type: 'menu_status' as const, selectedValues: [status] }] : []),
+  ]);
   const query = searchValue.trim().toLowerCase();
   const hasQuery = query !== '' || activeFilters.length > 0;
 
@@ -123,7 +136,7 @@ export function MenuItems({
               : !onLabels);
         }
         case 'menu_status':
-          return !!item.archiveOn;
+          return filter.selectedValues[0] === 'archived' ? !!item.archivedAt : !!item.archiveOn;
         case 'refresh': {
           const tag = refreshTags?.get(item.id);
           return !!tag && filter.selectedValues.includes(tag);
@@ -171,6 +184,16 @@ export function MenuItems({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menuItems, weekItems, query, activeFilters, labelDaysByMrn, labelUseByMrn, selectedCycleWeek, reviewingArchive, refreshTags]);
 
+  // Archived matches: the list itself, and how many a search leaves out
+  const archived = useMemo(
+    () => (reviewingArchived || query !== ''
+      ? archivedItems.filter(i => matchesSearch(i) && applyFilters(i))
+        .sort((a, b) => deletesOn(a).localeCompare(deletesOn(b)) || byName(a, b))
+      : NONE),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [archivedItems, query, activeFilters, labelDaysByMrn, labelUseByMrn, selectedCycleWeek, reviewingArchived],
+  );
+
   // This week's alert is about today; another week's is about any day in it
   const todayDow = new Date().getDay();
   const summary = useMemo(
@@ -192,8 +215,8 @@ export function MenuItems({
 
   // "Showing X of Y" counts the week's products; matches outside the week are a group of their own
   useEffect(() => {
-    onFilteredCountChange?.(showSummary ? weekItems.length : inWeek.length);
-  }, [showSummary, inWeek.length, weekItems.length, onFilteredCountChange]);
+    onFilteredCountChange?.(showSummary ? weekItems.length : reviewingArchived ? archived.length : inWeek.length);
+  }, [showSummary, reviewingArchived, archived.length, inWeek.length, weekItems.length, onFilteredCountChange]);
 
   // Progressive rendering: PAGE rows, then PAGE more as the end comes into view. Starts over
   // when the results change; always reaches the last opened product so coming back finds it.
@@ -237,6 +260,7 @@ export function MenuItems({
       <ProductsWeekSummary
         summary={summary}
         archivingSoon={archivingSoon}
+        archived={archivedItems.length}
         stationsLeaving={leavingStations.length}
         refreshCounts={refreshCounts}
         weekLabel={weekLabel}
@@ -250,12 +274,26 @@ export function MenuItems({
     );
   }
 
+  if (reviewingArchived) {
+    return <ArchivedList items={archived} total={archivedItems.length} onBack={() => review(null)} />;
+  }
+
+  // A search doesn't list archived products, so it says when some match
+  const archivedNote = archived.length > 0 && !reviewingArchive && (
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm text-gray-600 dark:text-gray-400">
+      {archived.length === 1 ? '1 archived product matches.' : `${archived.length} archived products match.`}
+      <Button variant="open" onClick={() => review('archived')}>Show archived</Button>
+    </div>
+  );
+
   if (reviewingArchive) {
     const matchingStations = leavingStations.filter(s => s.name.toLowerCase().includes(query));
     return (
       <ArchivingSoonList
         items={inWeek}
         total={archivingSoon}
+        archived={archivedItems.length}
+        onShowArchived={() => review('archived')}
         hasStations={matchingStations.length > 0}
         stations={<LeavingStations stations={matchingStations} menuItems={menuItems} onKeep={onKeepStation} onRemove={onRemoveStation} onName={onNameStation} />}
         lastOpenedMrn={lastOpenedMrn}
@@ -265,7 +303,7 @@ export function MenuItems({
           setWorkflowType('assign');
           setShowDeviceModal(true);
         }}
-        onBack={() => onFiltersChange?.(activeFilters.filter(f => f.type !== 'menu_status'))}
+        onBack={() => review(null)}
       />
     );
   }
@@ -277,6 +315,7 @@ export function MenuItems({
         <p className="mt-4 text-gray-600 dark:text-gray-400">
           {hasQuery ? 'No items match your search criteria' : 'No menu items available at this time'}
         </p>
+        {archivedNote}
       </div>
     );
   }
@@ -334,6 +373,7 @@ export function MenuItems({
           <div className={`grid ${columns(shownOther.length)} gap-6`}>{shownOther.map(renderItem)}</div>
         )}
         {more}
+        {archivedNote}
       </div>
     );
   }
@@ -356,6 +396,7 @@ export function MenuItems({
       {otherHeading}
       {shownOther.map(renderItem)}
       {more}
+      {archivedNote}
     </div>
   );
 }

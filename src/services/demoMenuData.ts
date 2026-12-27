@@ -78,11 +78,12 @@ const asSourceItem = (r: any) => ({
 
 // ---- Demo: products whose menu has ended (src/lib/retention.ts) -------------------------------
 // The stored copy doesn't say when a menu ends. In the browser only, a few products the source serves
-// next week but not this week are shown as if their last menu ended in the last few days: they drop
-// out of the weeks and are Archiving soon. Nothing is written. Remove this when products carry the day
+// next week but not this week are shown as if their last menu ended in the last few weeks: they drop
+// out of the weeks and are Archiving soon or archived. Nothing is written. Remove this when products carry the day
 // their menu ended.
 const DEMO_RETENTION = true;
-const DEMO_ENDED_DAYS_AGO = [5, 5, 4, 3, 3, 1];
+// The last three are archived by now
+const DEMO_ENDED_DAYS_AGO = [5, 5, 4, 3, 3, 1, 9, 14, 30];
 
 export function applyDemoRetention(items: MenuItem[]): MenuItem[] {
   if (!DEMO_RETENTION) return items;
