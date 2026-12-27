@@ -7,6 +7,7 @@ import { plainText } from '../lib/richText';
 import { WEEK_ORDER, dayIndexInWeek, getWeekStartString } from '../lib/weekSchedule';
 import { LabelName } from './RichText';
 import { useOpenDays } from '../lib/siteSettings';
+import { imageOn, type LabelImage } from '../lib/pageImages';
 
 interface LabelAnchorProps {
   device: Device;
@@ -19,6 +20,8 @@ interface LabelAnchorProps {
   substitutionMap: Map<SubstitutionKey, Substitution>;
   // First day (Sunday, YYYY-MM-DD) of the week being edited; dates are hidden without it
   weekStart?: string | null;
+  // A picture covering a page, by its id
+  imageOf?: (id: string) => LabelImage | undefined;
   highlightItemId?: number | null;
   onItemTap?: (resolved: ResolvedItem, e: React.MouseEvent) => void;
 }
@@ -63,7 +66,7 @@ const formatPrice = (price: string) => {
 // you're on, and how full each one is. Everything else on the page edits what's here.
 export function LabelAnchor({
   device, activeDaypart, onSelectDaypart, selectedDay, onSelectDay,
-  toggles, substitutionMap, weekStart, highlightItemId, onItemTap,
+  toggles, substitutionMap, weekStart, imageOf, highlightItemId, onItemTap,
 }: LabelAnchorProps) {
   const openDays = useOpenDays();
   const day = selectedDay === 'every-day' ? null : selectedDay;
@@ -82,6 +85,7 @@ export function LabelAnchor({
 
   const shown = previewPage ? shownFor(previewPage, day) : [];
   const capacity = previewPage?.displayCapacity ?? 0;
+  const cover = previewPage && imageOn(previewPage, day);
   const color = previewPage ? daypartHex(previewPage.daypart) : '';
   const thisWeek = getWeekStartString(0);
   const isLive = !!previewPage && isPageLiveNow(previewPage) && day === today && (!weekStart || weekStart === thisWeek);
@@ -96,7 +100,7 @@ export function LabelAnchor({
   // A day has open rows when the page (or any page, in All) shows fewer than it can.
   // Closed days (Site settings → Business days) are never flagged.
   const dayHasGaps = (jsDay: number) => openDays.includes(jsDay) && (isAll || !previewPage ? device.pages : [previewPage])
-    .some(p => shownFor(p, jsDay).length < p.displayCapacity);
+    .some(p => !imageOn(p, jsDay) && shownFor(p, jsDay).length < p.displayCapacity);
 
   const tileClass = (selected: boolean) =>
     `flex flex-col p-1.5 rounded-xl border-2 text-left transition-colors min-h-[44px] ${
@@ -153,7 +157,12 @@ export function LabelAnchor({
         </div>
 
         <div className="p-2.5 rounded-2xl bg-slate-700 dark:bg-slate-800 border border-slate-600 shadow-lg">
-          <div className={`${ASPECT[device.labelSize]} w-full rounded-md bg-[#F3F3EE] text-[#111] overflow-hidden flex flex-col`}>
+          <div className={`${ASPECT[device.labelSize]} w-full rounded-md bg-[#F3F3EE] text-[#111] overflow-hidden flex flex-col relative`}>
+            {cover && (
+              <div className="absolute inset-0 z-10 bg-white flex items-center justify-center text-xs text-[#5F5F5F]">
+                {imageOf?.(cover) ? <img src={imageOf(cover)!.src} alt={imageOf(cover)!.name} className="h-full w-full object-contain" /> : 'Loading…'}
+              </div>
+            )}
             <div className="h-2 flex-shrink-0" style={{ backgroundColor: color }} />
             <div className="flex items-baseline justify-between px-3 pt-1.5 pb-1">
               <span className="text-[10px] font-bold tracking-[0.12em] uppercase text-[#3F3F3F] truncate">{previewPage.daypart}</span>
@@ -241,7 +250,8 @@ export function LabelAnchor({
         >
           {device.pages.map(p => {
             const s = shownFor(p, day);
-            const full = s.length >= p.displayCapacity;
+            const covered = !!imageOn(p, day);
+            const full = covered || s.length >= p.displayCapacity;
             const bars = Math.min(p.displayCapacity, 5);
             return (
               <button
@@ -249,7 +259,7 @@ export function LabelAnchor({
                 onClick={() => onSelectDaypart(p.daypart)}
                 className={tileClass(activeDaypart === p.daypart)}
                 aria-pressed={activeDaypart === p.daypart}
-                aria-label={`${p.daypart}, ${s.length} of ${p.displayCapacity} showing`}
+                aria-label={`${p.daypart}, ${covered ? 'image showing' : `${s.length} of ${p.displayCapacity} showing`}`}
                 style={activeDaypart === p.daypart ? { borderColor: daypartHex(p.daypart) } : undefined}
               >
                 <span className="flex flex-col h-10 rounded-sm bg-[#F3F3EE] overflow-hidden">
@@ -265,7 +275,7 @@ export function LabelAnchor({
                 </span>
                 <span className="mt-1 text-[11px] font-semibold leading-tight text-gray-800 dark:text-slate-200 truncate">{shortName(p.daypart)}</span>
                 <span className={`text-[10px] leading-tight tabular-nums ${dayClosed ? 'text-gray-500 dark:text-slate-400' : full ? 'text-emerald-600 dark:text-emerald-300' : 'text-amber-600 dark:text-amber-300'}`}>
-                  {s.length}/{p.displayCapacity} showing
+                  {covered ? 'Image' : `${s.length}/${p.displayCapacity} showing`}
                 </span>
               </button>
             );

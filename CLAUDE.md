@@ -265,6 +265,17 @@ advanced scheduling is in play, so **grid cards don't draw the label**; they sum
 - The label picker (Products → Add to label) uses the same card. It keeps its daypart picker (adding
   needs one); there `selectedDaypart` fills that daypart's row and a card tap opens it.
 
+## Add image → a picture that covers a label page (approved 2026-12-26)
+Reference: `src/components/AddImage.tsx`, rules in `src/lib/pageImages.ts`.
+- **Add image** sits beside Quick Add in the bar under a page's products. It opens the device's own picker (JPG or
+  PNG), then a dialog that draws the label as it will be. What's drawn is exactly what's kept.
+- A picture of another shape can **Fill the label** (crops; drag to choose what shows) or **Show all of it** (white around it).
+- **It covers the whole page,** on the picked day or every day, for the week being edited. The products stay in the list,
+  "Behind the image", and come back with **Remove image**. A covered page counts as full: no open rows, no warnings.
+- Not on All pages, so one tap can't cover a whole label.
+- It waits for Save like any edit.
+- **Prototype only:** pictures are kept in this browser, not the database, and copying or repeating a week leaves them out.
+
 ## Label edits → pending changes, then apply
 Reference: `src/lib/pendingChanges.ts`, `src/components/PendingChanges.tsx`.
 Edits on a label page are **pending changes** until applied; nothing is written before that.

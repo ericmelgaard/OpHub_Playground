@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Tag, Tv, Database, Package, Layers, Tags, Activity, Plus } from 'lucide-react';
 import { Navigation } from './components/Navigation';
 import { MenuFilters } from './components/MenuFilters';
@@ -21,6 +21,7 @@ import { inProductsWeek } from './lib/productsWeek';
 const PRODUCT_WEEKS = 2;
 import { filterLabels } from './lib/labelFilter';
 import { NO_AUTO_FILL, autoFillWeek, menuCatalog, pageEntries, withAutoFill } from './lib/autoFill';
+import { saveImages, snapshot as imagesSnapshot, subscribe as subscribeImages, withSavedImages } from './services/pageImageStore';
 import { projectScheduleOntoDevice, scheduleDayToggles } from './lib/deviceWeekProjection';
 import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/scheduleCoverage';
 import { productsInUse, useRetentionChoices, withRetention } from './lib/retention';
@@ -806,12 +807,17 @@ function App() {
       ? undefined : { repeatWeeks: workflowSchedule.isRecurring ? workflowSchedule.recurrenceWeeks : null },
   } : undefined), [selectedDevice, deviceWeekContext, workflowSchedule, contextWeekSchedules, autoFillData, catalog, leavingStations, menuItems]);
 
+  const savedImages = useSyncExternalStore(subscribeImages, imagesSnapshot);
   // Device opened for a week shows that week's resolved items
   const projectedWorkflowDevice = useMemo(() => {
     if (!selectedDevice) return null;
     if (!deviceWeekContext) return selectedDevice;
-    return projectScheduleOntoDevice(selectedDevice, workflowSchedule?.stored ?? workflowSchedule, menuItems);
-  }, [selectedDevice, deviceWeekContext, workflowSchedule, menuItems]);
+    return withSavedImages(
+      projectScheduleOntoDevice(selectedDevice, workflowSchedule?.stored ?? workflowSchedule, menuItems),
+      deviceWeekContext.isDefault ? 'default' : deviceWeekContext.weekStart!,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDevice, deviceWeekContext, workflowSchedule, menuItems, savedImages]);
 
   // Its stored day settings (Off / On per item and day); the Core Menu's are each item's base
   const storedDayToggles = useMemo(
@@ -1030,6 +1036,18 @@ function App() {
         : async () => {},
     });
   }, [deviceWeekContext, menuItems, projectedWorkflowDevice, draftContext, queueChange, prepareWeek]);
+
+  // Pictures on a page, kept in this browser (pageImageStore)
+  const queueImages = useCallback((deviceId: string, change: LocalChange) => {
+    const key = `${deviceId}|${draftContext}`;
+    queueChange(deviceId, {
+      ...change,
+      commit: async () => {
+        const draft = getDraft(key);
+        if (draft && draftContext) saveImages(draft.device, draftContext);
+      },
+    });
+  }, [draftContext, queueChange]);
 
   // Page-only edits aren't stored by the API; applying them just updates the label
   const queueLocalChange = useCallback((deviceId: string, change: LocalChange) => {
@@ -2053,6 +2071,7 @@ function App() {
             onItemDaysChange={queueItemDays}
             autoFill={workflowAutoFill}
             onAutoFillChange={queueAutoFill}
+            onImagesChange={deviceWeekContext ? queueImages : undefined}
             storedToggles={storedDayToggles}
             onAddItems={queueAddItems}
             onSetItemVariant={queueSetVariant}

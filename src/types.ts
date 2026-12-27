@@ -40,6 +40,8 @@ export interface DevicePage {
     startTime: string;
     endTime: string;
   };
+  // Pictures covering the page: day (0 = Sunday) → picture id
+  images?: Record<number, string>;
 }
 
 export type LabelSize = '2-inch' | '3-inch' | '4-inch' | '7-inch' | '11-inch';
