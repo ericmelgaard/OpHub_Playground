@@ -318,7 +318,7 @@ export function WeekScheduleBar({
       </div>
 
       {/* Actions for the current selection */}
-      {can.weeks && <div className="flex items-center gap-2 flex-wrap px-4 py-2.5 border-t border-gray-200 dark:border-gray-700/70 bg-gray-50 dark:bg-gray-900/40 rounded-b-xl">
+      {can.allLabels && <div className="flex items-center gap-2 flex-wrap px-4 py-2.5 border-t border-gray-200 dark:border-gray-700/70 bg-gray-50 dark:bg-gray-900/40 rounded-b-xl">
         {loadingSchedules && (
           <span className="flex items-center gap-1.5 text-xs text-gray-400 mr-1">
             <span className="h-3 w-3 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />

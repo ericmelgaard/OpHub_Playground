@@ -11,7 +11,7 @@ import { labelName } from '../lib/labelDisplay';
 import { leavingText, stationKeptUntil } from '../lib/stationLeaving';
 import { NowCalled } from './LeavingStations';
 import { PinLock } from './Tablet';
-import { withPin } from '../lib/tablet';
+import { useTablet, withPin } from '../lib/tablet';
 
 // "Last time": on the label because someone chose it before, in an earlier week or on another day
 export function LastTimeTag({ product }: { product: FilledProduct }) {
@@ -32,6 +32,7 @@ export function AutoFillStation({ station, view, open, setOpen, canEdit }: {
   canEdit: boolean;
   station: StationOnPage; view: AutoFillView; open: StationList; setOpen: (list: StationList) => void;
 }) {
+  const { can } = useTablet();
   const [clearing, setClearing] = useState(false);
   const { shown, off, fresh } = station;
   const list = open === 'fresh' ? fresh : open === 'off' ? off : [];
@@ -49,7 +50,7 @@ export function AutoFillStation({ station, view, open, setOpen, canEdit }: {
           <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{station.name}</p>
           <p className="text-xs text-teal-700 dark:text-teal-300">Auto Fill · {view.lasts(station)}</p>
         </div>
-        {canEdit && <DropdownMenu>
+        {canEdit && can.autoFill && <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label={`Auto Fill ${station.name} options`} className="h-12 w-12 flex items-center justify-center rounded-md text-gray-600 dark:text-gray-300 hover:bg-teal-100 dark:hover:bg-teal-900/40">
               <MoreVertical className="h-5 w-5" />
@@ -62,7 +63,7 @@ export function AutoFillStation({ station, view, open, setOpen, canEdit }: {
               {station.usePast ? <Check className="text-teal-700 dark:text-teal-300" /> : <span className="text-xs text-gray-500 dark:text-gray-400">Off</span>}
             </DropdownMenuItem>
             <DropdownMenuItem className="min-h-12" onSelect={withPin(() => setClearing(true))}>Clear past choices <PinLock /></DropdownMenuItem>
-            {gone?.state === 'left' && (
+            {gone?.state === 'left' && can.stations && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="min-h-12" onSelect={withPin(() => setNaming(true))}>It's now called… <PinLock /></DropdownMenuItem>

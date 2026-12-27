@@ -27,6 +27,18 @@ const ALL: TabletCan = { toggle: true, days: true, weeks: true, substitute: true
 const NOTHING: TabletCan = { toggle: false, days: false, weeks: false, substitute: false, products: false };
 // Where a new tablet starts
 export const NEW_SEAT: TabletSeat = { level: 'limited', can: { ...ALL, products: false } };
+// What a manager does on a tablet: always there, and it asks for the PIN. In Operator Hub a person's seat can
+// leave each of them out, so the screens ask for them by name.
+export interface ManagerCan {
+  // Setting it up, not choosing its products
+  autoFill: boolean;
+  image: boolean;
+  // Stations that left the menu: keep, remove, rename
+  stations: boolean;
+  // Copy, repeat, empty or reset a week for all labels
+  allLabels: boolean;
+}
+const managerCan = (can: TabletCan): ManagerCan => ({ autoFill: true, image: true, stations: true, allLabels: can.weeks });
 const allowed = (seat: TabletSeat): TabletCan => (seat.level === 'full' ? ALL : seat.level === 'free' ? NOTHING : seat.can);
 
 // Turning one on brings what it includes; turning one off takes what includes it
@@ -96,6 +108,7 @@ function set(patch: Partial<Snapshot>) {
 
 export function useTablet() {
   const s = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => state);
+  const can = s.on && s.mode === 'everyday' && s.tablet ? allowed(s.tablet.seat) : ALL;
   return {
     ...s,
     // No header bar
@@ -105,7 +118,7 @@ export function useTablet() {
     // Left out until a manager signs in
     needsLogin: s.on && s.mode !== 'login',
     // What's there. A manager's own seat decides once they're in
-    can: s.on && s.mode === 'everyday' && s.tablet ? allowed(s.tablet.seat) : ALL,
+    can: { ...can, ...managerCan(can) },
   };
 }
 
