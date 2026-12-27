@@ -1,8 +1,8 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { daypartColor } from '../lib/daypartColors';
-import { Device, LabelSize, MenuItem, Substitution, DeviceGroup, Brand, PlacedVariant } from '../types';
-import { buildSubstitutionMap } from '../lib/substitutions';
+import { Device, LabelSize, MenuItem, DeviceGroup, Brand, PlacedVariant } from '../types';
+import { buildSubstitutionMap, shortDate, withEdits, type DatedSubstitution, type SubstituteWeek, type SubstitutionEdit, type SubstitutionPlace, type SubstitutionSpot } from '../lib/substitutions';
 import { formatWeekRange, formatEditingDay } from '../lib/weekSchedule';
 import { DeviceSettingsModal } from '../components/DeviceSettingsModal';
 import { DeviceHeader } from '../components/DeviceHeader';
@@ -38,7 +38,12 @@ interface DeviceFirstWorkflowProps {
   onResetWeek?: () => void;
   // Label + week being edited; pending edits are kept under it until applied or discarded
   draftKey: string;
-  // Edits kept on this page only (day On / Off, substitutions) that still change the label
+  // Substitutions: the saved ones, the week they're made in, and where else a product is that day
+  substitutions: DatedSubstitution[];
+  substituteWeek: SubstituteWeek;
+  placesFor: (spot: SubstitutionSpot) => SubstitutionPlace[];
+  onSubstitute: (edit: SubstitutionEdit, summary: string) => void;
+  // Edits kept on this page only (day On / Off) that still change the label
   onLocalChange?: (deviceId: string, change: LocalChange) => void;
   // An item's day settings changed on a page (stored with the week when applied)
   onItemDaysChange?: (deviceId: string, pageId: string, itemId: number, change: LocalChange) => void;
@@ -106,6 +111,10 @@ export function DeviceFirstWorkflow({
   weekContextNote,
   onResetWeek,
   draftKey,
+  substitutions,
+  substituteWeek,
+  placesFor,
+  onSubstitute,
   onLocalChange,
   onItemDaysChange,
   storedToggles,
@@ -154,13 +163,11 @@ export function DeviceFirstWorkflow({
     onDayChange?.(day);
   }, [onDayChange]);
   const [recentlyAddedItemIds, setRecentlyAddedItemIds] = useState<Set<number>>(new Set());
-  const localStateFor = (key: string) => getDraft(key) ?? getAppliedLocalState(key);
   // Day settings: pending ones, else what's stored for the week, else applied this session
   const togglesFor = (key: string) => getDraft(key)?.toggles ?? storedToggles ?? getAppliedLocalState(key)?.toggles ?? {};
   const [itemDisplayToggles, setItemDisplayToggles] = useState<LabelDayOverrides>(() => togglesFor(draftKey));
   const storedAutoFill = useMemo((): AutoFillDraft => ({ ...NO_DRAFT, entries: autoFill?.entries ?? [] }), [autoFill]);
   const [autoFillDraft, setAutoFillDraft] = useState<AutoFillDraft>(() => getDraft(draftKey)?.autoFill ?? storedAutoFill);
-  const [substitutions, setSubstitutions] = useState<Substitution[]>(() => localStateFor(draftKey)?.substitutions ?? []);
   const [deviceGroups, setDeviceGroups] = useState<DeviceGroup[]>([]);
   const [allBrands, setAllBrands] = useState<Brand[]>([]);
 
@@ -171,7 +178,6 @@ export function DeviceFirstWorkflow({
     if (shownDraftKey.current === draftKey) return;
     shownDraftKey.current = draftKey;
     const draft = getDraft(draftKey);
-    const local = localStateFor(draftKey);
     setSelectedDevice(clone(preSelectedDevice));
     setOptimisticDevice(clone(draft?.device ?? preSelectedDevice));
     setShowConfigPage(false);
@@ -179,7 +185,6 @@ export function DeviceFirstWorkflow({
     setRecentlyAddedItemIds(new Set());
     setItemDisplayToggles(togglesFor(draftKey));
     setAutoFillDraft(draft?.autoFill ?? storedAutoFill);
-    setSubstitutions(local?.substitutions ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, preSelectedDevice]);
 
@@ -192,10 +197,9 @@ export function DeviceFirstWorkflow({
     saveDraft(draftKey, {
       device: optimisticDevice,
       toggles: itemDisplayToggles,
-      substitutions,
       autoFill: autoFillDraft,
     });
-  }, [draftKey, hasDraft, optimisticDevice, itemDisplayToggles, substitutions, autoFillDraft]);
+  }, [draftKey, hasDraft, optimisticDevice, itemDisplayToggles, autoFillDraft]);
 
   // With nothing pending (none yet, applied, or discarded) the page shows the label as stored
   useEffect(() => {
@@ -205,7 +209,6 @@ export function DeviceFirstWorkflow({
     setOptimisticDevice(clone(preSelectedDevice));
     setItemDisplayToggles(storedToggles ?? local?.toggles ?? {});
     setAutoFillDraft(storedAutoFill);
-    setSubstitutions(local?.substitutions ?? []);
   }, [hasDraft, draftKey, preSelectedDevice, storedToggles, storedAutoFill]);
 
   useEffect(() => {
@@ -226,7 +229,12 @@ export function DeviceFirstWorkflow({
     return allBrands.filter(b => brandIds.has(b.id));
   }, [deviceGroup, allBrands]);
 
-  const substitutionMap = useMemo(() => buildSubstitutionMap(substitutions), [substitutions]);
+  // Saved substitutions with the ones waiting for Save, whichever week they were made from
+  const { changes: waiting } = usePendingStore();
+  const substitutionMap = useMemo(
+    () => buildSubstitutionMap(withEdits(substitutions, waiting.flatMap(c => c.substitution ?? [])), optimisticDevice, substituteWeek),
+    [substitutions, waiting, optimisticDevice, substituteWeek],
+  );
 
   const itemName = useCallback(
     (id: number) => menuItems.find(i => i.id === id)?.name ?? 'item',
@@ -237,34 +245,11 @@ export function DeviceFirstWorkflow({
     [optimisticDevice],
   );
 
-  const handleAddSubstitution = useCallback((sub: Omit<Substitution, 'id' | 'createdAt'>) => {
-    setSubstitutions(prev => [
-      ...prev.filter(s =>
-        !(s.pageId === sub.pageId && s.originalItemId === sub.originalItemId && s.dayOfWeek === sub.dayOfWeek)
-      ),
-      { ...sub, id: crypto.randomUUID(), createdAt: new Date().toISOString() },
-    ]);
-    if (optimisticDevice) onLocalChange?.(optimisticDevice.id, {
-      summary: `Swapped ${itemName(sub.originalItemId)} for ${sub.substituteItem.name} · ${DAY_ABBR[sub.dayOfWeek]}`,
-      mergeKey: `sub|${sub.pageId}|${sub.originalItemId}|${sub.dayOfWeek}`,
-      mode: 'replace',
-      daypart: pageDaypart(sub.pageId),
-      day: sub.dayOfWeek,
-    });
-  }, [optimisticDevice, onLocalChange, itemName, pageDaypart]);
-
-  const handleRemoveSubstitution = useCallback((id: string) => {
-    const sub = substitutions.find(s => s.id === id);
-    setSubstitutions(prev => prev.filter(s => s.id !== id));
-    if (optimisticDevice && sub) onLocalChange?.(optimisticDevice.id, {
-      summary: `Removed swap for ${itemName(sub.originalItemId)} · ${DAY_ABBR[sub.dayOfWeek]}`,
-      mergeKey: `sub|${sub.pageId}|${sub.originalItemId}|${sub.dayOfWeek}`,
-      mode: 'toggle',
-      daypart: pageDaypart(sub.pageId),
-      day: sub.dayOfWeek,
-    });
-  }, [optimisticDevice, onLocalChange, substitutions, itemName, pageDaypart]);
-
+  const handleSubstitute = useCallback((original: MenuItem, spots: SubstitutionSpot[], item: MenuItem | null) => {
+    spots.forEach(spot => onSubstitute({ ...spot, item }, item
+      ? `Substituted ${item.name.trim()} for ${original.name.trim()} · ${shortDate(spot.date)}`
+      : `Ended the substitute for ${original.name.trim()} · ${shortDate(spot.date)}`));
+  }, [onSubstitute]);
 
   const handleCloseModals = () => {
     setShowDeviceSettingsModal(false);
@@ -610,8 +595,9 @@ export function DeviceFirstWorkflow({
         recentlyAddedItemIds={recentlyAddedItemIds}
         onCreateMenuItem={onCreateMenuItem}
         substitutionMap={substitutionMap}
-        onAddSubstitution={handleAddSubstitution}
-        onRemoveSubstitution={handleRemoveSubstitution}
+        substituteWeek={substituteWeek}
+        placesFor={placesFor}
+        onSubstitute={handleSubstitute}
         onAddTogether={handleAddTogether}
         onUndoAdd={canUndoAdd ? handleUndoAdd : undefined}
       />

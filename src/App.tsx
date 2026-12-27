@@ -21,6 +21,8 @@ import { inProductsWeek } from './lib/productsWeek';
 const PRODUCT_WEEKS = 2;
 import { filterLabels } from './lib/labelFilter';
 import { NO_AUTO_FILL, autoFillWeek, menuCatalog, pageEntries, withAutoFill } from './lib/autoFill';
+import { saveSubstitution, snapshot as substitutionsSnapshot, subscribe as subscribeSubstitutions } from './services/substitutionStore';
+import { dayOfDate, spotKey, thisWeek, withEdits, type SubstituteWeek, type SubstitutionEdit, type SubstitutionSpot } from './lib/substitutions';
 import { saveImages, snapshot as imagesSnapshot, subscribe as subscribeImages, withSavedImages } from './services/pageImageStore';
 import { projectScheduleOntoDevice, scheduleDayToggles } from './lib/deviceWeekProjection';
 import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/scheduleCoverage';
@@ -828,6 +830,7 @@ function App() {
   // What the open label runs this week. Only needed when editing its Core Menu,
   // which reaches the label only if this week has no override or recurring schedule.
   const [currentWeekSource, setCurrentWeekSource] = useState<ScheduleSource | null>(null);
+  const [currentWeekOverrides, setCurrentWeekOverrides] = useState<DeviceWeekSchedule[]>([]);
   const editingDeviceId = showDeviceWorkflow ? selectedDevice?.id : undefined;
   useEffect(() => {
     setCurrentWeekSource(null);
@@ -835,7 +838,9 @@ function App() {
     let cancelled = false;
     const thisWeek = getWeekStartString(0);
     api.getWeekSchedules(thisWeek).then(overrides => {
-      if (!cancelled) setCurrentWeekSource(getScheduleSource(thisWeek, editingDeviceId, overrides, recurringSchedules));
+      if (cancelled) return;
+      setCurrentWeekSource(getScheduleSource(thisWeek, editingDeviceId, overrides, recurringSchedules));
+      setCurrentWeekOverrides(overrides);
     });
     return () => { cancelled = true; };
   }, [editingDeviceId, deviceWeekContext, recurringSchedules]);
@@ -874,7 +879,7 @@ function App() {
 
   const queueChange = useCallback((
     deviceId: string,
-    change: Pick<PendingChange, 'summary' | 'daypart' | 'mergeKey' | 'mode' | 'commit'> & { day?: number },
+    change: Pick<PendingChange, 'summary' | 'daypart' | 'mergeKey' | 'mode' | 'substitution' | 'commit'> & { day?: number },
   ) => {
     const { day, ...rest } = change;
     addPendingChange({
@@ -1048,6 +1053,53 @@ function App() {
       },
     });
   }, [draftContext, queueChange]);
+
+  // Substitutions are for one date, beside the schedule: no week gets its own copy for one, and from
+  // the Core Menu they're for this week only
+  const savedSubstitutions = useSyncExternalStore(subscribeSubstitutions, substitutionsSnapshot);
+  const substituteOf = useMemo(() => {
+    const items = new Map(savedSubstitutions.map(s => [spotKey(s), s.item]));
+    return (spot: SubstitutionSpot) => items.get(spotKey(spot));
+  }, [savedSubstitutions]);
+  const substituteWeek = useMemo((): SubstituteWeek => {
+    if (!deviceWeekContext) return thisWeek();
+    if (!deviceWeekContext.isDefault) return { weekStart: deviceWeekContext.weekStart };
+    return currentWeekSource === 'default' ? thisWeek() : {
+      weekStart: null,
+      reason: currentWeekSource ? 'Open This Week to substitute' : undefined,
+    };
+  }, [deviceWeekContext, currentWeekSource]);
+
+  const queueSubstitution = useCallback((edit: SubstitutionEdit, summary: string) => {
+    const isSaved = savedSubstitutions.some(s => spotKey(s) === spotKey(edit));
+    queueChange(edit.deviceId, {
+      summary,
+      daypart: edit.daypart,
+      day: dayOfDate(edit.date),
+      mergeKey: `sub|${spotKey(edit)}`,
+      // Ending one that was never saved leaves nothing to save
+      mode: edit.item || isSaved ? 'replace' : 'toggle',
+      substitution: edit,
+      commit: async () => saveSubstitution(edit),
+    });
+  }, [queueChange, savedSubstitutions]);
+
+  // Every other label page that shows a product on a date, without a substitute there already
+  const placesFor = useCallback((spot: SubstitutionSpot) => {
+    const week = substituteWeek.weekStart;
+    if (!week) return [];
+    const overrides = deviceWeekContext && !deviceWeekContext.isDefault ? contextWeekSchedules : currentWeekOverrides;
+    const taken = new Set(withEdits(savedSubstitutions, pendingChanges.flatMap(c => c.substitution ?? [])).map(spotKey));
+    return resolveWeekSchedules(week, overrides, defaultSchedules, recurringSchedules, deviceIds).map(s => fill(s, week)).flatMap(s => {
+      const device = devices.find(d => d.id === s.deviceId);
+      const dayparts = new Set((s.items ?? []).filter(i => i.menuItemMrn === spot.mrn).map(i => i.daypart));
+      return !device ? [] : [...dayparts]
+        .filter(daypart => !(s.deviceId === spot.deviceId && daypart === spot.daypart)
+          && !taken.has(spotKey({ ...spot, deviceId: s.deviceId, daypart }))
+          && shownOnDay(s, daypart, spot.mrn, dayOfDate(spot.date)))
+        .map(daypart => ({ deviceId: s.deviceId, label: deviceName(device), daypart }));
+    });
+  }, [substituteWeek, deviceWeekContext, contextWeekSchedules, currentWeekOverrides, savedSubstitutions, pendingChanges, defaultSchedules, recurringSchedules, deviceIds, fill, devices, shownOnDay]);
 
   // Page-only edits aren't stored by the API; applying them just updates the label
   const queueLocalChange = useCallback((deviceId: string, change: LocalChange) => {
@@ -1941,6 +1993,7 @@ function App() {
                           lastOpenedId={lastOpenedLabelId}
                           shownOnDay={shownOnDay}
                           productOf={productOf}
+                          substituteOf={substituteOf}
                         />
                       ) : (
                         <SmartLabelGrid
@@ -1958,6 +2011,7 @@ function App() {
                           lastOpenedId={lastOpenedLabelId}
                           shownOnDay={shownOnDay}
                           productOf={productOf}
+                          substituteOf={substituteOf}
                         />
                       )}
                     </div>
@@ -2067,6 +2121,10 @@ function App() {
             labelNav={labelNav}
             animateIn={!steppingLabels}
             draftKey={`${selectedDevice.id}|${draftContext}`}
+            substitutions={savedSubstitutions}
+            substituteWeek={substituteWeek}
+            placesFor={placesFor}
+            onSubstitute={queueSubstitution}
             onLocalChange={queueLocalChange}
             onItemDaysChange={queueItemDays}
             autoFill={workflowAutoFill}

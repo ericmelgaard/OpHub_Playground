@@ -192,6 +192,21 @@ the only choice when adding. Custom products have no variants.
   `user` / `inferred` / `review`). A product is on a page once (a second variant of it isn't
   supported yet).
 
+## Substitutions (2026-12-27)
+Reference: `src/lib/substitutions.ts`, `src/services/substitutionStore.ts`, `src/components/SubstitutionFlow.tsx`.
+- A substitution replaces **one product, on one label page, on one date**. It's kept beside the
+  schedule, never in it: the original stays on the label and is back the day after, and copying or
+  repeating a week never carries it. It doesn't give the week its own schedule.
+- **Change a copy** (of the product, or filled from another one) or **Use a custom product** as it is.
+  Allergens and icons come along with "Copied from X. Change what's different."; taking one off is
+  allowed, and a note names what the label won't say anymore.
+- **In the Core Menu it's for this week's date only**, and only while this week uses the Core Menu on
+  that label. Every day and days that have passed can't be substituted; the item's menu says why.
+- Other label pages with the product that day are listed and can be ticked. Nothing is ticked for them.
+- It's a pending change like any other. Tap the item to end it or change it (Re-substitute).
+- Smart Labels shows the substitute on its day once it's saved, in a dated week only.
+- **Prototype only:** kept in this browser, not the database, and dropped 30 days after its day.
+
 ## Retail labels (started 2026-11-28)
 Reference: `src/components/RetailLabelList.tsx`; sources and templates in `src/lib/sources.ts`.
 - **A label is smart or retail** (`Device.labelType`, unset = smart). It's a label setting, set from

@@ -280,22 +280,20 @@ export interface Rule {
   active: boolean;
 }
 
+// What replaces a product on a label page on one date (lib/substitutions.ts)
 export interface Substitution {
-  id: string;
-  pageId: string;
-  originalItemId: number;
   substituteItem: MenuItem;
-  dayOfWeek: number;
-  createdAt: string;
+  // YYYY-MM-DD
+  date: string;
 }
 
 export type SubstitutionKey = `${string}:${number}:${number}`;
 
 export interface SubstitutionContext {
   originalItem: MenuItem;
-  pageId: string;
-  dayOfWeek: number;
   deviceId: string;
+  daypart: string;
+  date: string;
 }
 
 export interface ResolvedItem {

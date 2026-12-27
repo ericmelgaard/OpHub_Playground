@@ -1,6 +1,8 @@
 import { Device, DevicePage, DeviceWeekSchedule, MenuItem } from '../types';
 import { onPageAs } from './variants';
 import { ShownOnDay, WEEK_DAYS } from './scheduleCoverage';
+import type { SubstituteOf } from './substitutions';
+import { addDays, dayIndexInWeek } from './weekSchedule';
 
 // What one page (daypart) of a label shows on the picked day, worked out from the week's
 // schedule rows with the label page's rule (shownOnDay), so Off / On per day, items that follow
@@ -25,7 +27,10 @@ export function summarizePages(
   shownOnDay?: ShownOnDay,
   // The product behind a scheduled item, so the label's own name (display name, variant) shows
   productOf?: (mrn: string) => MenuItem | undefined,
+  // What replaces it on the picked day; the Core Menu has no dates, so none there
+  substituteOf?: SubstituteOf,
 ): PageSummary[] {
+  const date = schedule?.weekStart && day !== 'every-day' ? addDays(schedule.weekStart, dayIndexInWeek(day)) : null;
   return device.pages.map(page => {
     const byMrn = new Map(page.assignedItems.map(i => [i.mrn, i]));
     const product = (mrn: string) => productOf?.(mrn) ?? byMrn.get(mrn);
@@ -49,7 +54,10 @@ export function summarizePages(
           ? WEEK_DAYS.every(d => showsOn(r.menuItemMrn, d))
           : showsOn(r.menuItemMrn, day);
         const item = product(r.menuItemMrn);
-        if (shows) {
+        const substitute = shows && date ? substituteOf?.({ deviceId: device.id, daypart: page.daypart, mrn: r.menuItemMrn, date }) : undefined;
+        if (substitute) {
+          items.push({ mrn: r.menuItemMrn, name: substitute.name, price: substitute.price, item: substitute });
+        } else if (shows) {
           // As it is on this page: its station's or section's name and price
           items.push({ mrn: r.menuItemMrn, name: r.menuItemName, price: r.menuItemPrice, item: item && onPageAs(item, page.daypart, r.variant) });
         }
