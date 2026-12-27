@@ -37,6 +37,14 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-26-add-image',
+    date: '2026-12-26',
+    title: 'Put your own image on a label page',
+    text: 'On a label, pick a page and tap Add image under its products. Choose a JPG or PNG, make it fill the label or show all of it, then tap Use image. It covers that page on the day you picked, or every day. The products stay behind it and come back when you remove the image.',
+    section: 'items',
+    showMe: { open: 'label', target: 'add-image', note: 'Pick a page, then tap Add image.' },
+  },
+  {
     id: '2026-12-26-repeat-weeks',
     date: '2026-12-26',
     title: 'Repeat a week until a date, and stop it any time',
@@ -316,6 +324,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Pick the station', text: 'Some products are served at more than one station. When it isn\'t clear which you mean, adding asks you to pick, and the + shows a small arrow first. Items that still need a choice show "Choose station". Each size of a product (cup, bowl) is its own product.' },
       { term: 'Can\'t find it?', text: 'If your search matches items in other dayparts, "2 more in Breakfast" shows under the list. Tap it to switch.' },
       { term: 'Order', text: 'Drag items to set their order, or tap an item and use Move up and Move down. When the label is full, the items at the top show first.' },
+      { term: 'Your own image', text: 'Pick a page and tap Add image under its products, then choose a JPG or PNG. Fill the label crops the edges, and you can drag it to choose what shows. Show all of it leaves white around it. It covers the whole page on the day you picked, or every day. Tap Remove image to show the products again.' },
       { term: 'Several labels at once', text: 'On Products, tap Add to label on a product, then Select several. Each label says whether it can take the product for the daypart and day you picked. Select the labels, tap Add, choose At the end, At the top or Clear the page first, and Save. Labels with other changes not saved yet keep them pending.' },
       { term: 'Remove', text: 'Removing an item takes it off that page for the whole week.' },
     ],

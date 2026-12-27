@@ -1,14 +1,16 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface PageActionBarProps {
   onQuickAdd: () => void;
+  // Not given when a page can't take a picture, or has one
+  onAddImage?: () => void;
   onClearPage: () => void;
   hasItems: boolean;
   canQuickAdd: boolean;
 }
 
-export function PageActionBar({ onQuickAdd, onClearPage, hasItems, canQuickAdd }: PageActionBarProps) {
+export function PageActionBar({ onQuickAdd, onAddImage, onClearPage, hasItems, canQuickAdd }: PageActionBarProps) {
   return (
     <div className="flex items-center gap-2 px-3 py-2.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/50 flex-shrink-0">
       {canQuickAdd && (
@@ -20,6 +22,18 @@ export function PageActionBar({ onQuickAdd, onClearPage, hasItems, canQuickAdd }
         >
           <Plus className="h-3.5 w-3.5" />
           Quick Add
+        </Button>
+      )}
+      {onAddImage && (
+        <Button
+          variant="open"
+          size="sm"
+          onClick={onAddImage}
+          data-guide="add-image"
+          className="flex-1 flex items-center justify-center gap-1.5 text-xs h-8"
+        >
+          <ImagePlus className="h-3.5 w-3.5" />
+          Add image
         </Button>
       )}
       {hasItems && (

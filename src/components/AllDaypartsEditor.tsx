@@ -18,6 +18,7 @@ import { LabelName } from './RichText';
 import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import type { DisplayToggle } from './DayToggle';
 import { STATION } from '../lib/fieldNames';
+import { imageOn } from '../lib/pageImages';
 
 interface AllDaypartsEditorProps {
   device: Device;
@@ -78,7 +79,7 @@ export function AllDaypartsEditor({
 
   // What each page shows, by the same rule the label preview uses
   const shownByPage = useMemo(() => new Map(pages.map(p => [
-    p.id, new Set(getShownItems(p, dayNum, toggles[p.id], substitutionMap).map(r => r.originalItemId)),
+    p.id, new Set(imageOn(p, dayNum) ? [] : getShownItems(p, dayNum, toggles[p.id], substitutionMap).map(r => r.originalItemId)),
   ])), [pages, dayNum, toggles, substitutionMap]);
 
   // The item as it is on a page: each page's copy knows the daypart it follows there
@@ -211,12 +212,13 @@ export function AllDaypartsEditor({
     const states = new Set(r.pages.map(p => toggleFor(toggles[p.id]?.[r.item.id], dayNum, follows(p))));
     const toggle: DisplayToggle | 'mixed' = states.size === 1 ? [...states][0] : 'mixed';
     const showingIn = r.pages.filter(p => shownByPage.get(p.id)?.has(r.item.id));
+    const behindIn = r.pages.filter(p => imageOn(p, dayNum));
     const waitingIn = r.pages.filter(p =>
-      !shownByPage.get(p.id)?.has(r.item.id) && isItemOfferedOn(onPage(p, r.item), p.daypart, dayNum, toggles[p.id]?.[r.item.id]));
+      !behindIn.includes(p) && !shownByPage.get(p.id)?.has(r.item.id) && isItemOfferedOn(onPage(p, r.item), p.daypart, dayNum, toggles[p.id]?.[r.item.id]));
     // In Every day: on some days only in every daypart it's on, so not in any everyday preview
     const someDays = dayNum === null && toggle !== 'off'
       && !r.pages.some(p => isOfferedEveryDay(onPage(p, r.item), p.daypart, toggles[p.id]?.[r.item.id]));
-    return { linked, toggle, showingIn, waitingIn, someDays };
+    return { linked, toggle, showingIn, waitingIn, behindIn, someDays };
   };
 
   const canToggle = !!onToggle && !dayOverridesLocked;
@@ -237,6 +239,8 @@ export function AllDaypartsEditor({
               const shown = shownByPage.get(p.id)?.size ?? 0;
               const open = Math.max(0, p.displayCapacity - shown);
               const c = daypartColor(p.daypart);
+              const covered = !!imageOn(p, dayNum);
+              const empty = shown === 0 && !covered;
               return (
                 <button
                   key={p.id}
@@ -244,15 +248,15 @@ export function AllDaypartsEditor({
                   onClick={() => onEditDaypart(p.daypart)}
                   title={`Edit ${p.daypart}`}
                   className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors hover:shadow-sm ${
-                    shown === 0
+                    empty
                       ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
                       : `${c.border} ${c.softBg} ${c.text}`
                   }`}
                 >
-                  {shown === 0 && <AlertTriangle className="h-3.5 w-3.5" />}
+                  {empty && <AlertTriangle className="h-3.5 w-3.5" />}
                   {p.daypart}
                   <span className="tabular-nums font-normal">
-                    {shown} of {p.displayCapacity}{open > 0 && shown > 0 ? ` · ${open} open` : ''}
+                    {covered ? 'Image' : `${shown} of ${p.displayCapacity}${open > 0 && shown > 0 ? ` · ${open} open` : ''}`}
                   </span>
                 </button>
               );
@@ -273,7 +277,7 @@ export function AllDaypartsEditor({
             </div>
           )}
           {rows.map(r => {
-            const { linked, toggle, showingIn, waitingIn, someDays } = rowState(r);
+            const { linked, toggle, showingIn, waitingIn, behindIn, someDays } = rowState(r);
             const status =
               toggle === 'off' ? { text: `Off ${when}`, cls: 'text-gray-400 dark:text-gray-500' }
               : someDays ? { text: 'Pick a day to see it', cls: 'text-gray-500 dark:text-gray-400' }
@@ -281,6 +285,7 @@ export function AllDaypartsEditor({
               : waitingIn.length > 0 ? { text: `Waiting · ${waitingIn.map(p => p.daypart).join(', ')} full`, cls: 'text-amber-600 dark:text-amber-300' }
               : showingIn.length === r.pages.length ? { text: 'Showing', cls: 'text-sky-700 dark:text-sky-300' }
               : showingIn.length > 0 ? { text: `Showing in ${showingIn.map(p => p.daypart).join(', ')}`, cls: 'text-sky-700 dark:text-sky-300' }
+              : behindIn.length > 0 ? { text: 'Behind an image', cls: 'text-gray-500 dark:text-gray-400' }
               : { text: 'Not showing', cls: 'text-gray-400 dark:text-gray-500' };
             const missing = targetsFor(r.item);
             return (

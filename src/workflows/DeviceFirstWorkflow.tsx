@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { daypartColor } from '../lib/daypartColors';
-import { Device, MenuItem, Substitution, DeviceGroup, Brand, PlacedVariant } from '../types';
+import { Device, LabelSize, MenuItem, Substitution, DeviceGroup, Brand, PlacedVariant } from '../types';
 import { buildSubstitutionMap } from '../lib/substitutions';
 import { formatWeekRange, formatEditingDay } from '../lib/weekSchedule';
 import { DeviceSettingsModal } from '../components/DeviceSettingsModal';
@@ -13,6 +13,8 @@ import { api } from '../services/api';
 import { LocalChange, PendingChange, getDraft, getAppliedLocalState, pendingChangesFor, restorePendingChanges, saveDraft, useHasDraft, usePendingStore } from '../lib/pendingChanges';
 import { DAY_ABBR } from '../lib/availability';
 import { useAutoFillPage, type LabelAutoFill } from './useAutoFillPage';
+import { imageOn, withImage, type PageImages } from '../lib/pageImages';
+import { addImage, getImage } from '../services/pageImageStore';
 import { NO_DRAFT, type AutoFillDraft } from '../lib/autoFill';
 import { LabelDayOverrides, WEEK_DAYS, type ItemDayOverrides } from '../lib/labelDisplay';
 
@@ -57,6 +59,8 @@ interface DeviceFirstWorkflowProps {
   onReorderItems: (deviceId: string, pageId: string, itemOrder: number[]) => void;
   onClose: () => void;
   // Saves the label's name (device settings)
+  // A page's pictures changed; what's saved is the label's working copy
+  onImagesChange?: (deviceId: string, change: LocalChange) => void;
   onRenameDevice?: (deviceId: string, name: string) => Promise<void>;
   setNotifications: (count: number) => void;
   onCreateMenuItem?: (item: { name: string; price: string; mealPeriod: string; mealStation: string }) => Promise<MenuItem | null>;
@@ -71,6 +75,15 @@ interface DeviceFirstWorkflowProps {
 
 const displayToggleSummary = (toggle: DisplayToggle, name: string) =>
   toggle === 'on' ? `Turned on ${name}` : toggle === 'off' ? `Turned off ${name}` : `Set ${name} to auto`;
+
+// A label's own dots, in the shape its preview is drawn (LabelAnchor)
+const IMAGE_SIZE: Record<LabelSize, { width: number; height: number }> = {
+  '2-inch': { width: 384, height: 256 },
+  '3-inch': { width: 480, height: 360 },
+  '4-inch': { width: 600, height: 400 },
+  '7-inch': { width: 800, height: 600 },
+  '11-inch': { width: 960, height: 576 },
+};
 
 export interface LabelNav {
   index: number;
@@ -98,6 +111,7 @@ export function DeviceFirstWorkflow({
   storedToggles,
   autoFill,
   onAutoFillChange,
+  onImagesChange,
   dayOverridesLocked,
   onAddItems,
   onSetItemVariant,
@@ -466,6 +480,29 @@ export function DeviceFirstWorkflow({
     },
   });
 
+  // Pictures covering a page (Add image): on the working copy like any edit
+  const pageImages: PageImages | undefined = optimisticDevice && onImagesChange ? {
+    size: IMAGE_SIZE[optimisticDevice.labelSize],
+    get: getImage,
+    add: addImage,
+    set: (pageId, day, id) => {
+      const updated = clone(optimisticRef.current!);
+      const target = updated.pages.find(p => p.id === pageId);
+      if (!target) return;
+      const had = imageOn(target, day === 'every-day' ? null : day);
+      target.images = withImage(target.images, day, id);
+      optimisticRef.current = updated;
+      setOptimisticDevice(updated);
+      onImagesChange(updated.id, {
+        summary: `${!id ? 'Removed the image' : had ? 'Replaced the image' : 'Added an image'} · ${day === 'every-day' ? 'every day' : DAY_ABBR[day]}`,
+        mergeKey: `image|${pageId}|${day}`,
+        mode: 'replace',
+        daypart: target.daypart,
+        day: day === 'every-day' ? undefined : day,
+      });
+    },
+  } : undefined;
+
   const handleOpenConfig = () => {
     setShowConfigPage(true);
   };
@@ -499,6 +536,7 @@ export function DeviceFirstWorkflow({
         removeItemFromDevice={onRemoveItem}
         reorderItems={page.reorder}
         autoFill={page.view}
+        pageImages={pageImages}
         header={optimisticDevice && (
           <>
             {weekContextLabel && (

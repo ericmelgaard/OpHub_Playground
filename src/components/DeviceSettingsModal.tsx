@@ -22,6 +22,8 @@ import { QuickAddModal } from './QuickAddModal';
 import { ItemActionSheet } from './ItemActionSheet';
 import { SubstitutionFlow } from './SubstitutionFlow';
 import { PageActionBar } from './PageActionBar';
+import { AddImage, IMAGE_TYPES, PageImageCard } from './AddImage';
+import { imageDays, imageOn, type PageImages } from '../lib/pageImages';
 import type { DisplayToggle } from './DayToggle';
 import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import { AllDaypartsEditor } from './AllDaypartsEditor';
@@ -83,6 +85,8 @@ interface DeviceSettingsModalProps {
   onUndoAdd?: () => void;
   // Auto Fill's stations on this label; without it the button adds what's listed one by one
   autoFill?: AutoFillView;
+  // Pictures that cover a page; without it there's no Add image
+  pageImages?: PageImages;
   // Starting text for the Available Items search
   initialItemSearch?: string;
   // First day (Sunday, YYYY-MM-DD) of the week being edited, for the day strip's dates
@@ -111,7 +115,7 @@ const getDisplayedItems = (page: DevicePageType): MenuItem[] => {
     .slice(0, page.displayCapacity);
 };
 
-const hasWarning = (page: DevicePageType) => getDisplayedItems(page).length === 0;
+const hasWarning = (page: DevicePageType) => getDisplayedItems(page).length === 0 && imageDays(page).length === 0;
 
 export function DeviceSettingsModal({
   showDeviceSettingsModal,
@@ -145,6 +149,7 @@ export function DeviceSettingsModal({
   onAddTogether,
   onUndoAdd,
   autoFill,
+  pageImages,
 }: DeviceSettingsModalProps) {
   const [internalDaypart, setInternalDaypart] = useState<string | null>(selectedDaypart);
   const [selectedDay, setSelectedDayState] = useState<number | 'every-day'>(() => initialDay ?? new Date().getDay());
@@ -157,6 +162,9 @@ export function DeviceSettingsModal({
   }, [onSelectedDayChange]);
   const [searchValue, setSearchValue] = useState(initialItemSearch);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  // A picture picked from the device, being made to fit
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
   // The last Auto Fill, for its Undo
   const [addedTogether, setAddedTogether] = useState<{ count: number; station: string; pageId: string; day: number | 'every-day' } | null>(null);
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<Set<number>>(new Set());
@@ -724,6 +732,10 @@ export function DeviceSettingsModal({
       ? getShownItems(currentPage, dayNum, itemDisplayToggles[currentPage.id], substitutionMap).map(r => r.originalItemId)
       : [],
   );
+  // A picture covers the page that day, so none of its products show
+  const cover = currentPage ? imageOn(currentPage, dayNum) : null;
+  const coverDays = currentPage ? imageDays(currentPage) : [];
+  if (cover) shownIds.clear();
   const showingCount = shownIds.size;
 
   return (
@@ -743,6 +755,7 @@ export function DeviceSettingsModal({
           onSelectDay={setSelectedDay}
           toggles={itemDisplayToggles}
           substitutionMap={substitutionMap}
+          imageOf={pageImages?.get}
           weekStart={weekStart}
           highlightItemId={actionSheetState.isOpen ? actionSheetState.resolvedItem?.originalItemId : null}
           onItemTap={handleItemTap}
@@ -764,7 +777,7 @@ export function DeviceSettingsModal({
                   </div>
                   <div className="flex items-center gap-3 mt-1 pl-6 text-xs">
                     <span className="font-medium text-sky-700 dark:text-sky-300">
-                      {showingCount} of {currentPage.displayCapacity} showing
+                      {cover ? 'Image showing' : `${showingCount} of ${currentPage.displayCapacity} showing`}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">{currentPage.assignedItems.length} assigned</span>
                     {(() => {
@@ -783,7 +796,12 @@ export function DeviceSettingsModal({
                       <span className="text-xs">Closed {DAY_ABBR[selectedDay as number]} (Site settings). Nothing needs to show, but you can still add items.</span>
                     </div>
                   )}
-                  {showingCount === 0 && !dayClosed && (
+                  {dayNum === null && !cover && coverDays.length > 0 && (
+                    <p className="mt-1 pl-6 text-xs text-gray-600 dark:text-gray-300">
+                      An image covers this page {coverDays.length === 7 ? 'every day, not always the same one' : `on ${coverDays.map(d => DAY_ABBR[d]).join(', ')}`}. Pick a day to see it.
+                    </p>
+                  )}
+                  {showingCount === 0 && !(dayNum === null ? coverDays.length : cover) && !dayClosed && (
                     <div className="mt-2 flex items-center gap-2 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 rounded-md">
                       <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                       <span className="text-xs">
@@ -841,7 +859,16 @@ export function DeviceSettingsModal({
                               snapshot.isDraggingOver ? 'bg-sky-50 dark:bg-sky-900/30 ring-2 ring-sky-500 dark:ring-sky-400 ring-inset' : ''
                             }`}
                           >
-                            <div className="space-y-2">
+                            {cover && pageImages && (
+                              <PageImageCard
+                                image={pageImages.get(cover)}
+                                when={dayNum === null ? 'every day' : `on ${DAY_ABBR[dayNum]}`}
+                                behind={resolvedItems.length}
+                                onReplace={pageImages.size ? () => imageInput.current?.click() : undefined}
+                                onRemove={() => pageImages.set(currentPage.id, selectedDay, null)}
+                              />
+                            )}
+                            <div className={`space-y-2 ${cover ? 'opacity-60' : ''}`}>
                               {resolvedItems.map((resolved, index) => {
                                 const byStation = autoFill?.stationOf(currentPage.id, resolved.originalItemId);
                                 const station = byStation ? pageStations.find(s => s.key === byStation) : undefined;
@@ -896,7 +923,7 @@ export function DeviceSettingsModal({
                                                 <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
                                                   ${labelPrice(item)}
                                                   <span className="text-[10px] text-amber-600 dark:text-amber-400">replaces {resolved.originalItem && labelName(resolved.originalItem)}</span>
-                                                  <RowStatus toggle={toggleState} showing={isDisplayed} day={dayNum} />
+                                                  <RowStatus covered={!!cover} toggle={toggleState} showing={isDisplayed} day={dayNum} />
                                                 </div>
                                               </div>
                                             </div>
@@ -944,7 +971,7 @@ export function DeviceSettingsModal({
                                                   ${labelPrice(item)}
                                                   {labelPortion(item) && <span className="truncate">{labelPortion(item)}</span>}
                                                   {isRecentlyAdded && <span className="text-emerald-600 dark:text-emerald-400 text-[10px] font-medium">New</span>}
-                                                  <RowStatus toggle={toggleState} showing={isDisplayed} day={dayNum} someDays={someDays} />
+                                                  <RowStatus covered={!!cover} toggle={toggleState} showing={isDisplayed} day={dayNum} someDays={someDays} />
                                                 </div>
                                                 {(() => {
                                                   const vs = variantStatus(baseItem, currentPage.daypart);
@@ -1004,7 +1031,7 @@ export function DeviceSettingsModal({
                               {pageStations.filter(s => !resolvedItems.some(r => autoFill!.stationOf(currentPage.id, r.originalItemId) === s.key)).map(stationCard)}
                             </div>
                             {provided.placeholder}
-                            {currentPage.assignedItems.length === 0 && pageStations.length === 0 && (
+                            {currentPage.assignedItems.length === 0 && pageStations.length === 0 && !cover && (
                               <div className="flex flex-col items-center justify-center h-[200px] border-2 border-dashed dark:border-gray-700 rounded-lg gap-1">
                                 <p className="text-sm text-gray-500 dark:text-gray-400">No items assigned yet</p>
                                 <p className="text-xs text-gray-400">Drag items from the right panel</p>
@@ -1077,6 +1104,7 @@ export function DeviceSettingsModal({
 
                       <PageActionBar
                         onQuickAdd={() => setShowQuickAdd(true)}
+                        onAddImage={pageImages?.size && !cover ? () => imageInput.current?.click() : undefined}
                         onClearPage={() => setConfirmClearPage(true)}
                         hasItems={currentPage.assignedItems.length > 0 || pageStations.length > 0}
                         canQuickAdd={!!onCreateMenuItem}
@@ -1405,6 +1433,22 @@ export function DeviceSettingsModal({
         menuItems={menuItems}
       />, document.body)}
 
+      {/* Add image: the device's own picker first, then making it fit */}
+      <input
+        ref={imageInput} type="file" accept={IMAGE_TYPES} className="hidden" aria-label="Pick a picture"
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setImageFile(f); }}
+      />
+      {imageFile && currentPage && pageImages?.size && createPortal(
+        <AddImage
+          file={imageFile}
+          size={pageImages.size}
+          where={`${currentPage.daypart} · ${dayNum === null ? 'Every day' : DAY_NAMES[dayNum]}`}
+          onUse={async image => pageImages.set(currentPage.id, selectedDay, await pageImages.add(image))}
+          onClose={() => setImageFile(null)}
+        />,
+        document.body,
+      )}
+
       {/* Item Action Sheet */}
       {actionSheetState.isOpen && actionSheetState.resolvedItem && createPortal(
         <ItemActionSheet
@@ -1491,9 +1535,10 @@ function DayPills({ item, daypart, overrides, onLabel = true }: {
 }
 
 // Whether a page item is on the label, and why not when it isn't
-function RowStatus({ toggle, showing, day, someDays }: { toggle: DisplayToggle | 'mixed'; showing: boolean; day: number | null; someDays?: boolean }) {
+function RowStatus({ toggle, showing, day, someDays, covered }: { toggle: DisplayToggle | 'mixed'; showing: boolean; day: number | null; someDays?: boolean; covered?: boolean }) {
   const when = day === null ? 'every day' : DAY_ABBR[day];
   if (toggle === 'off') return <span className="text-[11px] text-gray-400 dark:text-gray-500">Off {when}</span>;
+  if (covered) return <span className="text-[11px] text-gray-500 dark:text-gray-400">Behind the image</span>;
   // Shown on its days; pick one to see it on the label
   if (someDays) return <span className="text-[11px] text-gray-500 dark:text-gray-400">Pick a day to see it</span>;
   if (toggle === 'mixed') {
