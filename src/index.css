@@ -171,6 +171,7 @@ html.dark {
 
 /* Full screen styles */
 :root {
+  --app-top: 4rem;
   height: 100%;
   overflow: hidden;
 }

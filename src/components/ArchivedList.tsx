@@ -5,6 +5,8 @@ import type { MenuItem } from '../types';
 import { linkedSourceId, wandId } from '../lib/labelDisplay';
 import { ARCHIVE_DAYS, PURGE_DAYS, PURGE_DAYS_EDITED, deletesOn, hasEdits, restoreProducts, shortDay } from '../lib/retention';
 import { CheckButton } from './CheckButton';
+import { PinLock } from './Tablet';
+import { withPin } from '../lib/tablet';
 
 // Archived products (menu platform spec §10.5): when each one is deleted, and Restore. Opened from the
 // Products summary, Archiving soon or a search. The first to be deleted is first.
@@ -62,8 +64,8 @@ export function ArchivedList({ items, total, onBack }: {
               {selected.length > 0 ? `${selected.length} selected` : 'Select all'}
             </span>
             {selected.length > 0 && (
-              <Button variant="outline" onClick={() => { restoreProducts(selected); setPicked(new Set()); }} className="gap-2">
-                <RotateCcw className="h-4 w-4" /> Restore
+              <Button variant="outline" onClick={withPin(() => { restoreProducts(selected); setPicked(new Set()); })} className="gap-2">
+                <RotateCcw className="h-4 w-4" /> Restore <PinLock />
               </Button>
             )}
           </div>
@@ -93,8 +95,8 @@ export function ArchivedList({ items, total, onBack }: {
                     ID {wandId(item)}{linkedSourceId(item) && ` · Source ID ${linkedSourceId(item)}`}
                   </p>
                 </div>
-                <Button variant="outline" onClick={() => restoreProducts([item])} className="gap-2 ml-auto">
-                  <RotateCcw className="h-4 w-4" /> Restore
+                <Button variant="outline" onClick={withPin(() => restoreProducts([item]))} className="gap-2 ml-auto">
+                  <RotateCcw className="h-4 w-4" /> Restore <PinLock />
                 </Button>
               </li>
             ))}

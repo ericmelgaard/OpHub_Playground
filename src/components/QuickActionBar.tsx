@@ -22,7 +22,8 @@ interface QuickActionBarProps {
   devices: Device[];
   retailLabels: Device[];
   menuItems: MenuItem[];
-  onCustomize: () => void;
+  // Not on a tablet
+  onCustomize?: () => void;
   actionConfigs?: QuickActionConfig[];
 }
 
@@ -78,7 +79,7 @@ export function QuickActionBar({
           />
         );
       })}
-      <button
+      {onCustomize && <button
         onClick={onCustomize}
         className="flex-shrink-0 bg-slate-100 dark:bg-slate-700 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-lg px-4 py-3 min-w-[140px] hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all duration-200 cursor-pointer group flex items-center justify-center"
         aria-label="Customize quick actions"
@@ -89,7 +90,7 @@ export function QuickActionBar({
             Customize
           </span>
         </div>
-      </button>
+      </button>}
     </div>
   );
 }

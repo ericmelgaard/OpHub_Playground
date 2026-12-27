@@ -10,6 +10,8 @@ import { DAY_ABBR } from '../lib/availability';
 import { labelName } from '../lib/labelDisplay';
 import { leavingText, stationKeptUntil } from '../lib/stationLeaving';
 import { NowCalled } from './LeavingStations';
+import { PinLock } from './Tablet';
+import { withPin } from '../lib/tablet';
 
 // "Last time": on the label because someone chose it before, in an earlier week or on another day
 export function LastTimeTag({ product }: { product: FilledProduct }) {
@@ -52,23 +54,24 @@ export function AutoFillStation({ station, view, open, setOpen }: {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuItem role="menuitemcheckbox" aria-checked={station.usePast} className="min-h-12" onSelect={() => view.setUsePast(station, !station.usePast)}>
+            <DropdownMenuItem role="menuitemcheckbox" aria-checked={station.usePast} className="min-h-12" onSelect={withPin(() => view.setUsePast(station, !station.usePast))}>
               <span className="flex-1">Use past choices</span>
+              <PinLock />
               {station.usePast ? <Check className="text-teal-700 dark:text-teal-300" /> : <span className="text-xs text-gray-500 dark:text-gray-400">Off</span>}
             </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-12" onSelect={() => setClearing(true)}>Clear past choices</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-12" onSelect={withPin(() => setClearing(true))}>Clear past choices <PinLock /></DropdownMenuItem>
             {gone?.state === 'left' && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="min-h-12" onSelect={() => setNaming(true)}>It's now called…</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-12" disabled={gone.removeOn! >= stationKeptUntil()} onSelect={() => view.keep(gone)}>Keep longer</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-12" onSelect={withPin(() => setNaming(true))}>It's now called… <PinLock /></DropdownMenuItem>
+                <DropdownMenuItem className="min-h-12" disabled={gone.removeOn! >= stationKeptUntil()} onSelect={withPin(() => view.keep(gone))}>Keep longer <PinLock /></DropdownMenuItem>
               </>
             )}
             {(up || down) && <DropdownMenuSeparator />}
-            {up && <DropdownMenuItem className="min-h-12" onSelect={up}>Move up</DropdownMenuItem>}
-            {down && <DropdownMenuItem className="min-h-12" onSelect={down}>Move down</DropdownMenuItem>}
+            {up && <DropdownMenuItem className="min-h-12" onSelect={withPin(up)}>Move up <PinLock /></DropdownMenuItem>}
+            {down && <DropdownMenuItem className="min-h-12" onSelect={withPin(down)}>Move down <PinLock /></DropdownMenuItem>}
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="min-h-12 text-red-600 dark:text-red-400" onSelect={() => view.remove(station)}>Remove Auto Fill</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-12 text-red-600 dark:text-red-400" onSelect={withPin(() => view.remove(station))}>Remove Auto Fill <PinLock /></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

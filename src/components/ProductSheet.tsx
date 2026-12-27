@@ -29,6 +29,8 @@ import { VariantList, VariantDetails, FromTag, money, variantRows } from './Prod
 import { defaultVariant, findVariant, placed, sizeOf, variantDays, variantValues } from '../lib/variants';
 
 interface ProductSheetProps {
+  // On a tablet without a manager login: no Edit
+  readOnly?: boolean;
   // The product being viewed, or null
   item: MenuItem | null;
   // Opens the sheet on an empty form for a new custom product
@@ -60,15 +62,16 @@ interface ProductSheetProps {
 }
 
 // One product: its details in a right-side sheet. Edit and New product open the full-screen edit page.
-export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, devices, menuItems, onClose, onAddToLabel, onOpenLabel, onOpenProduct, onSave, onSaveDisplayName, onSaveVariant, weekStateOf, loadSchedule, loadPlacements }: ProductSheetProps) {
+export function ProductSheet({ item, creating, readOnly = false, weekOffset, labelDays, labelUse, devices, menuItems, onClose, onAddToLabel, onOpenLabel, onOpenProduct, onSave, onSaveDisplayName, onSaveVariant, weekStateOf, loadSchedule, loadPlacements }: ProductSheetProps) {
   const [editing, setEditing] = useState(false);
   // The variant picked in the sheet (null = the card's), kept while editing so the sheet comes back to it
   const [viewing, setViewing] = useState<string | null>(null);
   const open = creating || !!item;
-  const showForm = creating || editing;
+  const showForm = !readOnly && (creating || editing);
 
   // A different product (or closing) leaves edit mode
   useEffect(() => { setEditing(false); setViewing(null); }, [item?.id, creating]);
+  useEffect(() => { if (readOnly) setEditing(false); }, [readOnly]);
 
   useEffect(() => {
     if (!open || showForm) return;
@@ -114,7 +117,8 @@ export function ProductSheet({ item, creating, weekOffset, labelDays, labelUse, 
             labelUse={labelUse}
             devices={devices}
             onClose={onClose}
-            onEdit={() => setEditing(true)}
+            onEdit={readOnly ? undefined : () => setEditing(true)}
+            readOnly={readOnly}
             viewing={viewing}
             onView={setViewing}
             onAddToLabel={onAddToLabel}
@@ -150,7 +154,7 @@ function SheetHeader({ title, subtitle, onClose, closeLabel = 'Close' }: {
   );
 }
 
-function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devices, onClose, onEdit, viewing, onView: setViewing, onAddToLabel, onOpenLabel, onSaveDisplayName, onOpenSize }: {
+function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devices, onClose, onEdit, readOnly, viewing, onView: setViewing, onAddToLabel, onOpenLabel, onSaveDisplayName, onOpenSize }: {
   item: MenuItem;
   // A custom product's stations and dayparts
   servedAt?: ServedStation[];
@@ -160,6 +164,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
   devices: Device[];
   onClose: () => void;
   onEdit?: () => void;
+  readOnly?: boolean;
   // The variant being viewed (its key); null opens on the one the card stands for
   viewing: string | null;
   onView: (key: string) => void;
@@ -284,7 +289,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
                 <div className="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{item.calories || '0'}</div>
               </div>
             </div>
-            <DisplayNameRow item={item} editable={!onEdit} onSave={value => onSaveDisplayName(item, value)} />
+            <DisplayNameRow item={item} editable={!onEdit && !readOnly} onSave={value => onSaveDisplayName(item, value)} />
           </>
         ) : (
           <>
@@ -313,7 +318,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
             </div>
 
             {/* Changed in Edit (every product can be edited) */}
-            <DisplayNameRow item={item} editable={!onEdit} onSave={value => onSaveDisplayName(item, value)} />
+            <DisplayNameRow item={item} editable={!onEdit && !readOnly} onSave={value => onSaveDisplayName(item, value)} />
 
             {description && !servedStation && (
               <RichText value={description} className="text-sm text-gray-600 dark:text-gray-300 leading-6 space-y-2" />

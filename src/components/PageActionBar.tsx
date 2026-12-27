@@ -1,5 +1,7 @@
 import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PinLock } from './Tablet';
+import { withPin } from '../lib/tablet';
 
 interface PageActionBarProps {
   onQuickAdd: () => void;
@@ -28,12 +30,13 @@ export function PageActionBar({ onQuickAdd, onAddImage, onClearPage, hasItems, c
         <Button
           variant="open"
           size="sm"
-          onClick={onAddImage}
+          onClick={withPin(onAddImage)}
           data-guide="add-image"
           className="flex-1 flex items-center justify-center gap-1.5 text-xs h-8"
         >
           <ImagePlus className="h-3.5 w-3.5" />
           Add image
+          <PinLock />
         </Button>
       )}
       {hasItems && (

@@ -22,6 +22,8 @@ import { QuickAddModal } from './QuickAddModal';
 import { ItemActionSheet } from './ItemActionSheet';
 import { SubstitutionFlow } from './SubstitutionFlow';
 import { PageActionBar } from './PageActionBar';
+import { PinLock } from './Tablet';
+import { withPin } from '../lib/tablet';
 import { AddImage, IMAGE_TYPES, PageImageCard } from './AddImage';
 import { imageDays, imageOn, type PageImages } from '../lib/pageImages';
 import type { DisplayToggle } from './DayToggle';
@@ -868,8 +870,8 @@ export function DeviceSettingsModal({
                                 image={pageImages.get(cover)}
                                 when={dayNum === null ? 'every day' : `on ${DAY_ABBR[dayNum]}`}
                                 behind={resolvedItems.length}
-                                onReplace={pageImages.size ? () => imageInput.current?.click() : undefined}
-                                onRemove={() => pageImages.set(currentPage.id, selectedDay, null)}
+                                onReplace={pageImages.size ? withPin(() => imageInput.current?.click()) : undefined}
+                                onRemove={withPin(() => pageImages.set(currentPage.id, selectedDay, null))}
                               />
                             )}
                             <div className={`space-y-2 ${cover ? 'opacity-60' : ''}`}>
@@ -1171,16 +1173,16 @@ export function DeviceSettingsModal({
                     )}
                     {canAddStation && (
                       <div className="mt-2">
-                        <Button data-guide="add-all" type="button" variant="open" onClick={addStation} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
-                          <Sparkles className="h-4 w-4" /> Auto Fill this station
+                        <Button data-guide="add-all" type="button" variant="open" onClick={withPin(addStation)} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
+                          <Sparkles className="h-4 w-4" /> Auto Fill this station <PinLock />
                         </Button>
                         <p id="auto-fill-scope" className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">{stationScope}</p>
                       </div>
                     )}
                     {!autoFill && addable.length > 0 && (
                       <div className="mt-2">
-                        <Button data-guide="add-all" type="button" variant="outline" onClick={addAll} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
-                          <Sparkles className="h-4 w-4" /> Auto Fill this station
+                        <Button data-guide="add-all" type="button" variant="outline" onClick={withPin(addAll)} aria-describedby="auto-fill-scope" className="w-full gap-1.5">
+                          <Sparkles className="h-4 w-4" /> Auto Fill this station <PinLock />
                         </Button>
                         <p id="auto-fill-scope" className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">{autoFillScope}</p>
                       </div>

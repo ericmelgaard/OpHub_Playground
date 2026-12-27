@@ -352,7 +352,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
   return (
     <>
     <div
-      className="fixed inset-x-0 top-16 bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="fixed inset-x-0 top-app bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-300"
       role="dialog"
       aria-modal="true"
       aria-label={item ? `Edit ${item.name.trim()}` : 'New product'}

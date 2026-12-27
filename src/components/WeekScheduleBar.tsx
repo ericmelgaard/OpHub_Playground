@@ -11,6 +11,8 @@ import {
   getWeekState, WeekState, formatEditingDay, WEEK_ORDER, localDate, repeatsReaching,
 } from '../lib/weekSchedule';
 import { useOpenDays } from '../lib/siteSettings';
+import { PinLock } from './Tablet';
+import { withPin } from '../lib/tablet';
 
 // Re-exported for existing importers.
 export const getWeekStartString = libGetWeekStartString;
@@ -324,11 +326,11 @@ export function WeekScheduleBar({
         )}
 
         <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <SegmentButton icon={Copy} label={isDefaultSelected ? 'Copy Core Menu' : 'Copy week'} onClick={onCopy} />
+          <SegmentButton icon={Copy} label={isDefaultSelected ? 'Copy Core Menu' : 'Copy week'} onClick={withPin(onCopy)} />
           <SegmentButton
             icon={ClipboardPaste}
             label="Paste"
-            onClick={onPaste}
+            onClick={withPin(onPaste)}
             disabled={!clipboardActive || isDefaultSelected || isPast || loadingSchedules}
             title={isDefaultSelected ? 'Paste into a specific week' : isPast ? 'This week is over' : clipboardActive ? 'Paste copied schedule here' : 'Nothing copied yet'}
             divider
@@ -339,7 +341,7 @@ export function WeekScheduleBar({
           <ActionButton
             icon={Repeat}
             label={repeats ? 'Repeating…' : 'Repeat…'}
-            onClick={onRepeat}
+            onClick={withPin(onRepeat)}
             active={repeats}
             disabled={loadingSchedules}
           />
@@ -350,15 +352,16 @@ export function WeekScheduleBar({
         {!isDefaultSelected && !isPast && (
           <>
             <button
-              onClick={onEmpty}
+              onClick={withPin(onEmpty)}
               disabled={loadingSchedules}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40"
             >
               <Eraser className="h-3.5 w-3.5" />
               Empty week
+              <PinLock />
             </button>
             {ownLabelCount > 0 && (
-              <ActionButton icon={RotateCcw} label="Reset week" onClick={onReset} variant="danger" disabled={loadingSchedules} />
+              <ActionButton icon={RotateCcw} label="Reset week" onClick={withPin(onReset)} variant="danger" disabled={loadingSchedules} />
             )}
           </>
         )}
@@ -485,6 +488,7 @@ function SegmentButton({ icon: Icon, label, onClick, disabled, title, divider }:
     >
       <Icon className="h-3.5 w-3.5" />
       {label}
+      <PinLock />
     </button>
   );
 }
@@ -510,6 +514,7 @@ function ActionButton({ icon: Icon, label, onClick, disabled, active, variant = 
     <button onClick={onClick} disabled={disabled} title={title} className={`${base} ${styles}`}>
       <Icon className="h-3.5 w-3.5" />
       {label}
+      <PinLock />
     </button>
   );
 }

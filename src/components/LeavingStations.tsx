@@ -9,6 +9,8 @@ import {
 } from '../lib/stationLeaving';
 import { inStations, stationOptions } from '../lib/stations';
 import { itemDayparts } from '../lib/productValues';
+import { PinLock } from './Tablet';
+import { withPin } from '../lib/tablet';
 
 // Stations on Auto Fill that are leaving the menu, above the products in Archiving soon
 export function LeavingStations({ stations, menuItems, onKeep, onRemove, onName }: {
@@ -43,14 +45,14 @@ export function LeavingStations({ stations, menuItems, onKeep, onRemove, onName 
             {s.state !== 'leaving' && (
               <div className="flex flex-wrap items-center gap-2 ml-auto">
                 {s.state === 'removed' ? (
-                  <Button variant="outline" onClick={() => onKeep(s)} className="gap-2"><RotateCcw className="h-4 w-4" /> Restore</Button>
+                  <Button variant="outline" onClick={withPin(() => onKeep(s))} className="gap-2"><RotateCcw className="h-4 w-4" /> Restore <PinLock /></Button>
                 ) : (
                   <>
-                    <Button variant="open" onClick={() => setNaming(s)}>It's now called…</Button>
-                    <Button variant="outline" disabled={s.removeOn! >= stationKeptUntil()} title={s.removeOn! >= stationKeptUntil() ? 'Kept today' : undefined} onClick={() => onKeep(s)} className="gap-2">
-                      <Clock className="h-4 w-4" /> Keep longer
+                    <Button variant="open" onClick={withPin(() => setNaming(s))} className="gap-2">It's now called… <PinLock /></Button>
+                    <Button variant="outline" disabled={s.removeOn! >= stationKeptUntil()} title={s.removeOn! >= stationKeptUntil() ? 'Kept today' : undefined} onClick={withPin(() => onKeep(s))} className="gap-2">
+                      <Clock className="h-4 w-4" /> Keep longer <PinLock />
                     </Button>
-                    <Button variant="outline" onClick={() => setRemoving(s)} className="gap-2"><Trash2 className="h-4 w-4" /> Remove now</Button>
+                    <Button variant="outline" onClick={withPin(() => setRemoving(s))} className="gap-2"><Trash2 className="h-4 w-4" /> Remove now <PinLock /></Button>
                   </>
                 )}
               </div>

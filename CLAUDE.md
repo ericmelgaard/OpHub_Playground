@@ -297,6 +297,15 @@ Reference: `src/components/AddImage.tsx`, rules in `src/lib/pageImages.ts`.
 - It waits for Save like any edit.
 - **Prototype only:** pictures are kept in this browser, not the database, and copying or repeating a week leaves them out.
 
+## Tablet mockup → "Try as a tablet" (approved 2026-12-27)
+Reference: `src/lib/tablet.ts`, `src/components/Tablet.tsx`. Sample data, no real sign-in or security.
+- On from the side panel or with `?tablet=1`, in that browser only. Off, nothing changes.
+- **Everyday** (no header bar) → **PIN** → **manager login** (header bar and side panel back).
+- An action that needs the PIN: run it through `withPin(fn)` and show `<PinLock />` on its button.
+  One that needs a login is left out until then (`tablet.needsLogin`), not shown disabled.
+- A queued label change that needed the PIN is marked `pin`, so Save asks again after a lock.
+- Full-screen pages start at `top-app` (`--app-top`), never `top-16`: the header bar can be hidden.
+
 ## Label edits → pending changes, then apply
 Reference: `src/lib/pendingChanges.ts`, `src/components/PendingChanges.tsx`.
 Edits on a label page are **pending changes** until applied; nothing is written before that.

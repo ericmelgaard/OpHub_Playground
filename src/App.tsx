@@ -59,6 +59,8 @@ import { useNfc } from './hooks/useNfc';
 import { deviceName, matchesDevice } from './lib/deviceName';
 import { DEFAULT_SITE_SETTINGS, SITE_ID, SiteSettings, SiteSettingsContext } from './lib/siteSettings';
 import { SiteSettingsPage } from './components/SiteSettingsPage';
+import { TabletScreens, TabletStrip, TabletTop } from './components/Tablet';
+import { useTablet } from './lib/tablet';
 import { GuideSpotlight, showGuideSpot } from './components/GuideSpotlight';
 import type { GuideShowMe } from './lib/userGuide';
 import { customAddDaypart, findVariant, pickVariant } from './lib/variants';
@@ -879,7 +881,7 @@ function App() {
 
   const queueChange = useCallback((
     deviceId: string,
-    change: Pick<PendingChange, 'summary' | 'daypart' | 'mergeKey' | 'mode' | 'substitution' | 'commit'> & { day?: number },
+    change: Pick<PendingChange, 'summary' | 'daypart' | 'mergeKey' | 'mode' | 'substitution' | 'pin' | 'commit'> & { day?: number },
   ) => {
     const { day, ...rest } = change;
     addPendingChange({
@@ -1006,6 +1008,8 @@ function App() {
     const key = `${deviceId}|${draftContext}`;
     queueChange(deviceId, {
       ...change,
+      // The station itself, not a product someone puts on or leaves off
+      pin: stations,
       commit: async () => {
         const draft = getDraft(key);
         const daypart = draft?.device.pages.find(p => p.id === pageId)?.daypart;
@@ -1047,6 +1051,7 @@ function App() {
     const key = `${deviceId}|${draftContext}`;
     queueChange(deviceId, {
       ...change,
+      pin: true,
       commit: async () => {
         const draft = getDraft(key);
         if (draft && draftContext) saveImages(draft.device, draftContext);
@@ -1680,11 +1685,33 @@ function App() {
     localStorage.setItem('quickActionConfigs', JSON.stringify(toSave));
   }, []);
 
+  // MOCKUP: on a tablet (lib/tablet.ts). Pages start at the top without the header bar, or under the
+  // strip that says who's there. Locking closes what needed the sign-in and goes back to its own store.
+  const tablet = useTablet();
+  useEffect(() => {
+    const strip = tablet.on && tablet.mode !== 'everyday' ? 3.5 : 0;
+    document.documentElement.style.setProperty('--app-top', `${(tablet.bare ? 0 : 4) + strip}rem`);
+  }, [tablet.on, tablet.bare, tablet.mode]);
+  const tabletStore = tablet.on ? tablet.tablet?.storeId : undefined;
+  useEffect(() => {
+    if (!tablet.needsLogin) return;
+    setIsSidebarOpen(false);
+    setShowLocationModal(false);
+    setShowSiteSettings(false);
+    setShowCustomizeModal(false);
+    setCreatingProduct(false);
+    if (tabletStore) setSelectedStore(tabletStore);
+  }, [tablet.needsLogin, tabletStore]);
+  const onTabletPage = selectedQuickAction === 'smart-labels' || selectedQuickAction === 'products';
+  useEffect(() => {
+    if (tablet.needsLogin && !onTabletPage) switchQuickAction('smart-labels');
+  }, [tablet.needsLogin, onTabletPage, switchQuickAction]);
+
   return (
     <SiteSettingsContext.Provider value={siteSettings}>
     <div className={theme}>
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white">
-        <Navigation
+        {!tablet.bare && <Navigation
           onShowMe={handleShowMe}
           notifications={notifications}
           setNotifications={setNotifications}
@@ -1782,7 +1809,8 @@ function App() {
               }
             }
           })}
-        />
+        />}
+        <TabletStrip />
 
         <Sidebar
           isOpen={isSidebarOpen}
@@ -1797,15 +1825,18 @@ function App() {
         />
 
         <div className="w-full mx-auto">
-          <main className="pt-16">
+          <main className="pt-app">
+            <TabletTop />
             <QuickActionBar
               selectedAction={selectedQuickAction}
               onActionSelect={handleQuickActionSelect}
               devices={devices}
               retailLabels={retailLabels}
               menuItems={menuItems}
-              onCustomize={handleCustomize}
-              actionConfigs={quickActionConfigs}
+              onCustomize={tablet.needsLogin ? undefined : handleCustomize}
+              actionConfigs={tablet.needsLogin
+                ? quickActionConfigs.filter(c => c.id === 'smart-labels' || c.id === 'products').map(c => ({ ...c, visible: true }))
+                : quickActionConfigs}
             />
 
             <div className="mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -1831,14 +1862,14 @@ function App() {
                 {selectedQuickAction === 'products' && (
                   <div className="flex items-center gap-2">
                     <ProductRefreshButton refresh={productRefresh} />
-                    <button
+                    {!tablet.needsLogin && <button
                       onClick={() => setCreatingProduct(true)}
                       data-guide="create-product"
                       className="flex items-center gap-2 h-12 px-4 text-sm font-medium rounded-lg transition-colors border border-brand bg-white text-brand-action-dark hover:bg-sky-50 dark:bg-gray-800 dark:text-brand-light dark:hover:bg-sky-900/30"
                     >
                       <Plus className="h-4 w-4" />
                       <span>Create Product</span>
-                    </button>
+                    </button>}
                   </div>
                 )}
               </div>
@@ -2101,7 +2132,7 @@ function App() {
         />
 
         {showDeviceWorkflow && selectedDevice && (
-          <div className="fixed inset-x-0 top-16 bottom-0 z-40">
+          <div className="fixed inset-x-0 top-app bottom-0 z-40">
           <DeviceFirstWorkflow
             devices={devices}
             menuItems={menuItems}
@@ -2163,14 +2194,14 @@ function App() {
                 });
               }
             }}
-            onRenameDevice={async (deviceId, name) => {
+            onRenameDevice={tablet.needsLogin ? undefined : async (deviceId, name) => {
               await api.setDeviceName(deviceId, name);
               const updatedDevices = await api.getDevices();
               setDevices(updatedDevices);
               setSelectedDevice(prev => (prev && prev.id === deviceId ? updatedDevices.find(d => d.id === deviceId) ?? prev : prev));
             }}
             setNotifications={setNotifications}
-            onCreateMenuItem={async (data) => {
+            onCreateMenuItem={tablet.needsLogin ? undefined : async (data) => {
               try {
                 return await createMenuItem(data);
               } catch (err) {
@@ -2186,6 +2217,7 @@ function App() {
           onOpenProduct={setProductSheetItem}
           item={openProduct}
           creating={creatingProduct}
+          readOnly={tablet.needsLogin}
           weekOffset={selectedCycleWeek}
           labelDays={productSheetItem ? productLabelDays.get(productSheetItem.mrn) : undefined}
           labelUse={productSheetItem ? productLabelUse.get(productSheetItem.mrn) : undefined}
@@ -2229,6 +2261,7 @@ function App() {
         />
 
         <GuideSpotlight />
+        <TabletScreens stores={stores} />
         {!showSiteSettings && <PendingChangesBar openDeviceId={showDeviceWorkflow ? selectedDevice?.id : undefined} />}
         {weekAction && <WeekActionDialog key={weekAction.title} action={weekAction} onClose={closeWeekAction} />}
         {repeatOpen && (
