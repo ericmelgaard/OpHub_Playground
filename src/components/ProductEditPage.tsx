@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from 'react';
 import {
   X, Plus, Leaf, Link2, Unlink, PenLine, Loader2, Check, ListChecks, Package, Image as ImageIcon,
-  Layers, CalendarDays, Building2, ChevronLeft, ChevronRight, LayoutTemplate, MapPin, Plug,
+  Layers, CalendarDays, Building2, ChevronLeft, ChevronRight, LayoutTemplate, Lock, MapPin, Plug,
 } from 'lucide-react';
 import { SaveButton } from './SaveButton';
 import { MenuItem, ProductField, ProductValues, ProductVariant, VariantField } from '../types';
@@ -611,21 +611,25 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
               )}
               <div>
                 <div className="flex items-center text-xs text-gray-500 dark:text-gray-400 mb-1.5">Contains{localMark('allergens')}</div>
+                {source && <p className="mb-1.5 text-xs text-gray-500 dark:text-gray-400">Add any that apply here. {sourceName}'s own can't be turned off.</p>}
                 <div className="flex flex-wrap gap-1.5">
                   {allergenOptions.map(a => {
                     const on = allergens.has(a);
+                    const locked = !!source && splitAllergens(source.allergens).includes(a);
                     return (
                       <button
                         key={a}
                         type="button"
                         aria-pressed={on}
+                        disabled={locked}
                         onClick={() => setAllergens(toggle(allergens, a))}
-                        className={`h-8 px-3 rounded-full border text-xs font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium transition-colors ${
                           on
                             ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
                             : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                         }`}
                       >
+                        {locked && <Lock className="h-3 w-3" aria-label={`From ${sourceName}`} />}
                         {a}
                       </button>
                     );

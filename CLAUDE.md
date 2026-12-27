@@ -91,6 +91,8 @@ Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and 
   open label: `fixed inset-x-0 top-16 bottom-0` under the top nav, a header bar (close `X`, name,
   "ID · {source} {ID label} · local values", `SaveButton` / Create product), the **Sections** bookmark
   nav on the left (`w-56`, its own scroll, scroll-spy) and the content scrolling beside it.
+- **A source's own allergens can't be turned off (approved 2026-12-27).** They have a lock; a store can add others.
+  Icons can be added and taken off. No rules about which icons and allergens go together.
 - **Create product can start from another one (approved 2026-12-26):** "Fill from an existing product"
   (`CopyFromProduct.tsx`, shared with Quick Add) fills every value on the page, allergens and dietary icons too,
   and says to check them. A name already typed is kept. A custom product's stations come along; a source's don't.

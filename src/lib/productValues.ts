@@ -81,6 +81,15 @@ export function localDiff(source: ProductValues, next: ProductValues): Partial<P
   return out;
 }
 
+const allergenNames = (s: string) => s.split(',').map(a => a.trim()).filter(Boolean);
+
+// The source's allergens, then the ones added here. One the source sends too shows once.
+export function withSourceAllergens(source: string, local: string): string {
+  const own = allergenNames(source);
+  const has = new Set(own.map(a => a.toLowerCase()));
+  return [...own, ...allergenNames(local).filter(a => !has.has(a.toLowerCase()))].join(', ');
+}
+
 // Lays local values over a source product. Keeps the source's values on `source`.
 export function applyLocalValues(item: MenuItem, local: Partial<ProductValues> | undefined): MenuItem {
   const source = valuesOf(item);
@@ -94,7 +103,8 @@ export function applyLocalValues(item: MenuItem, local: Partial<ProductValues> |
   }
   if ('price' in local) out.price = local.price ?? item.price;
   if ('ingredients' in local) out.ingredients = local.ingredients ?? '';
-  if ('allergens' in local) out.allergens = local.allergens ?? '';
+  // The source's own always stay (approved 2026-12-27): a store can only add
+  if ('allergens' in local) out.allergens = withSourceAllergens(source.allergens, local.allergens ?? '');
   if ('icons' in local) {
     out.iconImages = local.icons ?? [];
     out.icons = (local.icons ?? []).map(i => i.name);

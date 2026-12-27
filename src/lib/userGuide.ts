@@ -66,6 +66,13 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     section: 'items',
   },
   {
+    id: '2026-12-27-allergens',
+    date: '2026-12-27',
+    title: 'Add an allergen to a product',
+    text: 'Edit a product to add an allergen your kitchen knows about. The ones that came with the product have a lock and always stay. Dietary icons can be added or taken off.',
+    section: 'products',
+  },
+  {
     id: '2026-12-26-nutrition',
     date: '2026-12-26',
     title: 'See nutrition on a product',
