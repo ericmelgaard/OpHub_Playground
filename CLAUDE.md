@@ -349,11 +349,20 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     **Sample data:** the menu's end isn't stored. The first real station on Auto Fill gets the notice only; two made-up ones
     have left. Their entries carry `sample` and are never saved.
   - Needs `supabase/migrations/20261226210000_auto_fill.sql`. Without it the button adds what's listed one by one.
+- **Available Items is one list everywhere (approved 2026-12-28).** A single page and All pages use the
+  same filters, rows and Not available: rules in `src/lib/availableItems.ts` (`useAvailableItems()`),
+  layout in `src/components/AvailableItemsPanel.tsx`. Never give one of them its own copy. They differ
+  only in where an add goes (that page, or every page), and dragging and Auto Fill need one page.
 - **Available Items daypart: the daypart picked is the link (approved 2026-11-15).** A dropdown
   chip next to Station (`DaypartFilter` in `src/components/StationPicker.tsx`), with counts.
-  - It always lists **one daypart**; there's no All dayparts choice. It opens on the page's
-    daypart when it can list it; otherwise nothing is picked and the list says "Pick a daypart to
-    add from" with a button per daypart (color dot from `daypartColor()`).
+  - **All available dayparts** (2026-12-28) is the first choice, on every page. A page opens on its
+    own daypart when it can list it; All pages, and a page with nothing of its own to list, open on
+    All available dayparts.
+  - With all dayparts listed, an item is taken from the page's daypart when that serves it, else from
+    its own first daypart, and its row says which ("Follows Breakfast") before you tap
+    (`targetOn()`). To choose another, pick that daypart. With a station picked, only dayparts where
+    that station serves the item count.
+  - Auto Fill needs one daypart and one station, so it isn't there on All available dayparts.
   - The choices are the dayparts in the product data (the source may send ones labels don't, like
     Brunch), plus the page's daypart while custom products are offered there (a Dinner page with no
     Dinner source). No Dinner when nothing is offered at Dinner. "All Day" in the list is a real
@@ -411,10 +420,10 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   - **One add, one question at most** (`addToPages()` in `DeviceSettingsModal.tsx`): the daypart
     is already settled, so the station chooser opens only when that daypart has several stations,
     once per daypart for all its pages, never once per page. The dashed `+ Lunch` chips do the same.
-  - Available Items has a daypart choice (`DaypartFilter`): **Dayparts on this label** (default:
-    products some page's daypart serves) or any daypart in the product data, pageless ones marked
-    "· no page". Picking a pageless daypart is how its products go on every page. Rows say where
-    they'd go ("All 3 pages · follows Salad Bar").
+  - Available Items is the shared list (above). It opens on **All available dayparts**, so items from a
+    daypart with no page (Salad Bar) are there without looking for them. Rows say where they'd go
+    ("Adds to all 3 pages · follows Salad Bar"). On one day, items not offered that day are under
+    **Not available {day}**, with Add anyway, as on one page.
 - **Day availability (Off / Auto / On)** on a label page is per day of the week being edited
   (`src/lib/labelDisplay.ts`). Auto follows the product's days; On adds the day for this label,
   Off removes it. It never means priority — drag order does. "Every day" sets all 7 days and shows

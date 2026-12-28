@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Clock, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Clock, Plus, Trash2 } from 'lucide-react';
 import { Device, DevicePage, MenuItem, SubstitutionKey, Substitution } from '../types';
 import { Button } from '@/components/ui/button';
 import { DAY_ABBR } from '../lib/availability';
 import { daypartColor } from '../lib/daypartColors';
 import {
-  getShownItems, isBaseOffered, isCustomItem, isItemOfferedOn, isOfferedEveryDay, isOfferedOnDay, offeredDays, toggleFor, labelName, followsSource,
+  getShownItems, isItemOfferedOn, isOfferedEveryDay, isOfferedOnDay, offeredDays, toggleFor, labelName, followsSource,
   type LabelDayOverrides,
-  customOfferedOn,
 } from '../lib/labelDisplay';
-import { servesDaypart, productDayparts } from '../lib/stations';
-import { itemDayparts } from '../lib/productValues';
-import { sortDayparts } from '../lib/weekSchedule';
-import { DaypartFilter, type DaypartOption } from './StationPicker';
-import { plainText } from '../lib/richText';
+import { AvailableItemsPanel } from './AvailableItemsPanel';
+import { targetOn, type AvailableItem, type AvailableItems } from '../lib/availableItems';
 import { LabelName } from './RichText';
 import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import type { DisplayToggle } from './DayToggle';
@@ -24,16 +20,16 @@ interface AllDaypartsEditorProps {
   device: Device;
   // Day being edited, or 'every-day' for the whole week
   selectedDay: number | 'every-day';
-  menuItems: MenuItem[];
+  // The label's Available Items, the same list a page has
+  available: AvailableItems;
   toggles: LabelDayOverrides;
   substitutionMap: Map<SubstitutionKey, Substitution>;
   // Why day On / Off can't be used here (Core Menu)
   dayOverridesLocked?: string;
-  initialSearch?: string;
-  // Adds one item to one page (the label page's single add path); `follows` links it to a
-  // source daypart that has no page on this label (All Day, Salad Bar)
-  onAdd?: (item: MenuItem, pageId: string, follows?: string) => void;
-  // One add across several pages: asks for the station once, not once per page
+  openNotAvailable?: boolean;
+  // Adds from Available Items to every page its row names
+  onAdd?: (entry: AvailableItem) => void;
+  // One item to one more page (the dashed chips); `follows` links it to the daypart it takes there
   onAddToPages?: (item: MenuItem, adds: { pageId: string; follows?: string }[]) => void;
   onRemove?: (itemId: number, pageId: string) => void;
   onToggle?: (pageId: string, itemId: number, toggle: DisplayToggle) => void;
@@ -50,32 +46,22 @@ interface Row {
   allPages: DevicePage[];
 }
 
-// A page adding would put a product on; `follows` = the product's own daypart it follows there
-interface Target {
-  page: DevicePage;
-  follows?: string;
-}
-
 // All pages on a label page: every item on the label for the day (or week) in scope, once,
 // with actions that apply to every page it's on. Order, substitutions and Auto Fill belong
 // to one page's list, so those stay inside a single page.
 export function AllDaypartsEditor({
-  device, selectedDay, menuItems, toggles, substitutionMap, dayOverridesLocked, initialSearch = '',
+  device, selectedDay, available, toggles, substitutionMap, dayOverridesLocked, openNotAvailable,
   onAdd, onAddToPages, onRemove, onToggle, onEditDaypart,
 }: AllDaypartsEditorProps) {
   const dayNum = selectedDay === 'every-day' ? null : selectedDay;
   useEffect(() => { setJustTurnedOff(new Set()); }, [dayNum, device.id]);
   const when = dayNum === null ? 'every day' : DAY_ABBR[dayNum];
-  const [search, setSearch] = useState(initialSearch);
   const [showNotAvailable, setShowNotAvailable] = useState(false);
   // Items turned Off while looking at this day stay in the list so it can be undone
   const [justTurnedOff, setJustTurnedOff] = useState<Set<number>>(new Set());
   const [confirmRemove, setConfirmRemove] = useState<Row | null>(null);
 
-  const pages = useMemo(() => {
-    const order = sortDayparts(device.pages.map(p => p.daypart));
-    return [...device.pages].sort((a, b) => order.indexOf(a.daypart) - order.indexOf(b.daypart));
-  }, [device.pages]);
+  const { pages } = available;
 
   // What each page shows, by the same rule the label preview uses
   const shownByPage = useMemo(() => new Map(pages.map(p => [
@@ -116,92 +102,11 @@ export function AllDaypartsEditor({
 
   const assignedIds = useMemo(() => new Set(pages.flatMap(p => p.assignedItems.map(i => i.id))), [pages]);
 
-  // Source daypart Available Items lists; '' = the dayparts of this label's pages
-  const [browse, setBrowse] = useState('');
-  const pageDayparts = useMemo(() => new Set(pages.map(p => p.daypart)), [pages]);
-  const inBrowse = (item: MenuItem, b: string) =>
-    !b || (isCustomItem(item) ? servesDaypart(item, b) : itemDayparts(item).includes(b));
-
-  // The product's own daypart it follows on a page whose daypart doesn't serve it, the same as
-  // adding from another daypart on one page: the daypart browsed when it's one of the product's,
-  // else one with no page on this label (All Day, Salad Bar), else its first. Custom products
-  // never follow a daypart.
-  const followedFor = (item: MenuItem, b: string) => {
-    if (isCustomItem(item)) return undefined;
-    const dps = itemDayparts(item);
-    if (b && dps.includes(b)) return b;
-    return dps.find(d => !pageDayparts.has(d)) ?? sortDayparts(dps)[0];
-  };
-
-  // Where adding puts a product: every page, like Every day adds to every day (pages already
-  // holding it are skipped). Each page takes it the way adding on that page would:
-  // 1. the page's daypart serves it: on it as usual (Auto follows that daypart)
-  // 2. it doesn't: on it following the product's own daypart ("Follows Breakfast", its days)
-  // Custom products have no days to follow, so they go on their own dayparts' pages only.
-  const targetsFor = (item: MenuItem, b = browse): Target[] => {
-    const follows = followedFor(item, b);
-    return pages
-      .filter(p => !p.assignedItems.some(i => i.id === item.id))
-      .flatMap((p): Target[] => servesDaypart(item, p.daypart) ? [{ page: p }]
-        : follows ? [{ page: p, follows }]
-        : []);
-  };
-  const asAdded = (item: MenuItem, t: Target): MenuItem => t.follows ? { ...item, followsDaypart: t.follows } : item;
-  const offeredAt = (item: MenuItem, t: Target) => dayNum === null
-    ? offeredDays(asAdded(item, t), t.page.daypart).length > 0
-    : isBaseOffered(asAdded(item, t), t.page.daypart, dayNum);
-
-  // On a single day: dayparts already holding the item where it isn't showing that day.
-  // Adding it again turns the day on there.
-  const againFor = (item: MenuItem) => dayNum === null ? [] : pages.filter(p =>
-    p.assignedItems.some(i => i.id === item.id) && !isOfferedOnDay(onPage(p, item), p.daypart, dayNum, toggles[p.id]?.[item.id]));
-
-  // Listed for a daypart choice: matches the search, belongs to it, and has a page to go on
-  // that day. With the label's own dayparts ('') a page's daypart must serve it; a product only
-  // from a pageless daypart (Salad Bar) is listed by picking that daypart.
-  const listed = (item: MenuItem, b: string) => {
-    const q = search.trim().toLowerCase();
-    if (q && !item.name.toLowerCase().includes(q) && !plainText(item.description).toLowerCase().includes(q)) return false;
-    if (!inBrowse(item, b)) return false;
-    // Same source rule for items already on the label: up top only if the source offers it
-    // that day on one of those pages (items without a source: always)
-    if (againFor(item).some(p => isCustomItem(item) || isBaseOffered(onPage(p, item), p.daypart, dayNum!))) return true;
-    const targets = targetsFor(item, b);
-    if (targets.length === 0) return false;
-    if (!b && !targets.some(t => !t.follows)) return false;
-    // Custom products are offered on the days set on them; adding turns those on
-    if (isCustomItem(item)) return dayNum === null || targets.some(t => customOfferedOn(item, dayNum, t.page.daypart));
-    return targets.some(t => offeredAt(item, t));
-  };
-
-  const available = useMemo(
-    () => menuItems.filter(item => listed(item, browse)).sort((a, b) => a.name.localeCompare(b.name)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [menuItems, search, pages, dayNum, toggles, browse]);
-
-  // The daypart choice: the label's own dayparts, then every daypart in the product data
-  const daypartOptions: DaypartOption[] = useMemo(() => {
-    const data = sortDayparts(new Set(menuItems.flatMap(productDayparts)));
-    return [
-      { value: '', label: 'Dayparts on this label', count: menuItems.filter(i => listed(i, '')).length },
-      ...data.map(dp => ({
-        value: dp,
-        label: pageDayparts.has(dp) ? dp : `${dp} · no page`,
-        count: menuItems.filter(i => listed(i, dp)).length,
-      })),
-    ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menuItems, search, pages, dayNum, toggles]);
-
-  // New pages get the item; pages already holding it get this day back
-  // (Auto when the source offers it that day, else On)
-  const addTo = (item: MenuItem, targets: Target[], again: DevicePage[]) => {
-    const adds = targets.map(t => ({ pageId: t.page.id, follows: t.follows }));
-    if (onAddToPages) onAddToPages(item, adds);
-    else adds.forEach(a => onAdd?.(item, a.pageId, a.follows));
-    if (dayNum === null || !canToggle) return;
-    again.forEach(p => onToggle!(p.id, item.id, !isCustomItem(item) && isBaseOffered(onPage(p, item), p.daypart, dayNum) ? 'auto' : 'on'));
-  };
+  // More pages an item can go on, each taking it the way adding on that page would
+  const labelDayparts = useMemo(() => new Set(pages.map(p => p.daypart)), [pages]);
+  const targetsFor = (item: MenuItem) => pages
+    .filter(p => !p.assignedItems.some(i => i.id === item.id))
+    .flatMap(p => targetOn(item, p, { labelDayparts }) ?? []);
 
   const rowState = (r: Row) => {
     // Days to follow on a page: linked to a source and offered in that daypart
@@ -329,13 +234,11 @@ export function AllDaypartsEditor({
                         {p.daypart} · Not available
                       </button>
                     ))}
-                    {onAdd && missing.map(t => (
+                    {onAddToPages && missing.map(t => (
                       <button
                         key={t.page.id}
                         type="button"
-                        onClick={() => onAddToPages
-                          ? onAddToPages(r.item, [{ pageId: t.page.id, follows: t.follows }])
-                          : onAdd(r.item, t.page.id, t.follows)}
+                        onClick={() => onAddToPages(r.item, [{ pageId: t.page.id, follows: t.follows }])}
                         title={t.follows ? `Add to ${t.page.daypart} · follows ${t.follows}` : `Add to ${t.page.daypart}`}
                         className="inline-flex items-center gap-0.5 h-6 px-2 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-[11px] text-gray-500 dark:text-gray-400 hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-300"
                       >
@@ -417,79 +320,8 @@ export function AllDaypartsEditor({
         )}
       </div>
 
-      {/* Right: products that can still go on one or more dayparts */}
-      {onAdd && <div className="flex flex-col min-h-0 bg-gray-50 dark:bg-gray-900/30 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div className="px-3 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0">
-          <div className="flex items-center gap-2 mb-2">
-            <h4 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <Plus className="h-4 w-4 text-sky-500" />Available Items
-            </h4>
-            <span className="text-xs text-gray-400">{available.length}</span>
-          </div>
-          <div className="flex items-center gap-2 mb-2">
-            <DaypartFilter
-              options={daypartOptions}
-              value={browse}
-              pageDaypart=""
-              pageLabel="Dayparts on this label"
-              note="Items from a daypart with no page go on every page and follow its days"
-              onChange={setBrowse}
-              triggerClassName="h-8 px-2.5 rounded-lg border text-xs font-medium border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
-            />
-          </div>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search products..."
-              aria-label="Search products"
-              className="w-full h-12 pl-8 pr-3 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-sky-600"
-            />
-          </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Adds to every page{dayNum !== null ? `, for products offered ${DAY_ABBR[dayNum]}` : ''}. Pages of another daypart show it on its own daypart's days.
-          </p>
-        </div>
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-gray-100 dark:divide-gray-700/50">
-          {available.length === 0 && (
-            <p className="px-3 py-8 text-center text-xs text-gray-400">No items available</p>
-          )}
-          {available.map(item => {
-            const again = againFor(item);
-            const targets = targetsFor(item);
-            const all = [...again, ...targets.map(t => t.page)];
-            const follows = targets.find(t => t.follows)?.follows;
-            const everyPage = all.length === pages.length && pages.length > 1;
-            return (
-              <div key={item.id} className="flex items-center gap-2 px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium truncate text-gray-900 dark:text-white">{item.name}</p>
-                  {/* Where adding puts it, in words: page names in daypart colors or a count on
-                      the + read like serving locations ("Served at"), which they aren't */}
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">
-                    {everyPage ? `Adds to all ${all.length} pages` : `Adds to ${all.map(p => p.daypart).join(', ')}`}
-                    {follows && ` · follows ${follows}`}
-                  </p>
-                  {again.length > 0 && (
-                    <p className="text-[10px] text-sky-700 dark:text-sky-400 mt-0.5">On this label · add to show it {dayNum !== null ? DAY_ABBR[dayNum] : ''}</p>
-                  )}
-                </div>
-                <span className="text-xs font-semibold flex-shrink-0 text-gray-700 dark:text-gray-300 ml-2">${item.price}</span>
-                  <button
-                    onClick={() => addTo(item, targets, again)}
-                    aria-label={`Add ${item.name} to ${all.map(p => p.daypart).join(', ')}`}
-                    title={all.length > 1 ? `Add to ${all.length} pages` : `Add to ${all[0]?.daypart ?? ''}`}
-                    className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors"
-                  >
-                    <Plus className="h-5 w-5" />
-                  </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>}
+      {/* Right: products that can still go on one or more pages */}
+      {onAdd && <AvailableItemsPanel list={available} onAdd={onAdd} openNotAvailable={openNotAvailable} />}
 
       {/* Removing from several dayparts is a batch, so it asks first */}
       {confirmRemove && (
