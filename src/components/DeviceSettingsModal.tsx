@@ -473,11 +473,13 @@ export function DeviceSettingsModal({
     initialFilters,
   });
 
+  // The same empty set when there's nothing to clear, so the lists aren't worked out again
+  useEffect(() => { setJustTurnedOff(prev => (prev.size ? new Set() : prev)); }, [selectedDay, activeDaypart, selectedDeviceSettings?.id]);
+
   if (!showDeviceSettingsModal || !selectedDeviceSettings) return null;
 
   const device = selectedDeviceSettings;
   const dayNum = selectedDay === 'every-day' ? null : selectedDay;
-  useEffect(() => { setJustTurnedOff(new Set()); }, [selectedDay, activeDaypart, selectedDeviceSettings?.id]);
   const currentPage = activeDaypart ? device.pages.find(p => p.daypart === activeDaypart) : null;
 
   const assignedIds = new Set(currentPage?.assignedItems.map(i => i.id) ?? []);
