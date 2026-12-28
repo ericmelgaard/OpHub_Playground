@@ -101,7 +101,8 @@ const USUAL_HOURS: Record<string, NonNullable<DevicePage['schedule']>> = {
 // The daypart Smart Labels opens on: one that's on now, else the next today, else All Day, else the first.
 // `dayparts` are the labels' own, in serving order.
 export function startingDaypart(pages: PageHours[], dayparts: string[], now = new Date()): string | null {
-  const timed = pages.flatMap(p => {
+  // All Day is always on, so it would always win
+  const timed = pages.filter(p => p.daypart !== 'All Day').flatMap(p => {
     const hours = p.schedule ?? USUAL_HOURS[p.daypart];
     return hours ? [{ daypart: p.daypart, hours }] : [];
   });
