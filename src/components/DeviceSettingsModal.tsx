@@ -770,8 +770,8 @@ export function DeviceSettingsModal({
                                                 <GripVertical className="h-4 w-4 text-amber-400 dark:text-amber-500 cursor-move" />
                                               </div>
                                               <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5">
-                                                  <span className="text-sm font-medium truncate text-gray-900 dark:text-white"><LabelName item={item} /></span>
+                                                <div className="flex flex-wrap items-center gap-x-1.5">
+                                                  <span className="max-w-full text-sm font-medium truncate text-gray-900 dark:text-white"><LabelName item={item} /></span>
                                                   <span className="inline-flex items-center gap-0.5 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[9px] font-semibold px-1.5 py-0.5 rounded flex-shrink-0">
                                                     <ArrowLeftRight className="h-2.5 w-2.5" />
                                                     Sub
@@ -810,8 +810,8 @@ export function DeviceSettingsModal({
                                                 <GripVertical className="h-4 w-4 text-gray-400 dark:text-gray-500 cursor-move" />
                                               </div>
                                               <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5">
-                                                  <span className={`text-sm font-medium truncate ${
+                                                <div className="flex flex-wrap items-center gap-x-1.5">
+                                                  <span className={`max-w-full text-sm font-medium truncate ${
                                                     toggleState === 'off' ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-gray-900 dark:text-white'
                                                   }`}><LabelName item={item} />{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</span>
                                                   {hasSub && <span className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" title="Has substitution on another day" />}
