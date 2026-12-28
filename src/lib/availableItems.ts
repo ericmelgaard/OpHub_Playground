@@ -48,6 +48,15 @@ export function targetOn(item: MenuItem, page: DevicePage, { browse = ANY_DAYPAR
   return from ? follow(from) : null;
 }
 
+// The dayparts a station has products in, in serving order
+export const stationDayparts = (items: MenuItem[], key: string): string[] =>
+  sortDayparts(new Set(items.flatMap(i => itemDayparts(i).filter(d => d !== 'Custom' && inStations(i, new Set([key]), d)))));
+
+// Which daypart Auto Fill takes a station from while all dayparts are listed: the page's own, or the only
+// one. Else null: a person picks.
+export const autoFillFrom = (pageDaypart: string, dayparts: string[]): string | null =>
+  dayparts.includes(pageDaypart) ? pageDaypart : dayparts.length === 1 ? dayparts[0] : null;
+
 export interface AvailableItem {
   item: MenuItem;
   // Offered in scope; otherwise it's under Not available
@@ -108,6 +117,9 @@ export function useAvailableItems({ device, page, menuItems, day, toggles, stays
   // The station filter rests while the station doesn't serve the daypart picked; it comes back with one it serves
   const station = stationPicked && menuItems.some(i => itemStations(i, daypart).some(n => stationKey(n) === stationPicked))
     ? stationPicked : null;
+
+  // Where the station could be taken from while no daypart is picked
+  const stationIn = useMemo(() => (station && !daypart ? stationDayparts(menuItems, station) : []), [menuItems, station, daypart]);
 
   // What narrows a product's serving location: the Station filter, else the one picked in its sheet
   const stationKeysFor = (item: MenuItem, dp: string, picked = station): Set<string> =>
@@ -219,7 +231,7 @@ export function useAvailableItems({ device, page, menuItems, day, toggles, stays
   };
 
   return {
-    ...lists, pages, all, day, search, setSearch, browse, setBrowse, daypart, station, setStation,
+    ...lists, pages, all, day, search, setSearch, browse, setBrowse, daypart, station, setStation, stationIn,
     stationKeysFor, onPageThatDay, describe,
   };
 }
