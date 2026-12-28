@@ -177,7 +177,7 @@ export function AllDaypartsEditor({
                 }`}
               >
                 {/* Where the row is narrow, Off / Auto / On goes under the name */}
-                <div className="min-w-0 grow shrink basis-52">
+                <div className="min-w-0 grow shrink basis-40">
                   <p className={`text-sm font-medium truncate ${toggle === 'off' ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-white'}`}>
                     <LabelName item={r.item} />
                     {someDays && <span className="ml-1.5 align-middle"><SomeDaysTag /></span>}
