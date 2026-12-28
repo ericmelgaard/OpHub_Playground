@@ -394,6 +394,12 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   every day the preview says "Nothing shows every day". **All pages** has no preview: it shows
   "Pick a page to preview" with a button per page (the live one marked). A label with only
   one page has no All pages choice and always opens on its page.
+- **A label opens on the daypart picked above the list (approved 2026-12-28), never on All pages**, which
+  is only ever tapped; the next label opens on a page again. The daypart picker lists the labels' own
+  dayparts (no All pages: a row's items and day pills need one) and starts on what's on now by the
+  labels' hours (`startingDaypart()`), else the next today, else All Day. Breakfast, Lunch, Dinner and
+  Late Night pages with no hours use the usual ones. A label without that daypart opens on its page
+  that's on now, else its first (`pageToOpen()`); its row says "No Lunch page" and has no day pills.
 - **Every day and All pages mirror each other** on a label page (renamed from All dayparts
   2026-12-22: a label holds pages, and a page's daypart is its setting): Every day edits one page
   across the week; **All pages** edits the day (or week) in scope across every page

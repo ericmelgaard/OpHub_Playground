@@ -79,11 +79,43 @@ const toMinutes = (hhmm: string) => {
   return h * 60 + (m || 0);
 };
 
-// Whether the page's hours hold this moment; hours may run past midnight (20:00 – 02:00)
-export function isPageLive(page: DevicePage, now = new Date()): boolean {
-  if (!page.schedule) return false;
+type PageHours = Pick<DevicePage, 'daypart' | 'schedule'>;
+const holds = ({ startTime, endTime }: { startTime: string; endTime: string }, now: Date) => {
   const mins = now.getHours() * 60 + now.getMinutes();
-  const start = toMinutes(page.schedule.startTime);
-  const end = toMinutes(page.schedule.endTime);
+  const start = toMinutes(startTime);
+  const end = toMinutes(endTime);
   return start <= end ? mins >= start && mins < end : mins >= start || mins < end;
+};
+
+// Whether the page's hours hold this moment; hours may run past midnight (20:00 – 02:00)
+export const isPageLive = (page: PageHours, now = new Date()): boolean => !!page.schedule && holds(page.schedule, now);
+
+// For pages with no hours of their own
+const USUAL_HOURS: Record<string, NonNullable<DevicePage['schedule']>> = {
+  Breakfast: { startTime: '05:00', endTime: '10:00' },
+  Lunch: { startTime: '10:00', endTime: '15:00' },
+  Dinner: { startTime: '15:00', endTime: '20:00' },
+  'Late Night': { startTime: '20:00', endTime: '05:00' },
+};
+
+// The daypart Smart Labels opens on: one that's on now, else the next today, else All Day, else the first.
+// `dayparts` are the labels' own, in serving order.
+export function startingDaypart(pages: PageHours[], dayparts: string[], now = new Date()): string | null {
+  // All Day is always on, so it would always win
+  const timed = pages.filter(p => p.daypart !== 'All Day').flatMap(p => {
+    const hours = p.schedule ?? USUAL_HOURS[p.daypart];
+    return hours ? [{ daypart: p.daypart, hours }] : [];
+  });
+  const inOrder = (found: { daypart: string }[]) => dayparts.find(d => found.some(p => p.daypart === d));
+  const on = inOrder(timed.filter(p => holds(p.hours, now)));
+  if (on) return on;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const next = timed.filter(p => toMinutes(p.hours.startTime) > mins)
+    .sort((a, b) => toMinutes(a.hours.startTime) - toMinutes(b.hours.startTime))[0];
+  return next?.daypart ?? dayparts.find(d => d === 'All Day') ?? dayparts[0] ?? null;
 }
+
+// The page a label opens on: the daypart picked, else (it has no such page) the one that's on now, else its
+// first. Never All pages, which is only ever picked.
+export const pageToOpen = <P extends PageHours>(pages: P[], daypart: string | null, now = new Date()): P | undefined =>
+  pages.find(p => p.daypart === daypart) ?? pages.find(p => isPageLive(p, now)) ?? pages[0];

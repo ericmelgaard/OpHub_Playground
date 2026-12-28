@@ -2,12 +2,11 @@ import { useMemo } from 'react';
 import type { SubstituteOf } from '../lib/substitutions';
 import { Device, LabelSize, DeviceWeekSchedule, MenuItem } from '../types';
 import { Badge } from '@/components/ui/badge';
-import { AlertTriangle, Wifi, WifiOff, ChevronRight, Calendar, Tag } from 'lucide-react';
-import { DAY_ABBR } from '../lib/availability';
+import { AlertTriangle, Wifi, WifiOff, ChevronRight, Tag } from 'lucide-react';
 import { SyncStatus, PendingPill } from './SyncStatus';
 import { daypartColor } from '../lib/daypartColors';
 import { filterLabels } from '../lib/labelFilter';
-import { WEEK_ORDER } from '../lib/weekSchedule';
+import { DayStrip, PageItems, type DayState } from './LabelRowCells';
 import { ReviewedTag } from './ReviewedTag';
 import { ToChooseTag } from './AutoFillStation';
 import { toChooseCount } from '../lib/autoFill';
@@ -42,8 +41,6 @@ interface SmartLabelListProps {
   productOf?: (mrn: string) => MenuItem | undefined;
   substituteOf?: SubstituteOf;
 }
-
-const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const labelSizeLabels: Record<LabelSize, string> = {
   '2-inch': '2"', '3-inch': '3"', '4-inch': '4"', '7-inch': '7"', '11-inch': '11"',
@@ -171,9 +168,6 @@ interface LabelRowProps {
   substituteOf?: SubstituteOf;
 }
 
-// closed: no items on a day the site is closed (Site settings → Business days); not a warning
-type DayState = 'default' | 'override' | 'missing' | 'closed';
-
 // The items that show on that page and day, as one comparable string
 function mrnsFor(schedule: DeviceWeekSchedule | undefined, daypart: string, dow: number, shownOnDay?: ShownOnDay): string {
   return (schedule?.items ?? [])
@@ -195,10 +189,7 @@ function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compare
     () => summarizePages(device, schedule, day, openDays, shownOnDay, productOf, substituteOf).find(s => s.page.daypart === daypart),
     [device, schedule, day, openDays, shownOnDay, productOf, substituteOf, daypart],
   );
-  const items = summary?.items ?? [];
   const toChoose = toChooseCount(schedule, day, daypart);
-  const isEmpty = items.length === 0;
-  const dayName = day === 'every-day' ? 'every day' : DAY_LONG[day];
 
   const dayStates = useMemo(() => {
     const states = new Map<number, DayState>();
@@ -263,125 +254,33 @@ function LabelRow({ device, daypart, onClick, schedule, defaultSchedule, compare
 
       {/* Current daypart items */}
       <div className="min-w-0">
-        {!summary ? (
-          <span className="text-sm text-gray-500 dark:text-gray-400">No {daypart} page</span>
-        ) : isEmpty && summary.closed ? (
-          <span className="text-sm text-gray-500 dark:text-gray-400">Closed {dayName}</span>
-        ) : isEmpty ? (
-          <div className="flex items-center gap-1.5">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500 flex-shrink-0" />
-            <span className="text-sm text-amber-600 dark:text-amber-400">No items {dayName}</span>
-          </div>
-        ) : (
-          <div className="space-y-0.5">
-            {items.slice(0, 3).map(item => (
-              <div key={item.mrn} className="flex items-center gap-2 text-sm">
-                <span className="text-gray-900 dark:text-gray-100 truncate">{item.item ? labelName(item.item) : item.name.trim()}</span>
-                <span className="text-xs text-gray-400 flex-shrink-0">${(parseFloat(item.item ? labelPrice(item.item) : item.price) || 0).toFixed(2)}</span>
-              </div>
-            ))}
-            {(items.length > 3 || items.length > summary.capacity) && (
-              <span
-                className="text-xs text-gray-400"
-                title={items.length > 3 ? items.slice(3).map(i => (i.item ? labelName(i.item) : i.name.trim())).join(', ') : undefined}
-              >
-                {items.length > 3 && (
-                  <span className="sr-only">{items.slice(3).map(i => (i.item ? labelName(i.item) : i.name.trim())).join(', ')}. </span>
-                )}
-                {items.length > 3 ? `+${items.length - 3} more` : ''}
-                {items.length > 3 && items.length > summary.capacity ? ' · ' : ''}
-                {items.length > summary.capacity ? `${items.length - summary.capacity} waiting` : ''}
-              </span>
-            )}
-          </div>
-        )}
+        <PageItems
+          daypart={daypart}
+          day={day}
+          page={summary ? {
+            items: summary.items.map(i => ({ key: i.mrn, name: i.item ? labelName(i.item) : i.name.trim(), price: i.item ? labelPrice(i.item) : i.price })),
+            capacity: summary.capacity,
+            closed: summary.closed,
+          } : null}
+        />
       </div>
 
       {/* Week schedule day strip */}
       <div className="hidden lg:block">
-        <DayStrip
-          dayStates={dayStates}
-          isFutureWeek={isFutureWeek}
-          hasSchedule={!!schedule}
-          selectedDay={selectedDay}
-        />
+        {summary && (
+          <DayStrip
+            dayStates={dayStates}
+            isFutureWeek={isFutureWeek}
+            hasSchedule={!!schedule}
+            selectedDay={selectedDay}
+          />
+        )}
       </div>
 
       {/* Chevron */}
       <div className="hidden lg:flex justify-end">
         <ChevronRight className="h-4 w-4 text-gray-300 dark:text-gray-600 group-hover:text-sky-500 transition-colors" />
       </div>
-    </div>
-  );
-}
-
-const dayStateStyles: Record<DayState, { className: string; title: string }> = {
-  default: {
-    className: 'bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600',
-    title: 'Scheduled',
-  },
-  override: {
-    className: 'bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border border-teal-300 dark:border-teal-700',
-    title: 'Differs from Core Menu',
-  },
-  missing: {
-    className: 'bg-transparent text-amber-600 dark:text-amber-400 border border-dashed border-amber-400 dark:border-amber-600',
-    title: 'No items',
-  },
-  closed: {
-    className: 'bg-transparent text-gray-400 dark:text-gray-500 border border-dashed border-gray-300 dark:border-gray-600',
-    title: 'Closed',
-  },
-};
-
-function DayStrip({
-  dayStates,
-  isFutureWeek,
-  hasSchedule,
-  selectedDay,
-}: {
-  dayStates: Map<number, DayState>;
-  isFutureWeek: boolean;
-  hasSchedule: boolean;
-  selectedDay?: number | 'every-day';
-}) {
-  const days = WEEK_ORDER; // Sun–Sat
-  const labels = days.map(d => 'SMTWTFS'[d]);
-  const today = new Date().getDay();
-  // The day being edited when one is picked; otherwise today, in the current week only
-  const highlighted = selectedDay === 'every-day' ? null
-    : selectedDay !== undefined ? selectedDay
-    : isFutureWeek ? null : today;
-
-  if (!isFutureWeek && !hasSchedule) {
-    return (
-      <div className="flex items-center gap-1">
-        <Calendar className="h-3.5 w-3.5 text-gray-300 dark:text-gray-600 mr-1" />
-        <span className="text-xs text-gray-400 dark:text-gray-500">No schedule</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-0.5">
-      {days.map((dow, idx) => {
-        const style = dayStateStyles[dayStates.get(dow) ?? 'missing'];
-        const isHighlighted = dow === highlighted;
-
-        return (
-          <div
-            key={dow}
-            className={`
-              w-6 h-6 rounded flex items-center justify-center text-[10px] font-semibold transition-colors
-              ${isHighlighted ? 'ring-2 ring-sky-400 ring-offset-1 ring-offset-white dark:ring-offset-gray-800' : ''}
-              ${style.className}
-            `}
-            title={`${DAY_ABBR[dow]} - ${style.title}`}
-          >
-            {labels[idx]}
-          </div>
-        );
-      })}
     </div>
   );
 }
