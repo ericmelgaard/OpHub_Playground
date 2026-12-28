@@ -33,6 +33,7 @@ import { BatchFit, BatchPlacement, canTake, pageMrns } from './lib/batchAdd';
 import type { BatchResult } from './components/BatchAdd';
 import { useProductRefresh, ProductRefreshButton, ProductRefreshSheet, RefreshAge } from './components/ProductRefresh';
 import { orderedDayparts } from './components/DaypartSelector';
+import { startingDaypart } from './lib/labelSummary';
 import { SmartLabelFilters } from './components/SmartLabelFilters';
 import { Sidebar, type NavLevel } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
@@ -237,14 +238,14 @@ function App() {
   // True while stepping label to label, so the page doesn't slide in each time
   const [steppingLabels, setSteppingLabels] = useState(false);
 
-  // Default daypart based on current time
+  // Starts on what's on now, by the labels' own hours, once they're read
+  const daypartStarted = useRef(false);
   useEffect(() => {
-    const hour = new Date().getHours();
-    if (hour >= 5 && hour < 10) setSelectedDaypart('Breakfast');
-    else if (hour >= 10 && hour < 15) setSelectedDaypart('Lunch');
-    else if (hour >= 15 && hour < 20) setSelectedDaypart('Dinner');
-    else setSelectedDaypart('Late Night');
-  }, []);
+    if (daypartStarted.current || storedDevices.length === 0) return;
+    daypartStarted.current = true;
+    const start = startingDaypart(storedDevices.flatMap(d => d.pages), orderedDayparts(storedDevices));
+    if (start) setSelectedDaypart(start);
+  }, [storedDevices]);
 
   // Modal state
   // The product sheet's form for a new custom product

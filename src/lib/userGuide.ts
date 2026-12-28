@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-28-opens-on-daypart',
+    date: '2026-12-28',
+    title: 'Labels open on the daypart you picked',
+    text: 'Smart Labels starts on the daypart that\'s on now, by your labels\' own hours. A label opens on the daypart picked above the list. If it has no page for it, it opens on the page that\'s on now, or its first page. All pages is there when you tap it.',
+    section: 'items',
+  },
+  {
     id: '2026-12-28-same-available-items',
     date: '2026-12-28',
     title: 'The same Available Items on every page',

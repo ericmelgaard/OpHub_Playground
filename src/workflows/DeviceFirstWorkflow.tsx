@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { daypartColor } from '../lib/daypartColors';
+import { pageToOpen } from '../lib/labelSummary';
 import { Device, LabelSize, MenuItem, DeviceGroup, Brand, PlacedVariant } from '../types';
 import { buildSubstitutionMap, shortDate, withEdits, type DatedSubstitution, type SubstituteWeek, type SubstitutionEdit, type SubstitutionPlace, type SubstitutionSpot } from '../lib/substitutions';
 import { formatWeekRange, formatEditingDay } from '../lib/weekSchedule';
@@ -154,7 +155,13 @@ export function DeviceFirstWorkflow({
   // to every page in one tap): each builds on the one before instead of the last render's copy
   const optimisticRef = useRef(optimisticDevice);
   optimisticRef.current = optimisticDevice;
-  const [selectedDaypart, setSelectedDaypartState] = useState<string | null>(preSelectedDaypart);
+  // Null = All pages, which has to be picked: the next label opens on a page again
+  const [pickedDaypart, setSelectedDaypartState] = useState<string | null>(preSelectedDaypart);
+  // A label without the picked daypart opens on one of its own pages. Kept while it's open: the time moves on.
+  const selectedDaypart = useMemo(
+    () => (pickedDaypart && pageToOpen(preSelectedDevice.pages, pickedDaypart)?.daypart) || null,
+    [preSelectedDevice.id, pickedDaypart], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const setSelectedDaypart = useCallback((daypart: string | null) => {
     setSelectedDaypartState(daypart);
     onDaypartChange?.(daypart);
@@ -184,6 +191,7 @@ export function DeviceFirstWorkflow({
     setOptimisticDevice(clone(draft?.device ?? preSelectedDevice));
     setShowConfigPage(false);
     setShowDeviceSettingsModal(true);
+    setSelectedDaypartState(picked => picked ?? preSelectedDaypart);
     setRecentlyAddedItemIds(new Set());
     setItemDisplayToggles(togglesFor(draftKey));
     setAutoFillDraft(draft?.autoFill ?? storedAutoFill);
