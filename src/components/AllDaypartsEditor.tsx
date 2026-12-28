@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Clock, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Clock, Plus, Trash2 } from 'lucide-react';
 import { Device, DevicePage, MenuItem, SubstitutionKey, Substitution } from '../types';
 import { Button } from '@/components/ui/button';
 import { DAY_ABBR } from '../lib/availability';
@@ -35,6 +35,9 @@ interface AllDaypartsEditorProps {
   onToggle?: (pageId: string, itemId: number, toggle: DisplayToggle) => void;
   onEditDaypart: (daypart: string) => void;
 }
+
+// Two pages by name, more as a count: some labels have a page per half hour
+const named = (pages: DevicePage[]) => (pages.length > 2 ? `${pages.length} pages` : pages.map(p => p.daypart).join(', '));
 
 interface Row {
   item: MenuItem;
@@ -138,36 +141,7 @@ export function AllDaypartsEditor({
             <h4 className="text-base font-semibold text-gray-900 dark:text-white">All pages</h4>
             <span className="text-sm text-gray-500 dark:text-gray-400">· {when}</span>
           </div>
-          {/* Each daypart's capacity; tap one to edit just that daypart */}
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {pages.map(p => {
-              const shown = shownByPage.get(p.id)?.size ?? 0;
-              const open = Math.max(0, p.displayCapacity - shown);
-              const c = daypartColor(p.daypart);
-              const covered = !!imageOn(p, dayNum);
-              const empty = shown === 0 && !covered;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => onEditDaypart(p.daypart)}
-                  title={`Edit ${p.daypart}`}
-                  className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors hover:shadow-sm ${
-                    empty
-                      ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
-                      : `${c.border} ${c.softBg} ${c.text}`
-                  }`}
-                >
-                  {empty && <AlertTriangle className="h-3.5 w-3.5" />}
-                  {p.daypart}
-                  <span className="tabular-nums font-normal">
-                    {covered ? 'Image' : `${shown} of ${p.displayCapacity}${open > 0 && shown > 0 ? ` · ${open} open` : ''}`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {onAdd && onRemove && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          {onAdd && onRemove && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             Changes here apply to every page an item is on. Pick a page to reorder, substitute or add a whole {STATION.one}.
           </p>}
         </div>
@@ -187,20 +161,23 @@ export function AllDaypartsEditor({
               toggle === 'off' ? { text: `Off ${when}`, cls: 'text-gray-400 dark:text-gray-500' }
               : someDays ? { text: 'Pick a day to see it', cls: 'text-gray-500 dark:text-gray-400' }
               : toggle === 'mixed' ? { text: 'Differs by daypart or day', cls: 'text-amber-600 dark:text-amber-300' }
-              : waitingIn.length > 0 ? { text: `Waiting · ${waitingIn.map(p => p.daypart).join(', ')} full`, cls: 'text-amber-600 dark:text-amber-300' }
+              : waitingIn.length > 0 ? { text: `Waiting · ${named(waitingIn)} full`, cls: 'text-amber-600 dark:text-amber-300' }
               : showingIn.length === r.pages.length ? { text: 'Showing', cls: 'text-sky-700 dark:text-sky-300' }
-              : showingIn.length > 0 ? { text: `Showing in ${showingIn.map(p => p.daypart).join(', ')}`, cls: 'text-sky-700 dark:text-sky-300' }
+              : showingIn.length > 0 ? { text: `Showing in ${named(showingIn)}`, cls: 'text-sky-700 dark:text-sky-300' }
               : behindIn.length > 0 ? { text: 'Behind an image', cls: 'text-gray-500 dark:text-gray-400' }
               : { text: 'Not showing', cls: 'text-gray-400 dark:text-gray-500' };
             const missing = targetsFor(r.item);
+            // On every page: one tag says it, however many pages there are
+            const onEvery = pages.length > 1 && r.pages.length === pages.length;
             return (
               <div
                 key={r.item.id}
-                className={`flex items-center gap-3 p-3 rounded-lg border ${
+                className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-lg border ${
                   toggle === 'off' ? 'border-gray-200 dark:border-gray-700 opacity-60' : 'border-gray-100 dark:border-gray-700/50'
                 }`}
               >
-                <div className="min-w-0 flex-1">
+                {/* Where the row is narrow, Off / Auto / On goes under the name */}
+                <div className="min-w-0 grow shrink basis-52">
                   <p className={`text-sm font-medium truncate ${toggle === 'off' ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-white'}`}>
                     <LabelName item={r.item} />
                     {someDays && <span className="ml-1.5 align-middle"><SomeDaysTag /></span>}
@@ -211,17 +188,21 @@ export function AllDaypartsEditor({
                   </p>
                   {/* Where it is: filled = on that daypart (tap to edit it); dashed = can be added */}
                   <div className="flex flex-wrap gap-1 mt-1.5">
-                    {r.pages.map(p => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => onEditDaypart(p.daypart)}
-                        title={`Edit ${p.daypart}`}
-                        className={`h-6 px-2 rounded-full border text-[11px] font-medium ${daypartColor(p.daypart).chip}`}
-                      >
-                        {p.daypart}
-                      </button>
-                    ))}
+                    {onEvery ? (
+                      <span className="inline-flex items-center h-6 px-2 rounded-full border text-[11px] font-medium border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+                        All {pages.length} pages
+                      </span>
+                    ) : r.pages.map(p => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => onEditDaypart(p.daypart)}
+                          title={`Edit ${p.daypart}`}
+                          className={`h-6 px-2 rounded-full border text-[11px] font-medium ${daypartColor(p.daypart).chip}`}
+                        >
+                          {p.daypart}
+                        </button>
+                      ))}
                     {/* On these pages too, but not offered there in scope: muted, so the add shows */}
                     {r.naPages.map(p => (
                       <button
@@ -247,6 +228,7 @@ export function AllDaypartsEditor({
                     ))}
                   </div>
                 </div>
+                <div className="ml-auto flex items-center gap-3 flex-shrink-0">
                 {onToggle && (
                   <ThreeStageToggle
                     state={toggle}
@@ -272,6 +254,7 @@ export function AllDaypartsEditor({
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
+                </div>
               </div>
             );
           })}

@@ -762,10 +762,10 @@ export function DeviceSettingsModal({
                                         } ${isTapped ? 'ring-2 ring-sky-500' : ''} ${isRecentlyAdded ? 'animate-in fade-in slide-in-from-right-4 duration-300' : ''}`}
                                       >
                                         {resolved.isSubstituted ? (
-                                          <Card className={`flex items-center justify-between p-3 rounded-md border-l-4 border-l-amber-400 dark:border-l-amber-500 bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 group ${
+                                          <Card className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-md border-l-4 border-l-amber-400 dark:border-l-amber-500 bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 group ${
                                             snap.isDragging ? 'ring-2 ring-amber-500 shadow-xl' : ''
                                           }`}>
-                                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-56">
                                               <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/30 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-amber-400 dark:text-amber-500 cursor-move" />
                                               </div>
@@ -785,16 +785,18 @@ export function DeviceSettingsModal({
                                               </div>
                                             </div>
                                             {onToggleItemDisplay && canSwitch && (
-                                              <ThreeStageToggle
-                                                state={toggleState}
-                                                allowAuto={linked}
-                                                disabledReason={dayOverridesLocked}
-                                                onChange={(newState) => setDay(originalId, newState)}
-                                              />
+                                              <div className="ml-auto flex-shrink-0">
+                                                <ThreeStageToggle
+                                                  state={toggleState}
+                                                  allowAuto={linked}
+                                                  disabledReason={dayOverridesLocked}
+                                                  onChange={(newState) => setDay(originalId, newState)}
+                                                />
+                                              </div>
                                             )}
                                           </Card>
                                         ) : (
-                                          <Card className={`flex items-center justify-between p-3 border dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 group ${
+                                          <Card className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 border dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 group ${
                                             snap.isDragging ? 'ring-2 ring-sky-500 dark:ring-sky-400 shadow-xl' : ''
                                           } ${
                                             isRecentlyAdded ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-900/20'
@@ -803,7 +805,7 @@ export function DeviceSettingsModal({
                                             : isDisplayed ? 'border-sky-300 dark:border-sky-500 bg-sky-50 dark:bg-sky-900/30'
                                             : ''
                                           } ${station ? 'border-l-4 border-l-teal-400 dark:border-l-teal-600' : ''}`}>
-                                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-56">
                                               <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-gray-400 dark:text-gray-500 cursor-move" />
                                               </div>
@@ -867,14 +869,16 @@ export function DeviceSettingsModal({
                                               </div>
                                             </div>
                                             {onToggleItemDisplay && canSwitch && (!station || station.usePast) && (
-                                              <ThreeStageToggle
-                                                // From its station: on the label, or left off
-                                                state={station ? 'on' : toggleState}
-                                                allowAuto={linked && !station}
-                                                note={station && `Off leaves it off when ${station.name} serves it again`}
-                                                disabledReason={dayOverridesLocked}
-                                                onChange={(newState) => setDay(item.id, newState)}
-                                              />
+                                              <div className="ml-auto flex-shrink-0">
+                                                <ThreeStageToggle
+                                                  // From its station: on the label, or left off
+                                                  state={station ? 'on' : toggleState}
+                                                  allowAuto={linked && !station}
+                                                  note={station && `Off leaves it off when ${station.name} serves it again`}
+                                                  disabledReason={dayOverridesLocked}
+                                                  onChange={(newState) => setDay(item.id, newState)}
+                                                />
+                                              </div>
                                             )}
                                           </Card>
                                         )}

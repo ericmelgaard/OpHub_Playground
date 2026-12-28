@@ -401,9 +401,10 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   day on any page; the rest under "Not available"), in daypart order then each item's place.
   Page chips show where it is (tap to open that page) and dashed `+ Lunch` chips add it to
   one more. Off / On (Auto) applies to every page it's on (Mixed when they differ). Removing asks
-  first ("Remove from 3"). A capacity strip at the top ("Lunch 3 of 4 · 1 open", amber when
-  empty) opens a page. **Reorder, substitutions, Auto Fill and Clear page stay inside one page**
-  — they belong to that page's list.
+  first ("Remove from 3"). An item on every page has one tag, "All 6 pages" (2026-12-28: some labels have a
+  page per half hour); pages are opened from the left side, which has each one's count. Where a row is narrow,
+  Off / Auto / On goes under the name (one page's rows too). **Reorder, substitutions, Auto Fill and Clear
+  page stay inside one page** — they belong to that page's list.
   - **Adding goes to every page (2026-12-23), like Every day adds to every day** (`targetsFor()`),
     page by page: (1) the page's daypart serves the product → on it as usual (Auto follows that
     daypart); (2) the product comes from a source daypart with **no page on this label** (All Day,
