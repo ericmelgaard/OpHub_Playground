@@ -411,7 +411,8 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     **following the product's own daypart** ("Follows Breakfast", its days), **the same as adding
     it from another daypart on that page** (decided 2026-12-23: one rule for both). The daypart
     followed is the one browsed when it's the product's, else a pageless one, else its first.
-    Custom products go on the pages of their dayparts (every page unless narrowed), On (no days to follow). Pages
+    Custom products go on the pages of their dayparts (every page unless narrowed), On (no days to follow); when the
+    label has a page for none of them (only half-hour pages, say), on every page (approved 2026-12-28). Pages
     already holding it are skipped. Rows say where it goes ("Adds to all 4 pages · follows Breakfast").
   - **Not available** (one collapsed section, both Every day and a single day; titled just "Not
     available"): each item with the pages that hold it but don't offer it in scope (that day; in

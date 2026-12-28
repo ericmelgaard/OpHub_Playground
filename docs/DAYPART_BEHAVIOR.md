@@ -61,7 +61,8 @@ rule above:
    (`follows_daypart`). Which daypart: the one picked in Available Items' daypart choice if it's
    one of the product's, else one of its dayparts that has no page on this label (All Day,
    Salad Bar), else its first in daypart order.
-3. **Custom product:** offered at every daypart, so it goes on every page, On (no days to follow).
+3. **Custom product:** On (no days to follow), on the pages of its dayparts: every page unless they were narrowed.
+   When the label has a page for none of them, like one with only half-hour pages, it goes on every page.
 4. Pages already holding it are skipped; on a single day, adding it again turns that day back on.
 
 Available Items says where an add goes before the tap: "Adds to all 4 pages · follows Breakfast".

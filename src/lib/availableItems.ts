@@ -35,13 +35,14 @@ interface TakeFrom {
 // 2. The page's own daypart, when it serves the product
 // 3. Else the product's own: the one picked, else (All pages) one with no page on this label
 //    (All Day, Salad Bar), else its first
-// On All pages a custom product goes on its own dayparts' pages only: it has no days to follow.
+// On All pages a custom product goes on its own dayparts' pages only (it has no days to follow), or
+// on every page when the label has none of them, like one with only half-hour pages.
 export function targetOn(item: MenuItem, page: DevicePage, { browse = ANY_DAYPART, stations, labelDayparts }: TakeFrom = {}): Target | null {
   const follow = (daypart: string): Target => ({ page, daypart, follows: daypart === page.daypart ? undefined : daypart });
   if (browse !== ANY_DAYPART && !labelDayparts) return follow(browse);
   const served = (dp: string) => !stations?.size || inStations(item, stations, dp === 'All Day' || dp === 'Custom' ? null : dp);
   if (servesDaypart(item, page.daypart) && served(page.daypart)) return { page, daypart: page.daypart };
-  if (labelDayparts && isCustomItem(item)) return null;
+  if (labelDayparts && isCustomItem(item) && [...labelDayparts].some(d => servesDaypart(item, d))) return null;
   const own = sortDayparts(itemDayparts(item)).filter(served);
   const from = own.includes(browse) ? browse : own.find(d => labelDayparts && !labelDayparts.has(d)) ?? own[0];
   return from ? follow(from) : null;
