@@ -24,9 +24,13 @@ export function AvailableItemsPanel({ list, onAdd, drag = false, openNotAvailabl
   const [showNotAvailable, setShowNotAvailable] = useState(openNotAvailable);
   const { day, all, daypart, available, notAvailable } = list;
 
-  const whereTo = ({ targets, waiting }: AvailableItem) => {
+  // Three pages or more as a count: some labels have a page per half hour
+  const whereTo = ({ item, targets, waiting }: AvailableItem) => {
     const to = list.pages.filter(p => waiting.includes(p) || targets.some(t => t.page === p));
-    return to.length === list.pages.length ? `Adds to all ${to.length} pages` : `Adds to ${to.map(p => p.daypart).join(', ')}`;
+    if (to.length === list.pages.length) return `Adds to all ${to.length} pages`;
+    if (to.length < 3) return `Adds to ${to.map(p => p.daypart).join(', ')}`;
+    const onRest = list.pages.every(p => to.includes(p) || p.assignedItems.some(i => i.id === item.id));
+    return onRest ? `Adds to the other ${to.length} pages` : `Adds to ${to.length} pages`;
   };
 
   const row = (e: AvailableItem) => {

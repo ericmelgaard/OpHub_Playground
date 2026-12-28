@@ -1041,7 +1041,6 @@ export function DeviceSettingsModal({
             dayOverridesLocked={dayOverridesLocked}
             openNotAvailable={!!initialItemSearch}
             onAdd={onInlineAddItems && canEdit ? addAvailable : undefined}
-            onAddToPages={onInlineAddItems && canEdit ? (item, adds) => addToPages(device, item, adds) : undefined}
             onRemove={can.weeks ? (itemId, pageId) => {
               if (onInlineRemoveItems) onInlineRemoveItems(device, [itemId], pageId);
               else removeItemFromDevice(itemId, device.id, pageId);
