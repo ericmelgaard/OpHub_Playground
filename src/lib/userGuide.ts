@@ -37,6 +37,14 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-28-same-available-items',
+    date: '2026-12-28',
+    title: 'The same Available Items on every page',
+    text: 'All pages now has the same list as a single page: search, daypart, Station, each item\'s days, and Not available. The daypart choice has a new option on every page, All available dayparts, to look through everything at once. An item from another daypart says whose days it follows before you add it, like "Follows Breakfast".',
+    section: 'items',
+    showMe: { open: 'label', target: 'add-daypart', note: 'Pick All available dayparts here to see everything.' },
+  },
+  {
     id: '2026-12-27-substitute-one-day',
     date: '2026-12-27',
     title: 'Substitute an item for one day',
@@ -342,7 +350,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'New products', text: 'When a station serves something nobody has chosen on this label, it waits. Smart Labels shows how many, like "3 new". Open the label, tap "3 new: choose", then Add or Leave off each one.' },
       { term: 'Station options', text: 'Tap the three dots beside a station. Turn Use past choices off to add everything it serves. Clear past choices makes everything new again. Move up and Move down change its place. Remove Auto Fill takes it off the days you\'re editing; products you added yourself stay.' },
       { term: 'A station leaving the menu', text: 'Its card says when, up to 7 days ahead. After it leaves, Auto Fill for it is removed 7 days later. Until then you can tap the three dots and Keep longer. If the station only got a new name, tap "It\'s now called…" and pick it: its place and past choices carry on, on every label.' },
-      { term: 'Pick a daypart', text: 'Available Items lists one daypart at a time. It starts on the page\'s daypart. Pick another, like Brunch, to add its items to this page. They follow that daypart\'s days and are marked "Follows Brunch".' },
+      { term: 'Pick a daypart', text: 'Available Items starts on the page\'s daypart. Pick another, like Brunch, or All available dayparts to see everything. Items from another daypart can go on this page too. They follow that daypart\'s days and are marked "Follows Brunch".' },
       { term: 'Pick the station', text: 'Some products are served at more than one station. When it isn\'t clear which you mean, adding asks you to pick, and the + shows a small arrow first. Items that still need a choice show "Choose station". Each size of a product (cup, bowl) is its own product.' },
       { term: 'Can\'t find it?', text: 'If your search matches items in other dayparts, "2 more in Breakfast" shows under the list. Tap it to switch.' },
       { term: 'Order', text: 'Drag items to set their order, or tap an item and use Move up and Move down. When the label is full, the items at the top show first.' },

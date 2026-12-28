@@ -4,6 +4,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Input } from '@/components/ui/input';
 import { StationOption } from '../lib/stations';
 import { STATION } from '../lib/fieldNames';
+import { ANY_DAYPART, ANY_DAYPART_LABEL } from '../lib/availableItems';
 
 interface StationListProps {
   options: StationOption[];
@@ -128,31 +129,24 @@ export function StationFilter({ options, value, onChange, totalCount, triggerCla
 }
 
 export interface DaypartOption {
-  // '' = all dayparts
+  // A daypart, or ANY_DAYPART
   value: string;
   label: string;
   count: number;
 }
 
-// Which daypart's products Available Items lists. Starts on the page's daypart; another one
-// (the source's "Brunch" while working on Lunch) is a deliberate choice
-export function DaypartFilter({ options, value, pageDaypart, pageLabel, note, onChange, triggerClassName }: {
+// Which daypart's products Available Items lists. A page starts on its own daypart; another one (the
+// source's "Brunch" while working on Lunch) or all of them is a deliberate choice
+export function DaypartFilter({ options, value, pageDaypart, onChange, triggerClassName }: {
   options: DaypartOption[];
-  // The daypart listed; null = none picked yet
-  value: string | null;
-  pageDaypart: string;
-  // Shown for the page's own choice instead of its daypart (All pages: "Dayparts on this label")
-  pageLabel?: string;
-  // Footer line under the choices
-  note?: string;
+  value: string;
+  // null on All pages
+  pageDaypart: string | null;
   onChange: (value: string) => void;
   triggerClassName: string;
 }) {
   const [open, setOpen] = useState(false);
-  const current = options.find(o => o.value === value);
-  const label = value === null ? 'Pick a daypart'
-    : value === pageDaypart ? (pageLabel ?? pageDaypart)
-    : `From ${current?.value ?? value}`;
+  const label = value === ANY_DAYPART ? ANY_DAYPART_LABEL : value === pageDaypart ? value : `From ${value}`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -170,8 +164,8 @@ export function DaypartFilter({ options, value, pageDaypart, pageLabel, note, on
         <div role="listbox" className="max-h-72 overflow-y-auto scrollbar-thin p-1">
           {options.map(o => (
             <StationRow
-              key={o.value || 'all'}
-              label={o.value === pageDaypart && !pageLabel ? `${o.label} (this page)` : o.label}
+              key={o.value}
+              label={o.value === pageDaypart ? `${o.label} (this page)` : o.label}
               count={o.count}
               selected={o.value === value}
               onClick={() => { onChange(o.value); setOpen(false); }}
@@ -179,7 +173,7 @@ export function DaypartFilter({ options, value, pageDaypart, pageLabel, note, on
           ))}
         </div>
         <p className="px-3 py-1.5 border-t border-gray-200 dark:border-gray-700 text-[11px] text-gray-500 dark:text-gray-400">
-          {note ?? 'Items added from another daypart follow its days'}
+          Items added from another daypart follow its days
         </p>
       </PopoverContent>
     </Popover>

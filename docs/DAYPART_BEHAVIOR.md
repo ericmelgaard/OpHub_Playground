@@ -42,7 +42,9 @@ production from the OpHub prototype (2026-12-23). Prototype references are in th
 
 ## Adding
 
-Both editors add the same way; they differ only in scope.
+Both editors use the same Available Items list and add the same way; they differ only in scope.
+The list opens on the page's daypart, or on **All available dayparts** in All pages. On one page with
+all dayparts listed, rules 1 and 2 below apply too; with one daypart picked, the item follows that one.
 
 | Editor | Scope of one add | Days written |
 |---|---|---|
@@ -113,9 +115,8 @@ variant is from the **followed** daypart (a Breakfast station for an item follow
    pages: Breakfast as usual; Lunch follows All Day.
 3. Breakfast product pasted onto a Dinner page (no link): follows Breakfast's days, tagged.
 4. Source stops sending Breakfast for an item following it: goes to Not available; On still shows it.
-5. All pages on Wednesday, product not served Wednesday in any daypart it would follow: not
-   listed in All pages' Available Items that day. On one page it's under Not available Wed, where
-   "Add anyway" turns Wednesday On.
+5. A single day, Wednesday, product not served Wednesday in any daypart it would follow: under
+   Not available Wed, on one page and in All pages, where "Add anyway" turns Wednesday On.
 6. Row toggle in All pages set to On: shows on every page that day; back to Auto: each page
    follows its own rule again.
 7. Custom product added in All pages: on every page, On. Its product page shows those pages'
