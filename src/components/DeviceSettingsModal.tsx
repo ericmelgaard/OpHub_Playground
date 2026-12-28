@@ -765,7 +765,7 @@ export function DeviceSettingsModal({
                                           <Card className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-md border-l-4 border-l-amber-400 dark:border-l-amber-500 bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 group ${
                                             snap.isDragging ? 'ring-2 ring-amber-500 shadow-xl' : ''
                                           }`}>
-                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-56">
+                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-48">
                                               <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/30 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-amber-400 dark:text-amber-500 cursor-move" />
                                               </div>
@@ -805,7 +805,7 @@ export function DeviceSettingsModal({
                                             : isDisplayed ? 'border-sky-300 dark:border-sky-500 bg-sky-50 dark:bg-sky-900/30'
                                             : ''
                                           } ${station ? 'border-l-4 border-l-teal-400 dark:border-l-teal-600' : ''}`}>
-                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-56">
+                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-48">
                                               <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-gray-400 dark:text-gray-500 cursor-move" />
                                               </div>
