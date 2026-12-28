@@ -79,16 +79,17 @@ export const WARN_MS = 30_000;
 const KEY = 'tabletMockup';
 const EVERYDAY = { mode: 'everyday', person: null, screen: null, other: null } as const;
 
+// It always opens as the desktop app: only the tablet's enrollment is remembered, not that it was showing.
 function load(): Pick<Snapshot, 'on' | 'tablet'> {
-  let saved: Pick<Snapshot, 'on' | 'tablet'> = { on: false, tablet: null };
+  const saved: Pick<Snapshot, 'on' | 'tablet'> = { on: false, tablet: null };
   try {
-    saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    saved.tablet = JSON.parse(localStorage.getItem(KEY) ?? '{}').tablet ?? null;
     // Enrolled before there were levels
     if (saved.tablet && !saved.tablet.seat) saved.tablet = { ...saved.tablet, seat: { ...NEW_SEAT, level: 'full' } };
     const url = new URL(window.location.href);
     if (url.searchParams.get('tablet') === '1') {
       saved.on = true;
-      // Off the address, so leaving the mockup isn't undone by a refresh
+      // Off the address, so a refresh opens the desktop app
       url.searchParams.delete('tablet');
       window.history.replaceState(window.history.state, '', url);
     }
@@ -102,7 +103,7 @@ const listeners = new Set<() => void>();
 
 function set(patch: Partial<Snapshot>) {
   state = { ...state, ...patch };
-  try { localStorage.setItem(KEY, JSON.stringify({ on: state.on, tablet: state.tablet })); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ tablet: state.tablet })); } catch { /* storage unavailable */ }
   listeners.forEach(l => l());
 }
 
