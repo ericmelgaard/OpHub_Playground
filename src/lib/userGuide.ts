@@ -387,7 +387,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Some days', text: 'Items that show on some days only are tagged "Some days". Pick one of their days to see them in the preview.' },
       { term: 'All pages', text: 'Changes the day you picked across every page on the label. Each item is listed once, with a chip for each page it\'s on.' },
       { term: 'Add to every page', text: 'Adding an item puts it on every page, like Every day puts it on every day. To put an item from a daypart with no page here (like All Day or Salad Bar) on every page, pick that daypart above Available Items: it goes on each page and follows that daypart\'s days. On a page of another daypart it follows its own daypart\'s days, as it would if you added it on that page.' },
-      { term: 'Add to more pages', text: 'Tap a dashed chip like "+ Lunch" to add the item there too. Tap a page chip to open that page.' },
+      { term: 'Add to more pages', text: 'If an item is on some pages only, add it again from Available Items: it goes on the pages it isn\'t on yet. Tap a page chip to open that page.' },
       { term: 'Preview', text: 'A label shows one page at a time, so with All pages picked, choose a page to preview.' },
       { term: 'Stays on one page', text: 'Ordering, substitutions, Auto Fill and Clear page work on one page at a time.' },
     ],

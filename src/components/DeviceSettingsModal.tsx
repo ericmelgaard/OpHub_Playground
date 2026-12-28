@@ -473,11 +473,13 @@ export function DeviceSettingsModal({
     initialFilters,
   });
 
+  // The same empty set when there's nothing to clear, so the lists aren't worked out again
+  useEffect(() => { setJustTurnedOff(prev => (prev.size ? new Set() : prev)); }, [selectedDay, activeDaypart, selectedDeviceSettings?.id]);
+
   if (!showDeviceSettingsModal || !selectedDeviceSettings) return null;
 
   const device = selectedDeviceSettings;
   const dayNum = selectedDay === 'every-day' ? null : selectedDay;
-  useEffect(() => { setJustTurnedOff(new Set()); }, [selectedDay, activeDaypart, selectedDeviceSettings?.id]);
   const currentPage = activeDaypart ? device.pages.find(p => p.daypart === activeDaypart) : null;
 
   const assignedIds = new Set(currentPage?.assignedItems.map(i => i.id) ?? []);
@@ -760,16 +762,16 @@ export function DeviceSettingsModal({
                                         } ${isTapped ? 'ring-2 ring-sky-500' : ''} ${isRecentlyAdded ? 'animate-in fade-in slide-in-from-right-4 duration-300' : ''}`}
                                       >
                                         {resolved.isSubstituted ? (
-                                          <Card className={`flex items-center justify-between p-3 rounded-md border-l-4 border-l-amber-400 dark:border-l-amber-500 bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 group ${
+                                          <Card className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-md border-l-4 border-l-amber-400 dark:border-l-amber-500 bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 group ${
                                             snap.isDragging ? 'ring-2 ring-amber-500 shadow-xl' : ''
                                           }`}>
-                                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-48">
                                               <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/30 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-amber-400 dark:text-amber-500 cursor-move" />
                                               </div>
                                               <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5">
-                                                  <span className="text-sm font-medium truncate text-gray-900 dark:text-white"><LabelName item={item} /></span>
+                                                <div className="flex flex-wrap items-center gap-x-1.5">
+                                                  <span className="max-w-full text-sm font-medium truncate text-gray-900 dark:text-white"><LabelName item={item} /></span>
                                                   <span className="inline-flex items-center gap-0.5 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[9px] font-semibold px-1.5 py-0.5 rounded flex-shrink-0">
                                                     <ArrowLeftRight className="h-2.5 w-2.5" />
                                                     Sub
@@ -783,16 +785,18 @@ export function DeviceSettingsModal({
                                               </div>
                                             </div>
                                             {onToggleItemDisplay && canSwitch && (
-                                              <ThreeStageToggle
-                                                state={toggleState}
-                                                allowAuto={linked}
-                                                disabledReason={dayOverridesLocked}
-                                                onChange={(newState) => setDay(originalId, newState)}
-                                              />
+                                              <div className="ml-auto flex-shrink-0">
+                                                <ThreeStageToggle
+                                                  state={toggleState}
+                                                  allowAuto={linked}
+                                                  disabledReason={dayOverridesLocked}
+                                                  onChange={(newState) => setDay(originalId, newState)}
+                                                />
+                                              </div>
                                             )}
                                           </Card>
                                         ) : (
-                                          <Card className={`flex items-center justify-between p-3 border dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 group ${
+                                          <Card className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 border dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 group ${
                                             snap.isDragging ? 'ring-2 ring-sky-500 dark:ring-sky-400 shadow-xl' : ''
                                           } ${
                                             isRecentlyAdded ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-900/20'
@@ -801,13 +805,13 @@ export function DeviceSettingsModal({
                                             : isDisplayed ? 'border-sky-300 dark:border-sky-500 bg-sky-50 dark:bg-sky-900/30'
                                             : ''
                                           } ${station ? 'border-l-4 border-l-teal-400 dark:border-l-teal-600' : ''}`}>
-                                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 min-w-0 grow shrink basis-48">
                                               <div {...prov.dragHandleProps} hidden={!can.weeks} className="touch-none p-1 rounded transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 flex-shrink-0 cursor-grab active:cursor-grabbing">
                                                 <GripVertical className="h-4 w-4 text-gray-400 dark:text-gray-500 cursor-move" />
                                               </div>
                                               <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5">
-                                                  <span className={`text-sm font-medium truncate ${
+                                                <div className="flex flex-wrap items-center gap-x-1.5">
+                                                  <span className={`max-w-full text-sm font-medium truncate ${
                                                     toggleState === 'off' ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-gray-900 dark:text-white'
                                                   }`}><LabelName item={item} />{sizeOf(item) && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">· {sizeOf(item)}</span>}</span>
                                                   {hasSub && <span className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" title="Has substitution on another day" />}
@@ -865,14 +869,16 @@ export function DeviceSettingsModal({
                                               </div>
                                             </div>
                                             {onToggleItemDisplay && canSwitch && (!station || station.usePast) && (
-                                              <ThreeStageToggle
-                                                // From its station: on the label, or left off
-                                                state={station ? 'on' : toggleState}
-                                                allowAuto={linked && !station}
-                                                note={station && `Off leaves it off when ${station.name} serves it again`}
-                                                disabledReason={dayOverridesLocked}
-                                                onChange={(newState) => setDay(item.id, newState)}
-                                              />
+                                              <div className="ml-auto flex-shrink-0">
+                                                <ThreeStageToggle
+                                                  // From its station: on the label, or left off
+                                                  state={station ? 'on' : toggleState}
+                                                  allowAuto={linked && !station}
+                                                  note={station && `Off leaves it off when ${station.name} serves it again`}
+                                                  disabledReason={dayOverridesLocked}
+                                                  onChange={(newState) => setDay(item.id, newState)}
+                                                />
+                                              </div>
                                             )}
                                           </Card>
                                         )}
@@ -1035,7 +1041,6 @@ export function DeviceSettingsModal({
             dayOverridesLocked={dayOverridesLocked}
             openNotAvailable={!!initialItemSearch}
             onAdd={onInlineAddItems && canEdit ? addAvailable : undefined}
-            onAddToPages={onInlineAddItems && canEdit ? (item, adds) => addToPages(device, item, adds) : undefined}
             onRemove={can.weeks ? (itemId, pageId) => {
               if (onInlineRemoveItems) onInlineRemoveItems(device, [itemId], pageId);
               else removeItemFromDevice(itemId, device.id, pageId);

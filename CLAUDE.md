@@ -399,19 +399,21 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   across the week; **All pages** edits the day (or week) in scope across every page
   (`src/components/AllDaypartsEditor.tsx`). It lists each item on the label once (offered that
   day on any page; the rest under "Not available"), in daypart order then each item's place.
-  Page chips show where it is (tap to open that page) and dashed `+ Lunch` chips add it to
-  one more. Off / On (Auto) applies to every page it's on (Mixed when they differ). Removing asks
-  first ("Remove from 3"). A capacity strip at the top ("Lunch 3 of 4 · 1 open", amber when
-  empty) opens a page. **Reorder, substitutions, Auto Fill and Clear page stay inside one page**
-  — they belong to that page's list.
-  - **Adding goes to every page (2026-12-23), like Every day adds to every day** (`targetsFor()`),
+  Page chips show where it is (tap to open that page). To put it on the pages it isn't on, add it again
+  from Available Items ("Adds to the other 5 pages"); a row has no add of its own (2026-12-28). Off / On (Auto) applies to every page it's on (Mixed when they differ). Removing asks
+  first ("Remove from 3"). An item on every page has one tag, "All 6 pages" (2026-12-28: some labels have a
+  page per half hour); pages are opened from the left side, which has each one's count. Where a row is narrow,
+  Off / Auto / On goes under the name (one page's rows too). **Reorder, substitutions, Auto Fill and Clear
+  page stay inside one page** — they belong to that page's list.
+  - **Adding goes to every page (2026-12-23), like Every day adds to every day** (`targetOn()`),
     page by page: (1) the page's daypart serves the product → on it as usual (Auto follows that
     daypart); (2) the product comes from a source daypart with **no page on this label** (All Day,
     Salad Bar) or belongs to another page's daypart (a Breakfast product, Lunch page) → on it,
     **following the product's own daypart** ("Follows Breakfast", its days), **the same as adding
     it from another daypart on that page** (decided 2026-12-23: one rule for both). The daypart
     followed is the one browsed when it's the product's, else a pageless one, else its first.
-    Custom products go on the pages of their dayparts (every page unless narrowed), On (no days to follow). Pages
+    Custom products go on the pages of their dayparts (every page unless narrowed), On (no days to follow); when the
+    label has a page for none of them (only half-hour pages, say), on every page (approved 2026-12-28). Pages
     already holding it are skipped. Rows say where it goes ("Adds to all 4 pages · follows Breakfast").
   - **Not available** (one collapsed section, both Every day and a single day; titled just "Not
     available"): each item with the pages that hold it but don't offer it in scope (that day; in
@@ -419,7 +421,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     An item showing on one page and waiting on another is in both the list and Not available.
   - **One add, one question at most** (`addToPages()` in `DeviceSettingsModal.tsx`): the daypart
     is already settled, so the station chooser opens only when that daypart has several stations,
-    once per daypart for all its pages, never once per page. The dashed `+ Lunch` chips do the same.
+    once per daypart for all its pages, never once per page.
   - Available Items is the shared list (above). It opens on **All available dayparts**, so items from a
     daypart with no page (Salad Bar) are there without looking for them. Rows say where they'd go
     ("Adds to all 3 pages · follows Salad Bar"). On one day, items not offered that day are under

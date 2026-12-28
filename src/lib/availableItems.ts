@@ -35,13 +35,14 @@ interface TakeFrom {
 // 2. The page's own daypart, when it serves the product
 // 3. Else the product's own: the one picked, else (All pages) one with no page on this label
 //    (All Day, Salad Bar), else its first
-// On All pages a custom product goes on its own dayparts' pages only: it has no days to follow.
+// On All pages a custom product goes on its own dayparts' pages only (it has no days to follow), or
+// on every page when the label has none of them, like one with only half-hour pages.
 export function targetOn(item: MenuItem, page: DevicePage, { browse = ANY_DAYPART, stations, labelDayparts }: TakeFrom = {}): Target | null {
   const follow = (daypart: string): Target => ({ page, daypart, follows: daypart === page.daypart ? undefined : daypart });
   if (browse !== ANY_DAYPART && !labelDayparts) return follow(browse);
   const served = (dp: string) => !stations?.size || inStations(item, stations, dp === 'All Day' || dp === 'Custom' ? null : dp);
   if (servesDaypart(item, page.daypart) && served(page.daypart)) return { page, daypart: page.daypart };
-  if (labelDayparts && isCustomItem(item)) return null;
+  if (labelDayparts && isCustomItem(item) && [...labelDayparts].some(d => servesDaypart(item, d))) return null;
   const own = sortDayparts(itemDayparts(item)).filter(served);
   const from = own.includes(browse) ? browse : own.find(d => labelDayparts && !labelDayparts.has(d)) ?? own[0];
   return from ? follow(from) : null;
@@ -125,12 +126,13 @@ export function useAvailableItems({ device, page, menuItems, day, toggles, stays
 
   // The days a product is offered where it would be added. With a daypart picked it's judged by
   // that daypart's days (All Day then means products the source tags All Day, not "any daypart")
-  const daysOn = (item: MenuItem, t: Target, b: string, keys: Set<string>): number[] => {
+  const daysOn = (item: MenuItem, t: Target, b: string, keys: Set<string>, among = WEEK_DAYS): number[] => {
     const dp = b === ANY_DAYPART ? t.daypart : b;
     const as = asServed(item, dp, keys);
-    if (isCustomItem(item)) return WEEK_DAYS.filter(d => customOfferedOn(as, d, dp));
-    if (b === ANY_DAYPART) return WEEK_DAYS.filter(d => isBaseOffered(t.follows ? { ...as, followsDaypart: t.follows } : as, t.page.daypart, d));
-    return WEEK_DAYS.filter(d => isBaseOffered({ ...as, followsDaypart: b }, b, d));
+    if (isCustomItem(item)) return among.filter(d => customOfferedOn(as, d, dp));
+    const follows = b === ANY_DAYPART ? t.follows : b;
+    const placed = follows ? { ...as, followsDaypart: follows } : as;
+    return among.filter(d => isBaseOffered(placed, b === ANY_DAYPART ? t.page.daypart : b, d));
   };
   const belongs = (item: MenuItem, b: string) => {
     if (b === ANY_DAYPART) return true;
@@ -142,13 +144,17 @@ export function useAvailableItems({ device, page, menuItems, day, toggles, stays
   const onPageThatDay = (p: DevicePage, id: number) => p.assignedItems.some(i => i.id === id)
     && (day === null || toggles[p.id]?.[id]?.[day] !== 'off' || staysOnPage(p.id, id));
 
-  const entryFor = (item: MenuItem, b: string, station: string | null): AvailableItem | null => {
+  // `countOnly`: stops once it's known to be offered, without the rest of its pages
+  const entryFor = (item: MenuItem, b: string, station: string | null, countOnly = false): AvailableItem | null => {
     const picked = new Set(station ? [station] : []);
     if (station && !inStations(item, picked, b === ANY_DAYPART ? null : b)) return null;
     const waiting: DevicePage[] = [];
     const targets: AvailableItem['targets'] = [];
     let offered = false;
+    // Pages taking it from the same daypart have the same days: a store can have thousands of products
+    const checked = new Set<string>();
     for (const p of pages) {
+      if (offered && countOnly) break;
       const copy = p.assignedItems.find(i => i.id === item.id);
       if (copy && onPageThatDay(p, item.id)) {
         if (day !== null && !isOfferedOnDay(copy, p.daypart, day, toggles[p.id]?.[item.id])) waiting.push(p);
@@ -157,8 +163,9 @@ export function useAvailableItems({ device, page, menuItems, day, toggles, stays
       const t = belongs(item, b) ? targetOn(item, p, { browse: b, stations: picked, labelDayparts }) : null;
       if (!t) continue;
       targets.push({ ...t, held: !!copy });
-      const days = daysOn(item, t, b, stationKeysFor(item, t.daypart, station));
-      offered ||= day === null ? days.length > 0 : days.includes(day);
+      if (offered || checked.has(t.daypart)) continue;
+      checked.add(t.daypart);
+      offered = daysOn(item, t, b, stationKeysFor(item, t.daypart, station), day === null ? WEEK_DAYS : [day]).length > 0;
     }
     return targets.length + waiting.length > 0 ? { item, offered, targets, waiting } : null;
   };
@@ -169,7 +176,7 @@ export function useAvailableItems({ device, page, menuItems, day, toggles, stays
     const entries = menuItems.map(i => entryFor(i, browse, station)).filter((e): e is AvailableItem => !!e && found(e.item))
       .sort((a, b) => a.item.name.localeCompare(b.item.name));
     // Counts are before the search and the station
-    const listed = new Map([ANY_DAYPART, ...dayparts].map(b => [b, menuItems.filter(i => entryFor(i, b, null)?.offered)]));
+    const listed = new Map([ANY_DAYPART, ...dayparts].map(b => [b, menuItems.filter(i => entryFor(i, b, null, true)?.offered)]));
     const here = new Set(listed.get(browse));
     return {
       available: entries.filter(e => e.offered),
