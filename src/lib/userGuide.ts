@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-28-icons-allergens',
+    date: '2026-12-28',
+    title: 'Icons and allergens are separate',
+    text: 'Edit a product and you\'ll find Icons, Allergens and Nutrition each in their own place. Allergens are the nine a label names, like Milk and Wheat. Icons are only pictures: picking one doesn\'t change the allergens. Calories, ingredients and nutrition that came with a product can be seen but not changed.',
+    section: 'products',
+  },
+  {
     id: '2026-12-28-auto-fill-buttons',
     date: '2026-12-28',
     title: 'Off, Auto and On for Auto Fill too',

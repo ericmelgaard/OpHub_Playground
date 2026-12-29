@@ -8,7 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { isCustomItem, labelName, labelPrice } from '../lib/labelDisplay';
 import { placedAsIs, shortDate, substituteCopy, type SubstitutionPlace } from '../lib/substitutions';
-import { DietaryIcon, splitAllergens } from './ProductEditPage';
+import { ALLERGENS, labelAllergens } from '../lib/allergens';
+import { DietaryIcon } from './ProductEditPage';
 
 interface SubstitutionFlowProps {
   isOpen: boolean;
@@ -24,7 +25,7 @@ interface SubstitutionFlowProps {
 const amount = (v?: string) => (v && v !== '0' ? v : '');
 const price2 = (v?: string) => (v && parseFloat(v) > 0 ? parseFloat(v).toFixed(2) : '');
 const iconNames = (item: MenuItem) => new Set(item.iconImages?.map(i => i.name) ?? []);
-const allergenNames = (item: MenuItem) => new Set(splitAllergens(item.allergens));
+const allergenNames = (item: MenuItem) => new Set(labelAllergens(item.allergens));
 const toggled = (set: Set<string>, value: string) => {
   const next = new Set(set);
   if (!next.delete(value)) next.add(value);
@@ -56,10 +57,6 @@ export function SubstitutionFlow({ isOpen, context, menuItems, assignedItemIds, 
     const q = pickSearch.trim().toLowerCase();
     return (q ? items.filter(i => i.name.toLowerCase().includes(q) || (i.description?.toLowerCase().includes(q) ?? false)) : items).slice(0, 50);
   }, [mode, customItems, menuItems, pickSearch]);
-  const allergenOptions = useMemo(
-    () => [...new Set(menuItems.flatMap(i => splitAllergens(i.allergens)))].sort((a, b) => a.localeCompare(b)),
-    [menuItems],
-  );
   const iconOptions = useMemo(() => {
     const byName = new Map(menuItems.flatMap(i => i.iconImages ?? []).map(i => [i.name, i]));
     return [...byName.values()].sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
@@ -200,25 +197,29 @@ export function SubstitutionFlow({ isOpen, context, menuItems, assignedItemIds, 
               </div>
 
               <div className="space-y-2">
-                <p className={LABEL}>Contains</p>
+                <p className={LABEL}>Allergens</p>
                 <p className="text-sm text-amber-700 dark:text-amber-300">
-                  {copiedDietary ? `Copied from ${from!.name.trim()}. Change what's different.` : 'Add any allergens and icons that apply.'}
+                  {copiedDietary ? `Copied from ${from!.name.trim()}. Change what's different.` : 'Add any that apply.'}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {allergenOptions.map(a => (
+                  {ALLERGENS.map(a => (
                     <Chip key={a} on={allergens.has(a)} onClick={() => setAllergens(s => toggled(s, a))}>{a}</Chip>
                   ))}
                 </div>
-                {iconOptions.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
+              </div>
+
+              {iconOptions.length > 0 && (
+                <div className="space-y-2">
+                  <p className={LABEL}>Icons</p>
+                  <div className="flex flex-wrap gap-2">
                     {iconOptions.map(i => (
                       <Chip key={i.name} on={icons.has(i.name)} onClick={() => setIcons(s => toggled(s, i.name))}>
                         <DietaryIcon url={i.url} dim={!icons.has(i.name)} />{i.name}
                       </Chip>
                     ))}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="sub-ingredients" className={LABEL}>Ingredients</Label>

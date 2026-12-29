@@ -20,7 +20,7 @@ export const FIELD_LABELS: Record<ProductField, string> = {
   calories: 'Calories',
   ingredients: 'Ingredients',
   allergens: 'Allergens',
-  icons: 'Dietary icons',
+  icons: 'Icons',
   nutrition: 'Nutrition',
   dayparts: 'Dayparts',
 };

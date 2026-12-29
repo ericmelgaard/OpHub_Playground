@@ -97,11 +97,17 @@ Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and 
   nav on the left (`w-56`, its own scroll, scroll-spy) and the content scrolling beside it.
 - **A source's own allergens can't be turned off (approved 2026-12-27).** They have a lock; a store can add others.
   Icons can be added and taken off. No rules about which icons and allergens go together.
+- **Icons and allergens are never one list (Eric, 2026-12-28).** Each has its own card, with its own title, on this page,
+  in the product sheet and in Substitute. Allergens are the nine a US label names (`src/lib/allergens.ts`, the same
+  rules as Studio's), never the source's raw text. Other known names (Garlic, Gluten) stay in the data but aren't
+  shown; a name nobody knows shows as "Also listed". Nothing listed and no ingredients either says "Allergens unknown".
+- **Calories, ingredients and nutrition of a source product are view only** (spec D96), with a lock and "From {source}, view
+  only". One changed before this still says Local, with Use source. A custom product's are all edited here.
 - **Create product can start from another one (approved 2026-12-26):** "Fill from an existing product"
-  (`CopyFromProduct.tsx`, shared with Quick Add) fills every value on the page, allergens and dietary icons too,
+  (`CopyFromProduct.tsx`, shared with Quick Add) fills every value on the page, allergens and icons too,
   and says to check them. A name already typed is kept. A custom product's stations come along; a source's don't.
 - One card per section (`rounded-xl`, icon + sentence-case title), in this order: Basics, Served at,
-  Images, Ingredients, Dietary and nutrition, Schedule, Customizations, Menu source.
+  Images, Ingredients, Icons, Allergens, Nutrition, Schedule, Customizations, Menu source.
   Sections not built yet show an amber **Not built yet** tag and one line on what goes there.
 - **Schedule** is view only and uses the Smart Labels → Schedule week tiles (Core Menu, then a
   scrollable strip with the Default / Override / Recurring bars). Rows are daypart + station, days
@@ -152,7 +158,7 @@ the only choice when adding. Custom products have no variants.
   sheet always shows one variant (the side panel's job is adding to a label, and you add a variant).
   It shows that variant's name, portion, price and description, each tagged **Local** (set for this
   variant), **At this station** (the source's own value there) or **From product**; its days; the
-  labels using it; then the product's shared values (calories, dietary, ingredients).
+  labels using it; then the product's shared values (calories, icons, allergens, ingredients).
   Variants are merged by station + daypart name (the source sends two "Lunch" meal periods).
 - **Editing (2026-12-24, spec 2.16):** one **Edit**, one **Save**. Edit opens the product's page at the
   station picked in the sheet; tapping a **Served at** row opens `VariantEditPage` over it (same shell):

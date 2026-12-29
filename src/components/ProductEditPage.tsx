@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from 'react';
 import {
   X, Plus, Leaf, Link2, Unlink, PenLine, Loader2, Check, ListChecks, Package, Image as ImageIcon,
-  Layers, CalendarDays, Building2, ChevronLeft, ChevronRight, LayoutTemplate, Lock, MapPin, Plug,
+  Layers, CalendarDays, Building2, ChevronLeft, ChevronRight, LayoutTemplate, Lock, MapPin, Plug, Activity, ShieldAlert,
 } from 'lucide-react';
 import { SaveButton } from './SaveButton';
 import { MenuItem, ProductField, ProductValues, ProductVariant, VariantField } from '../types';
-import { valuesOf, sameValue, FIELD_LABELS, PRODUCT_FIELDS } from '../lib/productValues';
+import { valuesOf, sameValue, withSourceAllergens, FIELD_LABELS, PRODUCT_FIELDS } from '../lib/productValues';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { daypartColor } from '../lib/daypartColors';
 import { levelIconColor } from '../lib/levelColors';
 import { isCustomItem, wandId, linkedSourceId, isBaseOffered } from '../lib/labelDisplay';
+import { ALLERGENS, allergenEntries, labelAllergens, otherEntries, unrecognizedAllergens } from '../lib/allergens';
 import { parseIngredients, plainText } from '../lib/richText';
 import { NUTRIENTS, nutritionFrom, nutritionText, showNutrient } from '../lib/nutrition';
 import {
@@ -44,7 +45,7 @@ export interface ProductScheduleRow {
 interface ProductEditPageProps {
   // The product being edited, or null to create one
   item: MenuItem | null;
-  // All products, for the daypart, icon, ingredient and allergen choices
+  // All products, for the daypart, icon and ingredient choices
   menuItems: MenuItem[];
   // How a week is scheduled (Core Menu, its own schedule, recurring); week offset from this week
   weekStateOf?: (weekOffset: number) => WeekState;
@@ -62,9 +63,13 @@ interface ProductEditPageProps {
   onSaveVariant?: (variant: ProductVariant, local: Partial<Record<VariantField, string>>) => Promise<void>;
 }
 
-export const splitAllergens = (s: string | undefined) => (s ? s.split(',').map(a => a.trim()).filter(Boolean) : []);
+const chip = (on: boolean) => `inline-flex items-center gap-2 min-h-12 px-3 rounded-full border text-sm transition-colors ${
+  on
+    ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
+    : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+}`;
 
-type SectionId = 'basics' | 'dayparts' | 'images' | 'ingredients' | 'dietary' | 'schedule' | 'customizations' | 'source';
+type SectionId = 'basics' | 'dayparts' | 'images' | 'ingredients' | 'icons' | 'allergens' | 'nutrition' | 'schedule' | 'customizations' | 'source';
 
 // Editing or creating a product: a full-screen page like an open label, with a section bookmark nav
 export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, loadPlacements, servedKey, onCancel, onSave, onSaveVariant }: ProductEditPageProps) {
@@ -104,7 +109,15 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     return () => { cancelled = true; };
   }, [item, loadPlacements, placements]); // eslint-disable-line react-hooks/exhaustive-deps
   const [icons, setIcons] = useState<Set<string>>(new Set(item?.iconImages?.map(i => i.name) ?? []));
-  const [allergens, setAllergens] = useState<Set<string>>(new Set(splitAllergens(item?.allergens)));
+  const [allergens, setAllergens] = useState<Set<string>>(new Set(labelAllergens(item?.allergens)));
+  // The source's own stay. What a label doesn't name (Garlic, Gluten) is kept as it is
+  const sourceAllergens = labelAllergens(source?.allergens);
+  const [keptAllergens] = useState(() => {
+    const own = allergenEntries(source?.allergens);
+    return otherEntries(item?.allergens).filter(e => !own.includes(e));
+  });
+  const unrecognized = unrecognizedAllergens(item?.allergens);
+  const allergenText = withSourceAllergens(source?.allergens ?? '', [...ALLERGENS.filter(a => allergens.has(a) && !sourceAllergens.includes(a)), ...keptAllergens].join(', '));
   const [nutrition, setNutrition] = useState(() => nutritionText(item?.nutrition));
   // A new product filled from another one: the one it came from
   const [copiedFrom, setCopiedFrom] = useState<MenuItem | null>(null);
@@ -124,11 +137,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     menuItems.forEach(i => parseIngredients(i.ingredients).forEach(g => { if (!byKey.has(g.toLowerCase())) byKey.set(g.toLowerCase(), g); }));
     return [...byKey.values()].sort((a, b) => a.localeCompare(b));
   }, [menuItems]);
-  const allergenOptions = useMemo(() => {
-    const seen = new Set<string>(splitAllergens(item?.allergens));
-    menuItems.forEach(i => splitAllergens(i.allergens).forEach(a => seen.add(a)));
-    return [...seen].sort((a, b) => a.localeCompare(b));
-  }, [menuItems, item]);
 
   const toggle = <T,>(set: Set<T>, value: T) => {
     const next = new Set(set);
@@ -148,18 +156,18 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     setDescription(from.enticingDescription || from.description || '');
     setIngredients(parseIngredients(from.ingredients));
     setIcons(new Set(from.iconImages?.map(i => i.name) ?? []));
-    setAllergens(new Set(splitAllergens(from.allergens)));
+    setAllergens(new Set(labelAllergens(from.allergens)));
     setNutrition(nutritionText(from.nutrition));
     setServedAt(customServedAt(menuItems, isCustomItem(from) ? from : null).filter(s => !s.removed));
     setCopiedFrom(from);
   };
-  const copiedDietary = !!copiedFrom && (splitAllergens(copiedFrom.allergens).length > 0 || !!copiedFrom.iconImages?.length);
+  const copiedDietary = !!copiedFrom && (labelAllergens(copiedFrom.allergens).length > 0 || !!copiedFrom.iconImages?.length);
   const nameMissing = !name.trim();
 
   // What the form holds now, to compare with the source field by field
   const current: Partial<ProductValues> = {
     name, description: description || null, price, calories,
-    ingredients: ingredients.join(', '), allergens: [...allergens].join(', '),
+    ingredients: ingredients.join(', '), allergens: allergenText,
     icons: iconOptions.filter(i => icons.has(i.name)),
     nutrition: {
       calories: { value: calories || '0', dailyValue: null, displayValue: calories || '0' },
@@ -186,7 +194,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     setCalories(v.calories ?? '');
     setDescription(v.description ?? '');
     setIngredients(parseIngredients(v.ingredients));
-    setAllergens(new Set(splitAllergens(v.allergens)));
+    setAllergens(new Set(labelAllergens(v.allergens)));
     setIcons(new Set((v.icons ?? []).map(i => i.name)));
     setNutrition(nutritionText(v.nutrition));
     setServedAt(initial.servedAt);
@@ -201,7 +209,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     price: () => setPrice(source!.price),
     calories: () => setCalories(source!.calories !== '0' ? source!.calories : ''),
     ingredients: () => setIngredients(parseIngredients(source!.ingredients)),
-    allergens: () => setAllergens(new Set(splitAllergens(source!.allergens))),
+    allergens: () => setAllergens(new Set(sourceAllergens)),
     icons: () => setIcons(new Set(source!.icons.map(i => i.name))),
     nutrition: () => setNutrition(nutritionText(source!.nutrition)),
     dayparts: () => {}, // view only
@@ -286,7 +294,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
           servedAt,
         }),
         icons: iconOptions.filter(i => icons.has(i.name)),
-        allergens: [...allergens].join(', '),
+        allergens: allergenText,
         nutrition: {
           calories: { value: cal, dailyValue: null, displayValue: cal },
           ...nutritionFrom(nutrition),
@@ -306,7 +314,9 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
       { id: 'images' as const, label: 'Images', icon: ImageIcon },
     ] : []),
     { id: 'ingredients', label: 'Ingredients', icon: ListChecks },
-    { id: 'dietary', label: 'Dietary and nutrition', icon: Leaf },
+    { id: 'icons', label: 'Icons', icon: Leaf },
+    { id: 'allergens', label: 'Allergens', icon: ShieldAlert },
+    { id: 'nutrition', label: 'Nutrition', icon: Activity },
     ...(item ? [
       { id: 'schedule' as const, label: 'Schedule', icon: CalendarDays },
       { id: 'customizations' as const, label: 'Customizations', icon: Building2 },
@@ -463,8 +473,8 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
                 <CopyFromProduct menuItems={menuItems} copiedFrom={copiedFrom?.name.trim() ?? null} onPick={copyFrom} />
                 {copiedFrom && (
                   <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
-                    {copiedDietary ? 'Allergens and dietary icons were copied too.' : `${copiedFrom.name.trim()} has no allergens or dietary icons.`}{' '}
-                    <button type="button" onClick={() => jumpTo('dietary')} className="font-medium underline">{copiedDietary ? 'Check them' : 'Add any that apply'}</button> before you create it.
+                    {copiedDietary ? 'Allergens and icons were copied too.' : `${copiedFrom.name.trim()} has no allergens or icons.`}{' '}
+                    <button type="button" onClick={() => jumpTo('icons')} className="font-medium underline">{copiedDietary ? 'Check them' : 'Add any that apply'}</button> before you create it.
                   </p>
                 )}
               </div>
@@ -520,8 +530,13 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <div className="flex items-center"><Label htmlFor="product-calories">Calories</Label>{localMark('calories')}</div>
-                  <Input id="product-calories" value={calories} onChange={e => setCalories(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="0" className="tabular-nums" />
+                  <div className="flex items-center"><Label htmlFor={source ? undefined : 'product-calories'}>Calories</Label>{localMark('calories')}</div>
+                  {source ? (
+                    <>
+                      <p id="product-calories" className="h-9 flex items-center text-sm tabular-nums text-gray-900 dark:text-white">{calories || 'Not known'}</p>
+                      <ViewOnly name={sourceName} />
+                    </>
+                  ) : <Input id="product-calories" value={calories} onChange={e => setCalories(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="0" className="tabular-nums" />}
                 </div>
               </div>
               <div className="space-y-1.5">
@@ -578,29 +593,25 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
             )}
 
             <Card id="ingredients" icon={ListChecks} title="Ingredients" aside={localMark('ingredients')}>
-              <IngredientInput value={ingredients} onChange={setIngredients} suggestions={ingredientOptions} />
+              {source ? (
+                <>
+                  <ViewOnly name={sourceName} />
+                  <p className="text-sm leading-6 text-gray-700 dark:text-gray-200">{ingredients.join(', ') || 'None listed'}</p>
+                </>
+              ) : (
+                <IngredientInput value={ingredients} onChange={setIngredients} suggestions={ingredientOptions} />
+              )}
             </Card>
 
-            <Card id="dietary" icon={Leaf} title="Dietary and nutrition" aside={localMark('icons')}>
-              {copiedFrom && (
-                <p className="text-sm text-amber-700 dark:text-amber-300">{copiedDietary ? `Copied from ${copiedFrom.name.trim()}. Change what's different.` : `${copiedFrom.name.trim()} has none. Add any that apply.`}</p>
-              )}
+            {/* Icons are pictures a store picks. Allergens are what the product contains. No rules link them */}
+            <Card id="icons" icon={Leaf} title="Icons" aside={localMark('icons')}>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Pictures shown with the product. They don't change its allergens.</p>
               {iconOptions.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {iconOptions.map(icon => {
                     const on = icons.has(icon.name);
                     return (
-                      <button
-                        key={icon.name}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setIcons(toggle(icons, icon.name))}
-                        className={`inline-flex items-center gap-2 h-12 pl-1.5 pr-3 rounded-full border text-sm transition-colors ${
-                          on
-                            ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
-                            : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
-                        }`}
-                      >
+                      <button key={icon.name} type="button" aria-pressed={on} onClick={() => setIcons(toggle(icons, icon.name))} className={chip(on)}>
                         <DietaryIcon url={icon.url} dim={!on} />
                         {icon.name}
                         {on && <Check className="h-4 w-4" />}
@@ -609,50 +620,54 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
                   })}
                 </div>
               )}
-              <div>
-                <div className="flex items-center text-xs text-gray-500 dark:text-gray-400 mb-1.5">Contains{localMark('allergens')}</div>
-                {source && <p className="mb-1.5 text-xs text-gray-500 dark:text-gray-400">Add any that apply here. {sourceName}'s own can't be turned off.</p>}
-                <div className="flex flex-wrap gap-1.5">
-                  {allergenOptions.map(a => {
-                    const on = allergens.has(a);
-                    const locked = !!source && splitAllergens(source.allergens).includes(a);
-                    return (
-                      <button
-                        key={a}
-                        type="button"
-                        aria-pressed={on}
-                        disabled={locked}
-                        onClick={() => setAllergens(toggle(allergens, a))}
-                        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium transition-colors ${
-                          on
-                            ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
-                            : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
-                        }`}
-                      >
-                        {locked && <Lock className="h-3 w-3" aria-label={`From ${sourceName}`} />}
-                        {a}
-                      </button>
-                    );
-                  })}
-                </div>
+            </Card>
+
+            <Card id="allergens" icon={ShieldAlert} title="Allergens" aside={localMark('allergens')}>
+              {copiedFrom && (
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                  {labelAllergens(copiedFrom.allergens).length > 0 ? `Copied from ${copiedFrom.name.trim()}. Change what's different.` : `${copiedFrom.name.trim()} lists no allergens. Add any that apply.`}
+                </p>
+              )}
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {source ? `Add any that apply. ${sourceName}'s own have a lock and always stay.` : 'Pick every one it contains.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {ALLERGENS.map(a => {
+                  const on = allergens.has(a);
+                  const locked = sourceAllergens.includes(a);
+                  return (
+                    <button key={a} type="button" aria-pressed={on} disabled={locked} onClick={() => setAllergens(toggle(allergens, a))} className={chip(on)}>
+                      {locked && <Lock className="h-4 w-4" aria-label={`From ${sourceName}`} />}
+                      {a}
+                      {on && !locked && <Check className="h-4 w-4" />}
+                    </button>
+                  );
+                })}
               </div>
-              <div>
-                <div className="flex items-center text-xs text-gray-500 dark:text-gray-400 mb-1.5">Nutrition{localMark('nutrition')}</div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  {NUTRIENTS.map(n => (
-                    <div key={n.key} className="space-y-1.5">
-                      <Label htmlFor={`product-${n.key}`}>{n.label} ({n.unit})</Label>
-                      <Input
-                        id={`product-${n.key}`}
-                        value={nutrition[n.key]}
-                        onChange={e => setNutrition({ ...nutrition, [n.key]: e.target.value.replace(/[^0-9.<+]/g, '') })}
-                        inputMode="decimal"
-                        placeholder="Not known"
-                        className="tabular-nums"
-                      />
-                    </div>
-                  ))}
-                </div>
+              {unrecognized.length > 0 && <p className="text-sm text-amber-700 dark:text-amber-300">Also listed: {unrecognized.join(', ')}</p>}
+            </Card>
+
+            <Card id="nutrition" icon={Activity} title="Nutrition" aside={localMark('nutrition')}>
+              {source && <ViewOnly name={sourceName} />}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                {NUTRIENTS.map(n => source ? (
+                  <div key={n.key}>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{n.label}</p>
+                    <p className="text-sm tabular-nums text-gray-900 dark:text-white">{showNutrient(nutrition[n.key], n.unit) || 'Not known'}</p>
+                  </div>
+                ) : (
+                  <div key={n.key} className="space-y-1.5">
+                    <Label htmlFor={`product-${n.key}`}>{n.label} ({n.unit})</Label>
+                    <Input
+                      id={`product-${n.key}`}
+                      value={nutrition[n.key]}
+                      onChange={e => setNutrition({ ...nutrition, [n.key]: e.target.value.replace(/[^0-9.<+]/g, '') })}
+                      inputMode="decimal"
+                      placeholder="Not known"
+                      className="tabular-nums"
+                    />
+                  </div>
+                ))}
               </div>
             </Card>
 
@@ -723,6 +738,15 @@ function Card({ id, icon: Icon, title, aside, children }: {
       </h3>
       {children}
     </section>
+  );
+}
+
+// Calories, ingredients and nutrition go together, so a source product's aren't changed here (spec D96)
+function ViewOnly({ name }: { name: string }) {
+  return (
+    <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+      <Lock className="h-3.5 w-3.5 flex-shrink-0" />From {name}, view only
+    </p>
   );
 }
 
@@ -992,7 +1016,7 @@ function summarize(field: ProductField, v: Partial<ProductValues>): string {
       const n = parseIngredients(v.ingredients).length;
       return n === 0 ? '—' : `${n} ${n === 1 ? 'ingredient' : 'ingredients'}`;
     }
-    case 'allergens': return splitAllergens(v.allergens).join(', ') || 'None';
+    case 'allergens': return labelAllergens(v.allergens).join(', ') || 'None listed';
     case 'icons': return (v.icons ?? []).map(i => i.name).join(', ') || 'None';
     case 'nutrition': {
       const parts = NUTRIENTS
