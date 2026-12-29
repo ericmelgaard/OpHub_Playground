@@ -122,7 +122,7 @@ export function SmartLabelFilters({ isOpen, onClose, activeFilters, onFiltersCha
             >
               <div className="flex items-center gap-2">
                 <MapPin className={`h-4 w-4 ${levelIconColor('placement')}`} />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Placements</span>
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Groups</span>
                 {activeCount > 0 && <span className="w-2 h-2 rounded-full bg-sky-500" />}
               </div>
               {expanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
@@ -134,7 +134,7 @@ export function SmartLabelFilters({ isOpen, onClose, activeFilters, onFiltersCha
                   type="text"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  placeholder="Search placements..."
+                  placeholder="Search groups..."
                   className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-600"
                 />
 
@@ -166,7 +166,7 @@ export function SmartLabelFilters({ isOpen, onClose, activeFilters, onFiltersCha
                     );
                   })}
                   {filteredPlacements.length === 0 && (
-                    <p className="text-xs text-gray-400 py-2 text-center">No placements found</p>
+                    <p className="text-xs text-gray-400 py-2 text-center">No groups found</p>
                   )}
                 </div>
               </div>

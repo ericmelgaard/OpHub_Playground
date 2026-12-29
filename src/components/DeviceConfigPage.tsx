@@ -97,7 +97,7 @@ export function DeviceConfigPage({
 
   return (
     // Over the label page (z-50 in the same layer), under its dialogs (z-[60])
-    <div role="dialog" aria-label="Device Configuration" className="absolute inset-0 z-[55] flex flex-col bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-200">
+    <div role="dialog" aria-label="Label settings" className="absolute inset-0 z-[55] flex flex-col bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-200">
       {/* Header */}
       <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -111,7 +111,7 @@ export function DeviceConfigPage({
             <X className="h-5 w-5" />
           </Button>
           <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white truncate">
-            Device Configuration
+            Label settings
           </h2>
         </div>
       </div>

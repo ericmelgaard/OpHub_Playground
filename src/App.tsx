@@ -271,7 +271,7 @@ function App() {
     {
       id: 'groups',
       name: 'Groups',
-      description: 'Placement groups count',
+      description: 'Groups count',
       icon: Layers,
       bgColor: 'rgb(6, 182, 212)',
       iconColor: 'text-cyan-500',
