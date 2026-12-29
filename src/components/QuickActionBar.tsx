@@ -42,7 +42,7 @@ export function QuickActionBar({
   const getActionData = (id: QuickActionType) => {
     switch (id) {
       case 'groups':
-        return { count: 2, subtitle: 'placement groups' };
+        return { count: 2, subtitle: 'groups' };
       case 'signage':
         return { count: 9, subtitle: '4 online' };
       case 'products':
