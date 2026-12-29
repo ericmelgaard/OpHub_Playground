@@ -268,7 +268,14 @@ and `handleSaveToLabels` in `App.tsx`. Design: claude.ai artifact "Add to severa
   header; no Back (tap off it or Esc, like the product sheet). It shows counts per outcome, "Not
   added to N shown", and **Where it goes on each page**: At the end (default, like any add) / At the
   top (reorders the page; the last item waits on full pages) / Clear the page first (red count of
-  items removed; only the picked days).
+  items removed; only the picked days). On a page with Auto Fill, clearing turns the stations' products Off
+  for those days, or they'd come straight back; a station that adds everything keeps its own, and the
+  panel says how many stay (`clearStations()`).
+- **The station is asked once** (2026-12-29): served at several and none picked in its sheet, the check
+  panel lists them ("Which station it's served at") and Save waits. The answer goes for every label, so none has to
+  ask "Choose station" (`stationsToAsk()`, `placeOn()`).
+- **The days it follows** are the picked daypart's when the product is served then, else worked out as on the
+  label page: a page named by its times ("2:00pm - 2:30pm") follows the product's own daypart.
 - **It saves from that step**, not through pending changes: the check panel is the review. Only this
   product is saved; other pending edits on those labels stay pending (amber note).
 - **After Save the panel shows the results** ("Apple on 24 labels"): labels it couldn't be saved to

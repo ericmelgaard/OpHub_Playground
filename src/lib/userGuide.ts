@@ -219,7 +219,7 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     id: '2026-12-01-select-several',
     date: '2026-12-01',
     title: 'Add a product to several labels at once',
-    text: 'From a product, tap Add to label, then Select several. Pick the labels (a Filters group helps, like every fruit stand), check what happens on each, choose where it goes on the page, and Save. Labels without a page for that daypart say so and can\'t be picked.',
+    text: 'From a product, tap Add to label, then Select several. Pick the labels (a Filters group helps, like every fruit stand), check what happens on each, pick the station if it\'s served at several, choose where it goes on the page, and Save. Labels without a page for that daypart say so and can\'t be picked.',
     section: 'items',
   },
   {
@@ -399,7 +399,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Order', text: 'Drag items to set their order, or tap an item and use Move up and Move down. When the label is full, the items at the top show first.' },
       { term: 'Substitute', text: 'Pick a day, tap an item and tap Substitute. Change a copy, or use a custom product. Check the allergens and icons: they\'re copied from the original. It\'s for that date only, even in the Core Menu, and copying a week leaves it out. To stop early, tap the item and End Substitution.' },
       { term: 'Your own image', text: 'Pick a page and tap Add image under its products, then choose a JPG or PNG. Fill the label crops the edges, and you can drag it to choose what shows. Show all of it leaves white around it. It covers the whole page on the day you picked, or every day. Tap Remove image to show the products again.' },
-      { term: 'Several labels at once', text: 'On Products, tap Add to label on a product, then Select several. Each label says whether it can take the product for the daypart and day you picked. Select the labels, tap Add, choose At the end, At the top or Clear the page first, and Save. Labels with other changes not saved yet keep them pending.' },
+      { term: 'Several labels at once', text: 'On Products, tap Add to label on a product, then Select several. Each label says whether it can take the product for the daypart and day you picked. Select the labels, tap Add, pick the station if it\'s served at several (it goes for every label), choose At the end, At the top or Clear the page first, and Save. Clearing a page turns off what Auto Fill added there on those days too. Labels with other changes not saved yet keep them pending.' },
       { term: 'Remove', text: 'Removing an item takes it off that page for the whole week.' },
     ],
   },

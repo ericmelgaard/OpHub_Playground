@@ -18,6 +18,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 interface SaveButtonProps {
   count: number;
   saving?: boolean;
+  // Something to answer first: Save waits, and says this
+  waiting?: string;
   onSave: () => void;
   onReview?: () => void;
   onDiscard: () => void;
@@ -31,7 +33,7 @@ interface SaveButtonProps {
   touch?: boolean;
 }
 
-export function SaveButton({ count, saving = false, onSave, onReview, onDiscard, noun = 'change', form, block = false, touch = false }: SaveButtonProps) {
+export function SaveButton({ count, saving = false, waiting, onSave, onReview, onDiscard, noun = 'change', form, block = false, touch = false }: SaveButtonProps) {
   const none = count === 0;
   const height = block || touch ? 'h-12' : 'h-9';
   return (
@@ -40,8 +42,8 @@ export function SaveButton({ count, saving = false, onSave, onReview, onDiscard,
         type={form ? 'submit' : 'button'}
         form={form}
         onClick={form ? undefined : onSave}
-        disabled={saving || none}
-        title={none ? 'No changes to save' : `${plural(count, noun)}. Save applies them.`}
+        disabled={saving || none || !!waiting}
+        title={waiting ? waiting : none ? 'No changes to save' : `${plural(count, noun)}. Save applies them.`}
         className={`${height} ${block ? 'flex-1' : ''} rounded-r-none gap-1.5 ${touch ? 'px-4' : 'px-3'}`}
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -65,7 +67,7 @@ export function SaveButton({ count, saving = false, onSave, onReview, onDiscard,
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuLabel>{plural(count, noun)}</DropdownMenuLabel>
-          <DropdownMenuItem onSelect={onSave}>
+          <DropdownMenuItem onSelect={onSave} disabled={!!waiting}>
             <Save />
             Save
           </DropdownMenuItem>

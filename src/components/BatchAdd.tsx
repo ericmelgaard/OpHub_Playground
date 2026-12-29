@@ -4,11 +4,14 @@ import { AlertCircle, Check, Clock, RotateCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SaveButton } from './SaveButton';
 import { sendNow, useLabelSyncStates } from '../lib/labelSync';
-import { Device } from '../types';
+import { Device, MenuItem, ProductVariant } from '../types';
 import { deviceName } from '../lib/deviceName';
 import { daypartColor } from '../lib/daypartColors';
 import { SyncStatus } from './SyncStatus';
-import { BatchFit, BatchPlacement, canTake, fitText } from '../lib/batchAdd';
+import { BatchFit, BatchPlacement, StationLeftovers, canTake, fitText } from '../lib/batchAdd';
+import { STATION } from '../lib/fieldNames';
+import { variantValues } from '../lib/variants';
+import { money } from './ProductVariants';
 
 // Select several labels in the label picker (Products → Choose a label → Select several), then
 // check and save. See "Adding to several labels" in CLAUDE.md.
@@ -178,8 +181,14 @@ function BatchPanel({ label, title, daypart, scope, actions, busy, onClose, chil
 }
 
 // Check before adding: what happens on each label, where it goes on the page, then Save
-export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, notAdded, otherPending, placement, onPlacement, saving, error, onClose, onDiscard, onSave }: {
-  productName: string;
+export function BatchConfirmPanel({ item, stations, station, onStation, stays, daypart, scope, chosen, fits, notAdded, otherPending, placement, onPlacement, saving, error, onClose, onDiscard, onSave }: {
+  item: MenuItem;
+  // Served at several: one is picked for every label before saving
+  stations: { key: string; variant: ProductVariant }[];
+  station: string | null;
+  onStation: (key: string) => void;
+  // What stations that add everything keep on the pages when they're cleared first
+  stays: StationLeftovers['stays'];
   daypart: string;
   // "Every day · this week"
   scope: string;
@@ -198,6 +207,8 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
   onDiscard: () => void;
   onSave: () => void;
 }) {
+  const productName = item.name;
+  const asks = stations.length > 0 && station === null;
   const fitsOf = chosen.map(d => fits.get(d.id)).filter((f): f is Extract<BatchFit, { kind: 'page' | 'only-page' }> => !!f && canTake(f));
   const onPage = fitsOf.filter(f => f.kind === 'page').length;
   const onlyPage = fitsOf.filter(f => f.kind === 'only-page');
@@ -206,7 +217,8 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
     const f = fits.get(d.id);
     return f && canTake(f) && f.full;
   });
-  const removed = fitsOf.reduce((n, f) => n + f.count, 0);
+  const removed = fitsOf.reduce((n, f) => n + f.count, 0) - stays.length;
+  const stayAt = [...new Set(stays.map(s => s.stationName))];
   const pages = fitsOf.length;
   const leftOut = notAdded.noPage + notAdded.already;
   const n = chosen.length;
@@ -219,7 +231,7 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
       scope={scope}
       busy={saving}
       onClose={onClose}
-      actions={<SaveButton count={n} noun="label" saving={saving} onSave={onSave} onDiscard={onDiscard} />}
+      actions={<SaveButton count={n} noun="label" saving={saving} waiting={asks ? `Pick the ${STATION.one} first` : undefined} onSave={onSave} onDiscard={onDiscard} />}
     >
           {error && (
             <div role="alert" className="px-3 py-2 rounded-lg border text-sm bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800">{error}</div>
@@ -259,32 +271,46 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
             )}
           </div>
 
+          {stations.length > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                Which {STATION.one} it's served at
+                {asks && <span className="ml-2 text-xs font-medium text-amber-700 dark:text-amber-300">Pick one to save</span>}
+              </legend>
+              {stations.map(({ key, variant }) => {
+                const { name, price } = variantValues(item, variant);
+                return (
+                  <OptionRow
+                    key={key}
+                    name="batch-station"
+                    on={station === key}
+                    onPick={() => onStation(key)}
+                    title={variant.station}
+                    note={name.from !== 'product' ? `As “${name.value}”` : undefined}
+                    end={parseFloat(price.value) > 0 ? money(price.value) : undefined}
+                  />
+                );
+              })}
+            </fieldset>
+          )}
+
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Where it goes on each page</legend>
             {PLACEMENTS.map(p => {
-              const on = placement === p.value;
               const note = p.value === 'clear'
                 ? `Removes ${removed} ${removed === 1 ? 'item' : 'items'} from ${pages} ${pages === 1 ? 'page' : 'pages'}`
+                  + (stays.length ? `. ${stays.length} ${stays.length === 1 ? 'stays' : 'stay'}: Auto Fill adds everything from ${stayAt.join(', ')}` : '')
                 : p.note;
               return (
-                <label
+                <OptionRow
                   key={p.value}
-                  className={`flex items-center gap-3 min-h-[56px] px-3.5 rounded-lg border cursor-pointer transition-colors ${
-                    on ? 'border-2 border-sky-500 bg-sky-50 dark:bg-sky-950/60' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="batch-placement"
-                    checked={on}
-                    onChange={() => onPlacement(p.value)}
-                    className="h-4 w-4 text-sky-600 focus:ring-sky-600"
-                  />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-medium text-gray-900 dark:text-white">{p.title}</span>
-                    <span className={`block text-xs ${p.value === 'clear' ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>{note}</span>
-                  </span>
-                </label>
+                  name="batch-placement"
+                  on={placement === p.value}
+                  onPick={() => onPlacement(p.value)}
+                  title={p.title}
+                  note={note}
+                  danger={p.value === 'clear'}
+                />
               );
             })}
           </fieldset>
@@ -296,6 +322,32 @@ export function BatchConfirmPanel({ productName, daypart, scope, chosen, fits, n
             </div>
           )}
     </BatchPanel>
+  );
+}
+
+function OptionRow({ name, on, onPick, title, note, end, danger = false }: {
+  name: string;
+  on: boolean;
+  onPick: () => void;
+  title: string;
+  note?: string;
+  // At the right, like a price
+  end?: string;
+  danger?: boolean;
+}) {
+  return (
+    <label
+      className={`flex items-center gap-3 min-h-[56px] px-3.5 rounded-lg border cursor-pointer transition-colors ${
+        on ? 'border-2 border-sky-500 bg-sky-50 dark:bg-sky-950/60' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
+      }`}
+    >
+      <input type="radio" name={name} checked={on} onChange={onPick} className="h-4 w-4 text-sky-600 focus:ring-sky-600" />
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-medium text-gray-900 dark:text-white">{title}</span>
+        {note && <span className={`block text-xs ${danger ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>{note}</span>}
+      </span>
+      {end && <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200">{end}</span>}
+    </label>
   );
 }
 

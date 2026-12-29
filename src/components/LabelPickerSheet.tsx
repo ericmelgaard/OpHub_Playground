@@ -17,7 +17,7 @@ import { deviceName } from '../lib/deviceName';
 import { DAY_NAMES } from '../lib/availability';
 import { showSaveNotice, usePendingStore } from '../lib/pendingChanges';
 import { findVariant } from '../lib/variants';
-import { BatchFit, BatchPlacement, batchFit, canTake } from '../lib/batchAdd';
+import { BatchFit, BatchPlacement, StationLeftovers, batchFit, canTake, stationsToAsk } from '../lib/batchAdd';
 import { BatchConfirmPanel, BatchLabelList, BatchResult, BatchResultPanel, BatchSelectBar } from './BatchAdd';
 
 interface LabelPickerSheetProps {
@@ -51,7 +51,9 @@ interface LabelPickerSheetProps {
   // Whether an item shows on a day (list view's week strip)
   shownOnDay?: ShownOnDay;
   // Select several: saves the product to the chosen labels in one go (see BatchAdd.tsx)
-  onSaveToLabels?: (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement) => Promise<BatchResult>;
+  onSaveToLabels?: (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement, station: string | null) => Promise<BatchResult>;
+  // What a page's stations keep adding when it's cleared first
+  staysOnClear?: (device: Device, daypart: string, days: number[]) => StationLeftovers['stays'];
 }
 
 // Product-first entry into the Smart Labels flow: pick a label from the same
@@ -59,7 +61,7 @@ interface LabelPickerSheetProps {
 export function LabelPickerSheet({
   item, devices, placements, loading, error, initialDaypart, weekStart, weekLabel, day, onDayChange, onPick, onClose,
   nfcScanning = false, onNfcStart, onNfcStop, scannedTag, onScanHandled, weekSchedules, viewMode, onViewModeChange, lastOpenedId, shownOnDay,
-  onSaveToLabels,
+  onSaveToLabels, staysOnClear,
 }: LabelPickerSheetProps) {
   const dayparts = orderedDayparts(devices);
   // Start on the product's first daypart that labels have; products for all dayparts keep the current one
@@ -82,12 +84,14 @@ export function LabelPickerSheet({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [placement, setPlacement] = useState<BatchPlacement>('end');
+  // Which station it stands for on every label, when a label would have to ask
+  const [stationPicked, setStation] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   // After Save: the labels it went to (kept as they were chosen; they no longer "fit" once it's on them)
   const [result, setResult] = useState<BatchResult | null>(null);
   // The daypart and fits it was saved with, for Try again
-  const [savedWith, setSavedWith] = useState<{ daypart: string; fits: Map<string, BatchFit> } | null>(null);
+  const [savedWith, setSavedWith] = useState<{ daypart: string; fits: Map<string, BatchFit>; station: string | null } | null>(null);
   const days = day === 'every-day' ? [0, 1, 2, 3, 4, 5, 6] : [day];
   const shownLabels = useMemo(() => filterLabels(devices, search, placementIds), [devices, search, placementIds]);
   // Each label checked against the picked daypart and days before anyone selects it
@@ -101,6 +105,15 @@ export function LabelPickerSheet({
   const fitsLabel = (id: string) => { const f = fits.get(id); return !!f && canTake(f); };
   // A label that stops fitting (another daypart or day picked) drops out of the selection
   const chosen = devices.filter(d => selected.has(d.id) && fitsLabel(d.id));
+  const stations = useMemo(() => (item && confirming ? stationsToAsk(item, chosen, fits, daypart) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item, confirming, fits, selected, daypart]);
+  const station = stations.some(s => s.key === stationPicked) ? stationPicked : null;
+  const stays = useMemo(() => (confirming && staysOnClear ? chosen.flatMap(d => {
+    const fit = fits.get(d.id);
+    return fit && canTake(fit) ? staysOnClear(d, fit.daypart, days) : [];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }) : []), [confirming, fits, selected, staysOnClear]);
   const selectable = shownLabels.filter(d => fitsLabel(d.id));
   const blocked = shownLabels.length - selectable.length;
   const toggle = (id: string) => setSelected(prev => {
@@ -116,7 +129,7 @@ export function LabelPickerSheet({
   };
   const dayText = day === 'every-day' ? 'Every day' : DAY_NAMES[day];
   const weekText = weekLabel === 'This Week' ? 'this week' : weekLabel === 'Next Week' ? 'next week' : weekLabel;
-  const leaveSelecting = () => { setSelecting(false); setSelected(new Set()); setConfirming(false); setSaveError(null); setResult(null); setSavedWith(null); };
+  const leaveSelecting = () => { setSelecting(false); setSelected(new Set()); setConfirming(false); setStation(null); setSaveError(null); setResult(null); setSavedWith(null); };
   // On a tablet, Every day can be a manager's only
   const canSeveral = !!onSaveToLabels;
   useEffect(() => { if (!canSeveral) leaveSelecting(); }, [canSeveral]);
@@ -125,8 +138,8 @@ export function LabelPickerSheet({
     setSaving(true);
     setSaveError(null);
     try {
-      const r = await onSaveToLabels(chosen, fits, daypart, placement);
-      setSavedWith({ daypart, fits });
+      const r = await onSaveToLabels(chosen, fits, daypart, placement, station);
+      setSavedWith({ daypart, fits, station });
       setResult(r);
       setConfirming(false);
     } catch (e) {
@@ -140,7 +153,7 @@ export function LabelPickerSheet({
     if (!onSaveToLabels || !result || !savedWith || result.failed.length === 0) return;
     setSaving(true);
     try {
-      const r = await onSaveToLabels(result.failed, savedWith.fits, savedWith.daypart, placement);
+      const r = await onSaveToLabels(result.failed, savedWith.fits, savedWith.daypart, placement, savedWith.station);
       setResult({ saved: [...result.saved, ...r.saved], failed: r.failed, live: result.live });
     } finally {
       setSaving(false);
@@ -314,7 +327,11 @@ export function LabelPickerSheet({
       </div>
       {confirming && (
         <BatchConfirmPanel
-          productName={item.name}
+          item={item}
+          stations={stations}
+          station={station}
+          onStation={setStation}
+          stays={stays}
           daypart={daypart}
           scope={`${dayText} · ${weekText}`}
           chosen={chosen}

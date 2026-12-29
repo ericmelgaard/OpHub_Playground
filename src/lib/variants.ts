@@ -32,7 +32,7 @@ export function findVariant(item: MenuItem, placed: Omit<PlacedVariant, 'choice'
 }
 
 // What a station filter matches a variant on
-const filterKey = (v: ProductVariant) => v.section ?? stationKey(v.station);
+export const filterKey = (v: ProductVariant) => v.section ?? stationKey(v.station);
 
 export const placed = (v: ProductVariant, choice: PlacedVariant['choice']): PlacedVariant => ({
   stationId: v.stationId,
