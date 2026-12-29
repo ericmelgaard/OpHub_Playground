@@ -37,6 +37,13 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-28-auto-fill-buttons',
+    date: '2026-12-28',
+    title: 'Off, Auto and On for Auto Fill too',
+    text: 'Products a station adds have the same buttons as every other product. They start on Auto: on the label whenever the station serves them. On keeps one there even when the station doesn\'t serve it. Off leaves it off, next time too.',
+    section: 'items',
+  },
+  {
     id: '2026-12-28-auto-fill-station-only',
     date: '2026-12-28',
     title: 'Auto Fill needs only a station',
@@ -361,7 +368,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     entries: [
       { term: 'Add items', text: 'Find the item in Available Items and tap +. Search by name, or narrow by Station and daypart.' },
       { term: 'Auto Fill this station', text: 'Pick a station above Available Items, then tap Auto Fill this station. If the station serves several dayparts, pick one first. The line under the button says what it adds and how long it lasts: in the Core Menu it\'s every week, like every Monday. The first time, everything the station serves goes on. Tap Undo to take it back. You can put more than one station on a page, next to products you add yourself.' },
-      { term: 'Past choices', text: 'Turn a station\'s product Off and it\'s left off the next time the station serves it. Keep it On and it goes back on, marked "Last time". If you chose it on another day, the day shows too, like "Last time, Mon". Changing your mind counts from that week on.' },
+      { term: 'Past choices', text: 'Turn a station\'s product Off and it\'s left off the next time the station serves it. Keep it on Auto and it goes back on, marked "Last time". If you chose it on another day, the day shows too, like "Last time, Mon". Changing your mind counts from that week on. On is different: the product stays on the label even when the station doesn\'t serve it.' },
       { term: 'New products', text: 'When a station serves something nobody has chosen on this label, it waits. Smart Labels shows how many, like "3 new". Open the label, tap "3 new: choose", then Add or Leave off each one.' },
       { term: 'Station options', text: 'Tap the three dots beside a station. Turn Use past choices off to add everything it serves. Clear past choices makes everything new again. Move up and Move down change its place. Remove Auto Fill takes it off the days you\'re editing; products you added yourself stay.' },
       { term: 'A station leaving the menu', text: 'Its card says when, up to 7 days ahead. After it leaves, Auto Fill for it is removed 7 days later. Until then you can tap the three dots and Keep longer. If the station only got a new name, tap "It\'s now called…" and pick it: its place and past choices carry on, on every label.' },

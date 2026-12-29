@@ -338,6 +338,11 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   - The first time on a page and station, everything served that day is added and counts as chosen.
   - **Use past choices** off = everything the station serves, nothing to choose. **Clear past choices** asks first.
   - What a person did wins: a product added by hand stays when the station goes, and shows once.
+  - **Off / Auto / On, as every product has (approved 2026-12-28).** A product its station adds is on **Auto**. **On**
+    makes it the label's own product, so it stays when the station doesn't serve it; it's still listed with the station,
+    in its place (`groupOf`). **Auto** hands it back to the station. **Off** is also remembered as a past choice.
+    Custom products have Auto too while a station here serves them (`canFollow`). Never leave a button out because the
+    products are known.
   - Smart Labels shows "3 new" (`toChooseCount`) until they're chosen, not until the label is opened.
   - A station never keeps a product from archiving; a product counts as in use only in weeks it's really added.
   - The line under the button always says what it does and how long. On tablets, no single tap adds or removes a batch

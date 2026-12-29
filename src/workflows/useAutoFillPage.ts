@@ -44,6 +44,10 @@ export interface AutoFillView {
   // The stations on the label for the day being edited
   stations: StationOnPage[];
   stationOf: (pageId: string, itemId: number) => string | undefined;
+  // The station it's listed with: also one turned On, which keeps its place there
+  groupOf: (pageId: string, itemId: number) => string | undefined;
+  // A station here serves it on a day being edited, so Auto can follow the station
+  canFollow: (pageId: string, itemId: number) => boolean;
   // "every Monday", "Mon, Dec 28 only": how long adding a station now lasts
   when: () => string;
   // How long one on the page lasts, which is longer while the week follows another schedule
@@ -222,6 +226,8 @@ export function useAutoFillPage({
     stationOf: (pageId, itemId) => (day === 'every-day'
       ? isOwnAnywhere(pageId, itemId) ? undefined : WEEK_DAYS.map(d => filled.stationOf(pageId, itemId, d)).find(Boolean)
       : filled.stationOf(pageId, itemId, day)),
+    groupOf: (pageId, itemId) => scope.map(d => filled.groupOf(pageId, itemId, d)).find(Boolean),
+    canFollow: (pageId, itemId) => scope.some(d => servedBy(pageId, itemId, d)),
     when: () => when(),
     lasts,
     preview: (pageId, source, key) => {
@@ -347,13 +353,27 @@ export function useAutoFillPage({
     const onPage = !!(deviceRef.current ?? device).pages.find(p => p.id === pageId)?.assignedItems.some(i => i.id === itemId);
     const byStation = new Map<string, number[]>();
     const ownDays: number[] = [];
+    // Back to following its station
+    const handBack: number[] = [];
     for (const d of days) {
       const e = servedBy(pageId, itemId, d);
       const mine = isOwn(pageId, itemId, d);
-      if (mine || !e) { if (mine || state !== 'off') ownDays.push(d); }
+      if (state === 'on') {
+        // On is the person's own: it stays on when the station doesn't serve it
+        ownDays.push(d);
+        continue;
+      }
+      if (state === 'auto') {
+        if (e) {
+          if (mine) handBack.push(d);
+          if (e.usePast) byStation.set(e.stationKey, [...(byStation.get(e.stationKey) ?? []), d]);
+        } else if (mine) ownDays.push(d);
+        continue;
+      }
+      if (mine) ownDays.push(d);
       // Turned off is left off by its station too, or that would put it straight back
-      if (e && (!mine || state === 'off')) {
-        if (!mine && state === 'off' && addsEverything(e)) return;
+      if (e) {
+        if (!mine && addsEverything(e)) return;
         byStation.set(e.stationKey, [...(byStation.get(e.stationKey) ?? []), d]);
       }
     }
@@ -366,6 +386,14 @@ export function useAutoFillPage({
       }
       own.setDays(target, pageId, itemId, only, '', false);
       own.add(target, [item], pageId, daysText(ownDays));
+    }
+    if (handBack.length) {
+      const left: ItemDayOverrides = { ...(togglesRef.current[pageId]?.[itemId] ?? {}) };
+      for (const d of WEEK_DAYS) {
+        if (handBack.includes(d)) left[d] = 'off';
+        else if (ownDays.includes(d)) delete left[d];
+      }
+      own.setDays(target, pageId, itemId, left, `${item.name.trim()}: Auto · ${daysText(handBack)}`);
     }
     byStation.forEach((on2, key) => chooseOn(pageId, key, item, on2, state !== 'off'));
   };
@@ -428,11 +456,11 @@ export function useAutoFillPage({
     const seq = [...page.itemOrder];
     const [moved] = seq.splice(startIndex, 1);
     seq.splice(endIndex, 0, moved);
-    const station = view.stationOf(pageId, moved);
+    const station = view.groupOf(pageId, moved);
     if (station) {
       // Within its station: the order it's remembered in
       const past = stationChoices(latestChoices(), page.daypart, station);
-      const members = seq.filter(id => view.stationOf(pageId, id) === station)
+      const members = seq.filter(id => view.groupOf(pageId, id) === station)
         .map(id => page.assignedItems.find(i => i.id === id)).filter((i): i is MenuItem => !!i);
       const name = filled.stations.find(s => s.pageId === pageId && s.key === station)?.name ?? '';
       const rows = scope.flatMap(d => entriesOn(pageId, d).filter(e => e.stationKey === station)).flatMap(e =>
@@ -447,7 +475,7 @@ export function useAutoFillPage({
       });
       return;
     }
-    const own1 = seq.filter(id => ownOrder.includes(id) && !view.stationOf(pageId, id));
+    const own1 = seq.filter(id => ownOrder.includes(id) && !view.groupOf(pageId, id));
     const next = own1[own1.indexOf(moved) + 1];
     const from = ownOrder.indexOf(moved);
     const without = ownOrder.filter(id => id !== moved);
@@ -456,7 +484,7 @@ export function useAutoFillPage({
     // Each station stays between the same products, with the moved one on the side it was dropped
     const places = new Map<string, number>();
     for (const s of filled.stations.filter(x => x.pageId === pageId)) {
-      const at = seq.findIndex(id => view.stationOf(pageId, id) === s.key);
+      const at = seq.findIndex(id => view.groupOf(pageId, id) === s.key);
       if (at < 0) continue;
       const above = seq.slice(0, at).filter(id => own1.includes(id)).pop();
       places.set(s.key, above === undefined ? 0 : after.indexOf(above) + 1);

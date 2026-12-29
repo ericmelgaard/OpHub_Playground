@@ -201,15 +201,25 @@ export function withAutoFill(schedule: DeviceWeekSchedule, week: string, { data,
   if (entries.length === 0) return schedule;
   const choices = data.choices.filter(c => c.deviceId === schedule.deviceId);
   const items = [...(schedule.items ?? [])];
-  const taken = new Set(items.map(i => `${i.daypart}|${i.dayOfWeek}|${i.menuItemMrn}`));
+  const taken = new Map(items.map((i, at) => [`${i.daypart}|${i.dayOfWeek}|${i.menuItemMrn}`, at]));
   const toChoose: { daypart: string; dayOfWeek: number; mrn: string }[] = [];
   for (const e of entries) {
     const served = catalog.serves(e.daypart, e.sourceDaypart, e.stationKey, e.dayOfWeek, week);
-    const day = fillDay(served, stationChoices(choices, e.daypart, e.stationKey), e.dayOfWeek, week, e.usePast);
+    const past = stationChoices(choices, e.daypart, e.stationKey);
+    const day = fillDay(served, past, e.dayOfWeek, week, e.usePast);
     const free = (p: FilledProduct) => !taken.has(`${e.daypart}|${e.dayOfWeek}|${p.item.mrn}`);
     day.fresh.filter(free).forEach(p => toChoose.push({ daypart: e.daypart, dayOfWeek: e.dayOfWeek, mrn: p.item.mrn }));
-    day.shown.filter(free).forEach((p, n) => {
-      taken.add(`${e.daypart}|${e.dayOfWeek}|${p.item.mrn}`);
+    day.shown.forEach((p, n) => {
+      const key = `${e.daypart}|${e.dayOfWeek}|${p.item.mrn}`;
+      const own = taken.get(key);
+      if (own !== undefined) {
+        // Turned On there: it keeps its place in the station
+        if (items[own].scheduleId === schedule.id && !items[own].id.startsWith('auto-') && choiceFor(past, p.item.mrn, e.dayOfWeek, week)?.shown) {
+          items[own] = { ...items[own], sortOrder: e.sortOrder + n / 1e6 };
+        }
+        return;
+      }
+      taken.set(key, items.length);
       items.push({
         id: `auto-${schedule.id}-${e.daypart}-${e.dayOfWeek}-${p.item.mrn}`,
         scheduleId: schedule.id,
@@ -304,6 +314,8 @@ export interface FilledLabel {
   stations: StationOnPage[];
   // Which station puts a product on a page that day; undefined when a person did, or nothing does
   stationOf: (pageId: string, itemId: number, day: number) => string | undefined;
+  // The station it's listed with: the same, and one turned On there, which keeps its place
+  groupOf: (pageId: string, itemId: number, day: number) => string | undefined;
 }
 
 // On the page that day because someone put it there
@@ -321,8 +333,9 @@ export function fillLabel(
   day: number | 'every-day',
   catalog: MenuCatalog,
 ): FilledLabel {
-  if (entries.length === 0) return { device, toggles, stations: [], stationOf: () => undefined };
+  if (entries.length === 0) return { device, toggles, stations: [], stationOf: () => undefined, groupOf: () => undefined };
   const filledBy = new Map<string, string>();
+  const turnedOn = new Map<string, string>();
   const stations: StationOnPage[] = [];
   const outToggles: LabelDayOverrides = { ...toggles };
 
@@ -337,15 +350,25 @@ export function fillLabel(
     interface Station { entry: PageEntry; days: number[]; filled: Map<number, FilledDay>; ids: number[] }
     const byStation = new Map<string, Station>();
     for (const e of here) {
-      const served = catalog.serves(e.daypart, e.sourceDaypart, e.stationKey, e.dayOfWeek, week)
-        .filter(p => !ownOnDay(device, toggles, page.id, p.id, e.dayOfWeek));
-      const filled = fillDay(served, stationChoices(choices, e.daypart, e.stationKey), e.dayOfWeek, week, e.usePast);
-      filled.shown = filled.shown.filter(p => !filledBy.has(`${page.id}|${p.item.id}|${e.dayOfWeek}`));
+      const past = stationChoices(choices, e.daypart, e.stationKey);
+      const isOwn = (p: FilledProduct) => ownOnDay(device, toggles, page.id, p.item.id, e.dayOfWeek);
+      const all = fillDay(catalog.serves(e.daypart, e.sourceDaypart, e.stationKey, e.dayOfWeek, week), past, e.dayOfWeek, week, e.usePast);
+      const listed = all.shown.filter(p => !filledBy.has(`${page.id}|${p.item.id}|${e.dayOfWeek}`));
+      const filled: FilledDay = {
+        shown: listed.filter(p => !isOwn(p)), off: all.off.filter(p => !isOwn(p)), fresh: all.fresh.filter(p => !isOwn(p)),
+      };
       const station: Station = byStation.get(e.stationKey) ?? { entry: e, days: [], filled: new Map(), ids: [] };
       station.days.push(e.dayOfWeek);
       station.filled.set(e.dayOfWeek, filled);
       byStation.set(e.stationKey, station);
-      for (const { item } of filled.shown) {
+      for (const p of listed) {
+        const { item } = p;
+        if (isOwn(p)) {
+          if (!choiceFor(past, item.mrn, e.dayOfWeek, week)?.shown) continue;
+          turnedOn.set(`${page.id}|${item.id}|${e.dayOfWeek}`, e.stationKey);
+          if (!station.ids.includes(item.id)) station.ids.push(item.id);
+          continue;
+        }
         filledBy.set(`${page.id}|${item.id}|${e.dayOfWeek}`, e.stationKey);
         const days = autoDays.get(item.id) ?? new Map<number, MenuItem>();
         days.set(e.dayOfWeek, item);
@@ -376,6 +399,9 @@ export function fillLabel(
     const ownOrder = page.itemOrder;
     // A product of the person's own on other days goes with the station on a day the station adds it
     const withStation = new Set<number>(day === 'every-day' ? [] : [...autoDays].filter(([, days]) => days.has(day)).map(([id]) => id));
+    for (const id of own.keys()) {
+      if ((day === 'every-day' ? WEEK_DAYS : [day]).some(d => turnedOn.has(`${page.id}|${id}|${d}`))) withStation.add(id);
+    }
     for (let i = 0; i <= ownOrder.length; i++) {
       for (const s of placed) {
         if (Math.min(s.entry.place, ownOrder.length) !== i) continue;
@@ -410,5 +436,6 @@ export function fillLabel(
     toggles: outToggles,
     stations,
     stationOf: (pageId, itemId, d) => filledBy.get(`${pageId}|${itemId}|${d}`),
+    groupOf: (pageId, itemId, d) => filledBy.get(`${pageId}|${itemId}|${d}`) ?? turnedOn.get(`${pageId}|${itemId}|${d}`),
   };
 }
