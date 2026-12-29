@@ -1,6 +1,6 @@
 import { AddsToLabels } from './Tablet';
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
-import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers, Activity } from 'lucide-react';
+import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers, Activity, ShieldAlert } from 'lucide-react';
 import { Device, MenuItem, ProductVariant, VariantField } from '../types';
 import { FIELD_LABELS } from '../lib/productValues';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,8 @@ import type { ProductInput } from '../services/api';
 import { RichText, LabelName } from './RichText';
 import { RichTextEditor } from './RichTextEditor';
 import { productSource } from '../lib/sources';
-import { ProductEditPage, DietaryIcon, splitAllergens, type ProductScheduleRow } from './ProductEditPage';
+import { asksUs, labelAllergens, unrecognizedAllergens } from '../lib/allergens';
+import { ProductEditPage, DietaryIcon, type ProductScheduleRow } from './ProductEditPage';
 import { ServedAtDetails, servedRows } from './ServedAtEditor';
 import { ArchivingSoonNotice } from './ArchivingSoonList';
 import type { LabelChanges, LabelPlacement } from '../lib/sectionLabels';
@@ -43,7 +44,7 @@ interface ProductSheetProps {
   // Dayparts and stations it's on labels that week; custom products take theirs only from here
   labelUse?: LabelUse;
   devices: Device[];
-  // All products, for the daypart, station, icon and allergen choices
+  // All products, for the daypart, station and icon choices
   menuItems: MenuItem[];
   onClose: () => void;
   onAddToLabel: (item: MenuItem) => void;
@@ -203,7 +204,8 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
   const periods = sortDayparts(productDayparts(item));
   const stations = custom ? [...(labelUse?.stations ?? [])].sort() : item.mealStations || (item.mealStation ? [item.mealStation] : []);
   const menuDays = useMemo(() => menuDaysInWeek(item, weekOffset), [item, weekOffset]);
-  const allergens = splitAllergens(item.allergens);
+  const allergens = labelAllergens(item.allergens);
+  const unrecognized = unrecognizedAllergens(item.allergens);
   const description = item.enticingDescription || item.description;
   const ingredientList = useMemo(() => parseIngredients(item.ingredients), [item.ingredients]);
   const [showAllIngredients, setShowAllIngredients] = useState(false);
@@ -327,29 +329,37 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
           </>
         )}
 
-        {/* Dietary */}
-        {((item.iconImages?.length ?? 0) > 0 || allergens.length > 0) && (
-          <Section icon={Leaf} title="Dietary">
-            {(item.iconImages?.length ?? 0) > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {item.iconImages!.map(icon => (
-                  <span key={icon.name} className="inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-200">
-                    <DietaryIcon url={icon.url} />
-                    {icon.name}
-                  </span>
-                ))}
-              </div>
-            )}
-            {allergens.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-gray-500 dark:text-gray-400 mr-0.5">Contains</span>
-                {allergens.map(a => (
-                  <span key={a} className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700">{a}</span>
-                ))}
-              </div>
-            )}
+        {(item.iconImages?.length ?? 0) > 0 && (
+          <Section icon={Leaf} title="Icons">
+            <div className="flex flex-wrap gap-2">
+              {item.iconImages!.map(icon => (
+                <span key={icon.name} className="inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-200">
+                  <DietaryIcon url={icon.url} />
+                  {icon.name}
+                </span>
+              ))}
+            </div>
           </Section>
         )}
+
+        {/* Never "allergen free": only what's listed. No allergens and no ingredients = not known */}
+        <Section icon={ShieldAlert} title="Allergens">
+          {allergens.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-gray-500 dark:text-gray-400 mr-0.5">Contains</span>
+              {allergens.map(a => (
+                <span key={a} className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700">{a}</span>
+              ))}
+            </div>
+          ) : asksUs(item.allergens) ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">Allergens: ask us.</p>
+          ) : !item.allergens?.trim() && ingredientList.length === 0 ? (
+            <p className="text-sm text-amber-700 dark:text-amber-300">Allergens unknown. No allergens or ingredients are listed.</p>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-gray-400">No allergens listed.</p>
+          )}
+          {unrecognized.length > 0 && <p className="text-sm text-amber-700 dark:text-amber-300">Also listed: {unrecognized.join(', ')}</p>}
+        </Section>
 
         {nutrients.length > 0 && (
           <Section icon={Activity} title="Nutrition">
