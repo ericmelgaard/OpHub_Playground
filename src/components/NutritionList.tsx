@@ -4,7 +4,7 @@ import type { ShownNutrient } from '../lib/nutrition';
 export function NutritionList({ nutrients }: { nutrients: ShownNutrient[] }) {
   return (
     <>
-      <dl data-guide="product-nutrition" className="grid grid-cols-3 sm:grid-cols-5 gap-x-3 gap-y-2">
+      <dl data-guide="product-nutrition" className="grid grid-cols-3 gap-x-3 gap-y-2">
         {nutrients.map(n => (
           <div key={n.key}>
             <dt className="text-xs text-gray-500 dark:text-gray-400">{n.label}</dt>

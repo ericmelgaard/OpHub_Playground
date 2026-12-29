@@ -13,11 +13,11 @@ import { newStation, type OnLabels, type ServedEntry, type ServedField, type Ser
 import { WEEK_ORDER } from '../lib/weekSchedule';
 import { DayLetters, FromTag, VariantList, money, type ServedRow } from './ProductVariants';
 import { RichText } from './RichText';
-import { RichTextEditor } from './RichTextEditor';
+import { ValueFields, fill, localOf, type Inherited } from './OwnValues';
 
 // A custom product's Served at, one per section with its dayparts inside (menu platform spec 2.16,
 // D129–D135; the data and its rules are in lib/servedAt.ts). The list looks like a source product's;
-// changes are made in its window. Removing a section or daypart that labels use asks what happens there
+// its values are changed on the page and its dayparts and days in its window. Removing a section or daypart that labels use asks what happens there
 // (D131); labels change when the product is saved (lib/sectionLabels.ts).
 
 type Values = ServedValues;
@@ -103,7 +103,7 @@ export function ServedAtDetails({ station, product }: { station: ServedStation; 
 
 // ---------- Changing a custom product's: everything is in the edit window ----------
 
-export function ServedAtEditor({ stations, onChange, product, item, opened, labels, choices, dayparts, highlight }: {
+export function ServedAtEditor({ stations, onChange, product, item, opened, labels, choices, dayparts, picker, picked, onPick, price }: {
   stations: ServedStation[];
   onChange: (next: ServedStation[]) => void;
   product: Record<ServedField, string>;
@@ -116,13 +116,18 @@ export function ServedAtEditor({ stations, onChange, product, item, opened, labe
   choices: StationChoice[];
   // Every daypart it can be offered at
   dayparts: string[];
-  // The one the page was opened for (its key)
-  highlight?: string | null;
+  // With more than one it's a picker: whose values the page shows (its key; null = all of them)
+  picker: boolean;
+  picked: string | null;
+  onPick: (key: string | null) => void;
+  // The price shown for all of them
+  price: string;
 }) {
   // The station being edited (its key), a new one, or picking one to add
   const [editing, setEditing] = useState<{ station: ServedStation; isNew?: boolean } | 'pick' | null>(null);
   const active = stations.filter(s => !s.removed);
   const pending = stations.filter(s => s.removed === 'pending');
+  const pickedStation = picker ? active.find(s => s.key === picked) : undefined;
 
   const labelsOf = (s: ServedStation, daypart?: string) => (item && labels ? placementsOf(item, opened, labels, s, daypart) : []);
   const patch = (key: string, p: Partial<ServedStation>) => onChange(stations.map(s => (s.key === key ? { ...s, ...p } : s)));
@@ -149,6 +154,7 @@ export function ServedAtEditor({ stations, onChange, product, item, opened, labe
     // A removed station with the same name gives way to this one
     const rest = stations.filter(s => s.key !== next.key || (!isNew && s.key === was.key));
     onChange(isNew ? [...rest, next] : rest.map(s => (s.key === was.key ? next : s)));
+    if (isNew || picker) onPick(next.key);
     setEditing(null);
   };
 
@@ -156,8 +162,9 @@ export function ServedAtEditor({ stations, onChange, product, item, opened, labe
     <>
       <VariantList
         rows={servedRows(stations, product)}
-        value={highlight}
-        onEdit={key => setEditing({ station: stations.find(s => s.key === key && !s.removed)! })}
+        {...(picker
+          ? { value: picked, onChange: onPick, all: { price } }
+          : { onEdit: (key: string) => setEditing({ station: active.find(s => s.key === key)! }) })}
       />
       {pending.map(s => {
         const n = countLabels(labelsOf(s));
@@ -171,9 +178,16 @@ export function ServedAtEditor({ stations, onChange, product, item, opened, labe
           </div>
         );
       })}
-      <Button type="button" variant="open" className="h-12 px-4 gap-2" onClick={() => setEditing('pick')}>
-        <Plus className="h-4 w-4" /> Add {STATION.one}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {pickedStation && (
+          <Button type="button" variant="open" className="h-12 px-4 gap-2" onClick={() => setEditing({ station: pickedStation })}>
+            <Pencil className="h-4 w-4" /> Dayparts and days
+          </Button>
+        )}
+        <Button type="button" variant="open" className="h-12 px-4 gap-2" onClick={() => setEditing('pick')}>
+          <Plus className="h-4 w-4" /> Add {STATION.one}
+        </Button>
+      </div>
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Where it's offered when you add items to a label. Putting it on a label is what schedules it.
       </p>
@@ -211,16 +225,9 @@ const labelNote = (choice: OnLabels | undefined, n: number) =>
   !choice || !n ? '' : choice === 'remove' ? ` · comes off ${plural(n)} when you save` : ` · stays on ${plural(n)}`;
 
 const FIELDS = ['name', 'price', 'description'] as const;
-const norm = (f: ServedField, v: string) => f === 'price' ? (v.trim() ? (parseFloat(v) || 0).toFixed(2) : '') : v.trim();
-type Inherited = (f: ServedField) => { value: string; from: string };
-const fill = (local: Values, inherited: Inherited) =>
-  Object.fromEntries(FIELDS.map(f => [f, local[f] ?? norm(f, inherited(f).value)])) as Record<ServedField, string>;
-// Only what differs from what it inherits; blank = inherited
-const localOf = (values: Record<ServedField, string>, inherited: Inherited): Values =>
-  Object.fromEntries(FIELDS.filter(f => norm(f, values[f]) !== '' && norm(f, values[f]) !== norm(f, inherited(f).value)).map(f => [f, norm(f, values[f])]));
 
-// One station: which one it is, its values, and its dayparts. A daypart's own days and values, and
-// choosing the station, each take the window's place and come back to it.
+// One station: which one it is and its dayparts (its own values are on the page). A daypart's own days and
+// values, and choosing the station, each take the window's place and come back to it.
 function StationWindow({ station, isNew, product, choices, taken, removable, labelsAt, keptAs, onCancel, onDone, onRemove }: {
   station: ServedStation;
   isNew?: boolean;
@@ -236,13 +243,14 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
   onDone: (next: ServedStation) => void;
   onRemove: (next: Partial<ServedStation>) => void;
 }) {
-  const fromProduct: Inherited = f => ({ value: product[f], from: 'the product' });
   const [which, setWhich] = useState({ key: station.key, name: station.name });
-  const [values, setValues] = useState(() => fill(station.local, fromProduct));
   const [entries, setEntries] = useState(station.entries);
   const [view, setView] = useState<'station' | 'pick' | { edit: string } | { remove: string | null }>('station');
-  const local = localOf(values, fromProduct);
-  const fromStation: Inherited = f => local[f] !== undefined ? { value: local[f]!, from: which.name } : fromProduct(f);
+  const fromStation: Inherited = f => {
+    const field = f as ServedField;
+    const own = station.local[field];
+    return own !== undefined ? { value: own, from: which.name } : { value: product[field], from: 'the product' };
+  };
   const patchEntry = (daypart: string, p: Partial<ServedEntry>) => setEntries(prev => prev.map(e => (e.daypart === daypart ? { ...e, ...p } : e)));
   const back = () => setView('station');
   const onCount = entries.filter(e => e.on).length;
@@ -294,7 +302,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
   }
   const base = fromStation('price').value;
   return (
-    <Modal title={isNew ? `Add ${which.name}` : `Edit for ${which.name}`} onClose={onCancel}>
+    <Modal title={isNew ? `Add ${which.name}` : `Dayparts and days at ${which.name}`} onClose={onCancel}>
       <div className="p-4 space-y-5 overflow-y-auto min-h-0">
         <div className="space-y-1.5">
           <Label>{STATION.title}</Label>
@@ -303,7 +311,6 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
             <span className="text-sm text-sky-700 dark:text-sky-400">Change</span>
           </button>
         </div>
-        <ValueFields values={values} onChange={setValues} inherited={fromProduct} />
         <div className="space-y-1.5">
           <Label>Dayparts</Label>
           <ul className={`${panel} divide-y divide-gray-100 dark:divide-gray-700/50`}>
@@ -377,7 +384,7 @@ function StationWindow({ station, isNew, product, choices, taken, removable, lab
         )}
         <span className="flex-1" />
         <Button type="button" variant="outline" onClick={onCancel} className="h-12 px-5">Cancel</Button>
-        <Button type="button" onClick={() => onDone({ ...station, ...which, local, entries })} className="h-12 px-6">{isNew ? 'Add' : 'Done'}</Button>
+        <Button type="button" onClick={() => onDone({ ...station, ...which, entries })} className="h-12 px-6">{isNew ? 'Add' : 'Done'}</Button>
       </div>
     </Modal>
   );
@@ -449,7 +456,7 @@ function DaypartView({ title, entry, inherited, onBack, onDone }: {
   onDone: (days: number[], local: Values) => void;
 }) {
   const [days, setDays] = useState(new Set(entry.days));
-  const [values, setValues] = useState(() => fill(entry.local, inherited));
+  const [values, setValues] = useState(() => fill(FIELDS, entry.local, inherited));
   const allDays = days.size === 7;
   const chip = (on: boolean) => `h-12 min-w-12 px-3 rounded-full border text-sm font-medium transition-colors ${
     on ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
@@ -475,56 +482,13 @@ function DaypartView({ title, entry, inherited, onBack, onDone }: {
           </div>
           {days.size === 0 && <p className="text-xs text-red-600 dark:text-red-400">Pick at least one day</p>}
         </div>
-        <ValueFields values={values} onChange={setValues} inherited={inherited} />
+        <ValueFields fields={FIELDS} values={values} onChange={setValues} inherited={inherited} />
       </div>
       <div className="flex justify-end gap-2 p-4 border-t border-gray-200 dark:border-gray-700">
         <Button type="button" variant="outline" onClick={onBack} className="h-12 px-5">Back</Button>
-        <Button type="button" onClick={() => onDone(WEEK_ORDER.filter(d => days.has(d)), localOf(values, inherited))} disabled={days.size === 0} className="h-12 px-6">Done</Button>
+        <Button type="button" onClick={() => onDone(WEEK_ORDER.filter(d => days.has(d)), localOf(FIELDS, values, inherited))} disabled={days.size === 0} className="h-12 px-6">Done</Button>
       </div>
     </Modal>
-  );
-}
-
-// Name, price and description, each saying where it comes from
-function ValueFields({ values, onChange, inherited }: {
-  values: Record<ServedField, string>;
-  onChange: (next: Record<ServedField, string>) => void;
-  inherited: Inherited;
-}) {
-  const set = (f: ServedField, v: string) => onChange({ ...values, [f]: v });
-  const base = (f: ServedField) => norm(f, inherited(f).value);
-  const local = localOf(values, inherited);
-  const mark = (f: ServedField) => local[f] !== undefined && (
-    <span className="inline-flex items-center gap-1.5 ml-2 text-xs font-normal">
-      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">Local</span>
-      <button type="button" onClick={() => set(f, base(f))} className="text-sky-700 dark:text-sky-400 hover:underline">
-        Use {inherited(f).from === 'the product' ? 'product' : inherited(f).from}
-      </button>
-    </span>
-  );
-  const hint = (f: ServedField) => (
-    <p className="text-xs text-gray-500 dark:text-gray-400">
-      From {inherited(f).from}{local[f] !== undefined && f !== 'description' ? `: ${f === 'price' ? money(base(f)) : base(f) || 'none'}` : ''}
-    </p>
-  );
-  return (
-    <>
-      <div className="space-y-1.5">
-        <Label htmlFor="served-name">Name{mark('name')}</Label>
-        <Input id="served-name" value={values.name} onChange={e => set('name', e.target.value)} className="h-12" />
-        {hint('name')}
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="served-price">Price{mark('price')}</Label>
-        <Input id="served-price" value={values.price} onChange={e => set('price', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" className="h-12 tabular-nums" />
-        {hint('price')}
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="served-description">Description{mark('description')}</Label>
-        <RichTextEditor id="served-description" value={values.description} onChange={v => set('description', v)} placeholder="None" ariaLabel="Description" />
-        {hint('description')}
-      </div>
-    </>
   );
 }
 

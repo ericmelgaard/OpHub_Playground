@@ -103,10 +103,14 @@ Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and 
   shown; a name nobody knows shows as "Also listed". Nothing listed and no ingredients either says "Allergens unknown".
 - **Calories, ingredients and nutrition of a source product are view only** (spec D96), with a lock and "From {source}, view
   only". One changed before this still says Local, with Use source. A custom product's are all edited here.
+- **Kcal per 100g is in the short nutrition list (Eric, 2026-12-28):** the portion's calories / its weight in grams x 100.
+  WAND works it out from Webtrition's unrounded calories (`kCalPer100g`) and populate-menu-data keeps it with the
+  nutrition; shown as a whole number. Never work it out from the calories on screen, which are rounded. A custom
+  product has no weight, so it's typed; blank says "Not known".
 - **Create product can start from another one (approved 2026-12-26):** "Fill from an existing product"
   (`CopyFromProduct.tsx`, shared with Quick Add) fills every value on the page, allergens and icons too,
   and says to check them. A name already typed is kept. A custom product's stations come along; a source's don't.
-- One card per section (`rounded-xl`, icon + sentence-case title), in this order: Basics, Served at,
+- One card per section (`rounded-xl`, icon + sentence-case title), in this order: Basics (with Served at),
   Images, Ingredients, Icons, Allergens, Nutrition, Schedule, Customizations, Menu source.
   Sections not built yet show an amber **Not built yet** tag and one line on what goes there.
 - **Schedule** is view only and uses the Smart Labels → Schedule week tiles (Core Menu, then a
@@ -114,8 +118,11 @@ Reference: `src/components/ProductEditPage.tsx` (Edit in the product sheet, and 
   drawn like the product day strip; weeks the source hasn't sent yet are dashed.
 - **Menu source** names the product's API and its item ID ("Webtrition · MRN 13404.3"), with a
   Field / {source} / Here table and **Use source** on local values.
-- **Served at** lists where the product is served (see "Products and variants" below); tap a row to
-  change it there. **Customizations** (direction): only the changes made by levels below
+- **Served at is part of Basics (approved 2026-12-28)**, in the sheet's order: pick where it's served, and its values
+  are beside the list (under it on a narrow screen). **All stations** is first and picked, unless Edit was tapped with a
+  station picked in the sheet. A product served at one place with nothing of its own there has no picker: the place is
+  a line. All stations says which places don't follow it ("2 of 3 have their own price"), and tapping that picks one.
+  **Customizations** (direction): only the changes made by levels below
   the one you're at.
 
 ## Site settings (approved 2026-11-17)
@@ -160,12 +167,13 @@ the only choice when adding. Custom products have no variants.
   variant), **At this station** (the source's own value there) or **From product**; its days; the
   labels using it; then the product's shared values (calories, icons, allergens, ingredients).
   Variants are merged by station + daypart name (the source sends two "Lunch" meal periods).
-- **Editing (2026-12-24, spec 2.16):** one **Edit**, one **Save**. Edit opens the product's page at the
-  station picked in the sheet; tapping a **Served at** row opens `VariantEditPage` over it (same shell):
-  name, portion, price and description only, each with **Local** / **Use product**. **Done** goes back,
-  and Save on the product's page saves everything together.
+- **Editing (2026-12-24, spec 2.16):** one **Edit**, one **Save**. Edit opens the product's page with the
+  station picked in the sheet. Picking a **Served at** row shows its own values in place
+  (`OwnValues.tsx`): name, price, portion and description only, each saying where it comes from, with
+  **Local** / **Use product** once changed. There's no separate station page (2026-12-28), and one Save
+  saves everything.
 - **Price at the top only when it's common:** with one price everywhere, Basics edits it everywhere.
-  When prices differ, Basics shows the range (view only) and links to Served at.
+  When prices differ, All stations shows the range (view only); pick a station to change its price.
 - **A station's own values** are saved in
   `variant_local_values` (product key + station + meal period, jsonb). Layers, lowest first: source →
   station's own source value → product local value (all variants) → variant local value
@@ -542,7 +550,8 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   label it's already on (days are `offeredOn`, kept apart from `activeDays`).
   **Sections (2026-12-25, spec D129–D135):** a custom product's Served at has one row per
   section (**Any station** to start), with its dayparts inside, each with its own days, name, price and
-  description (`ServedAtEditor.tsx`). **People see "station"** (2026-12-26; it said "section" before): the
+  description (`ServedAtEditor.tsx`). A station's own values are on the page; **Dayparts and days** opens its
+  window. **People see "station"** (2026-12-26; it said "section" before): the
   site's own word, from `src/lib/fieldNames.ts`. "Section" is only the name in the code. They're stored in `custom_served_at` (`src/lib/servedAt.ts`); no row = only the plain Any
   section. `product_dayparts` and the days still hold every one used by any section.
   **On labels** a section is a variant like a source station (`sectionVariants()`), kept in

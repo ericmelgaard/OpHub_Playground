@@ -37,6 +37,20 @@ export interface GuideSection {
 
 export const GUIDE_UPDATES: GuideUpdate[] = [
   {
+    id: '2026-12-28-edit-served-at',
+    date: '2026-12-28',
+    title: 'Pick where, then change it',
+    text: 'In Edit, Served at is now beside the name and price, like when you open a product. All stations changes the product everywhere. Pick one station to change its name, price or description only there. All stations tells you when a station has its own.',
+    section: 'products',
+  },
+  {
+    id: '2026-12-28-kcal-per-100g',
+    date: '2026-12-28',
+    title: 'Kcal per 100g',
+    text: 'Nutrition now lists kcal per 100g, so you can compare products of different sizes. On a product you create, type it in if you know it.',
+    section: 'products',
+  },
+  {
     id: '2026-12-28-icons-allergens',
     date: '2026-12-28',
     title: 'Icons and allergens are separate',
@@ -159,7 +173,7 @@ export const GUIDE_UPDATES: GuideUpdate[] = [
     id: '2026-12-24-custom-dayparts-days',
     date: '2026-12-24',
     title: 'Pick dayparts and days for custom products',
-    text: 'Products you create are offered at every daypart, every day. To narrow one, open it, tap Edit, tap Any station under Served at and untick dayparts, or tap a daypart\'s pencil to pick its days. Labels it\'s already on don\'t change.',
+    text: 'Products you create are offered at every daypart, every day. To narrow one, open it, tap Edit, then the pencil under Served at (or Dayparts and days, once you pick a station). Untick dayparts, or tap a daypart\'s pencil to pick its days. Labels it\'s already on don\'t change.',
     section: 'products',
   },
   {
@@ -464,7 +478,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { term: 'Usage filter', text: 'In Filters, Usage finds products that are on labels, not in use, or on labels but not on the menu.' },
       { term: 'New and updated', text: 'After Refresh products, Last refresh in the summary and in Filters counts the products the refresh added (New) or changed (Updated). Tap one to see them.' },
       { term: 'Custom products', text: 'Create and edit them from the product sheet. To start from one you have, tap Fill from an existing product in Create Product.' },
-      { term: 'Price', text: 'When a product has one price everywhere, change it at the top of Edit. When prices differ by station or daypart, the top shows the range: change them under Served at.' },
+      { term: 'Price', text: 'When a product has one price everywhere, change it at the top of Edit. When prices differ by station or daypart, All stations shows the range: pick a station under Served at to change its price.' },
       { term: 'Editing products from a source', text: 'Tap Edit in the product sheet. Your changes are kept here and the source isn\'t changed. Changed fields are marked "Local"; tap "Use source" to go back to the source\'s value.' },
       { term: 'Dayparts', text: 'Custom products are offered at every daypart and day unless you untick some in Edit, under Served at. The dayparts they show at are the label pages they\'re on; the product page lists them.' },
       { term: 'Stations', text: 'A product you created starts at Any station. Under Served at in Edit, add stations like Outdoor with their own dayparts, days, name and price. Pick the station in the product before Add to label, or with the Station filter on the label. To change it later, tap the item on the label, then Change serving location. Removing a station or daypart that labels use asks whether to take the product off them too, or keep it there with Any station\'s price or the product\'s own. Labels change when you save the product.' },

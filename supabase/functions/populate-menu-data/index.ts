@@ -22,6 +22,7 @@ interface Nutrition {
   saturatedFat?: NutritionValue;
   sodium?: NutritionValue;
   fiber?: NutritionValue;
+  kcalPer100g?: NutritionValue;
 }
 
 interface Icon {
@@ -44,6 +45,8 @@ interface MenuItem {
   calories: string;
   allergens: string;
   nutrition: Nutrition;
+  // WAND's: calories / weight in grams x 100, such as "197.59"
+  kCalPer100g?: string | number | null;
   icons: Icon[];
   mealPeriodId: number;
   mealPeriod: string;
@@ -75,6 +78,13 @@ function jsonRes(data: unknown, status = 200) {
   });
 }
 
+// Kept with the other nutrition, which is what the app reads. Left out when WAND has no number.
+function withKcalPer100g(item: MenuItem): Nutrition {
+  const value = String(item.kCalPer100g ?? "").trim();
+  if (!/^\d+(\.\d+)?$/.test(value)) return item.nutrition;
+  return { ...item.nutrition, kcalPer100g: { value, dailyValue: null, displayValue: value } };
+}
+
 async function upsertItems(supabase: any, items: MenuItem[]) {
   const mealPeriodsMap = new Map<number, string>();
   const stationsMap = new Map<number, string>();
@@ -100,7 +110,7 @@ async function upsertItems(supabase: any, items: MenuItem[]) {
       portion: item.portion ?? null,
       calories: item.calories,
       allergens: item.allergens,
-      nutrition: item.nutrition,
+      nutrition: withKcalPer100g(item),
       icons: item.icons,
       meal_period_id: item.mealPeriodId,
       station_id: item.stationId,

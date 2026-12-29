@@ -7,6 +7,8 @@ export const NUTRIENTS = [
   { key: 'sugar', label: 'Sugar', unit: 'g' },
   { key: 'protein', label: 'Protein', unit: 'g' },
   { key: 'sodium', label: 'Sodium', unit: 'mg' },
+  // From WAND: the portion's calories / its weight in grams x 100. A custom product has no weight, so it's typed.
+  { key: 'kcalPer100g', label: 'Kcal per 100g', unit: '' },
 ] as const;
 export type NutrientKey = typeof NUTRIENTS[number]['key'];
 type Nutrition = Partial<MenuItem['nutrition']> | null | undefined;
@@ -21,6 +23,8 @@ export const nutritionText = (n: Nutrition) =>
 // A custom product saved before sodium was added has 0 wherever a box was left empty, so its zeros aren't known
 export function storedNutrition(row: { mrn?: string | null; nutrition?: Nutrition }) {
   const text = nutritionText(row.nutrition);
+  // Sent as "197.59"
+  if (/^\d+\.\d+$/.test(text.kcalPer100g)) text.kcalPer100g = String(Math.round(Number(text.kcalPer100g)));
   if (row.mrn?.startsWith('CUSTOM-') && !row.nutrition?.sodium) {
     NUTRIENTS.forEach(({ key }) => { if (text[key] === '0') text[key] = ''; });
   }
