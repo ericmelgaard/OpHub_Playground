@@ -245,8 +245,11 @@ the same layout. Change every app together.
   then the app name (white `text-base font-semibold`: "OpHub", or "Studio" + the Beta tag) and a
   thin divider (`h-6 w-px bg-white/20`), hidden under `sm`, then the level icon + location name ▾ (quick switch, "Go to <parent>" at the top), then
   "All locations" (`Map`, `h-5 w-5 text-brand`). Right: the app's own buttons (`h-5 w-5`,
-  `text-gray-300 dark:text-gray-400`), then one trailing menu: a gear in OpHub (Appearance, Site
-  settings), the avatar in Studio. Hovers `hover:bg-white/10 dark:hover:bg-gray-900`.
+  `text-gray-300 dark:text-gray-400`), then one trailing menu, the same in every app: the person's
+  initials (`h-8 w-8 rounded-full bg-wand-magenta-500`, white) and a `ChevronDown`. It holds their
+  name, Appearance, the app's own pages (OpHub: Site settings), Account and Sign out. The OpHub
+  playground has no sign-in, so it shows a gear there. The menu button is `h-9 w-9` everywhere.
+  Hovers `hover:bg-white/10 dark:hover:bg-gray-900`. Admin's bar is slate, from its own colors.
 - **Side panel:** `w-80` from the left over a `bg-black/40` backdrop. Header row `h-16`: WAND mark
   + app name (`text-brand-navy dark:text-white`) + close `X`. Then the current location card
   (opens the full location selector), then grouped links with the sky selected style
@@ -256,7 +259,7 @@ the same layout. Change every app together.
 The header bar and its menus are never hidden by a page. Layers, bottom to top:
 - **Full-screen pages** (an open label, product edit, Site settings, Choose a label, device and
   group details): `fixed inset-x-0 top-16 bottom-0 z-40`, under the header, never `inset-0`.
-- **Header bar** `z-[45]`, so its menus (location quick switch, alerts, gear) open over any page.
+- **Header bar** `z-[45]`, so its menus (location quick switch, alerts, account) open over any page.
 - **Side panel** (`Sidebar.tsx`) backdrop `z-[46]`, panel `z-[47]`: it covers the header by design.
 - **Sheets and dialogs** (`z-50` and up, with a `bg-black/40` backdrop) cover everything,
   header included, until closed. The mobile Filters panel starts under the header (`top-16`).
