@@ -1,4 +1,5 @@
 import { AddsToLabels } from './Tablet';
+import { useBackClose } from '../hooks/useBackClose';
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { X, Plus, Tag, MapPin, Clock, CalendarDays, Leaf, ChevronRight, Link2, Unlink, Pencil, Loader2, Check, ListChecks, Layers, Activity, ShieldAlert } from 'lucide-react';
 import { Device, MenuItem, ProductVariant, VariantField } from '../types';
@@ -77,10 +78,13 @@ export function ProductSheet({ item, creating, readOnly = false, weekOffset, lab
 
   useEffect(() => {
     if (!open || showForm) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, showForm, onClose]);
+
+  // A new product's page has no panel behind it, and closes itself
+  useBackClose(!!item && !creating, onClose);
 
   if (!open) return null;
 

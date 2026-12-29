@@ -4,6 +4,8 @@ import {
   Layers, CalendarDays, Building2, ChevronLeft, ChevronRight, LayoutTemplate, Lock, MapPin, Plug, Activity, ShieldAlert,
 } from 'lucide-react';
 import { SaveButton } from './SaveButton';
+import { WeekActionDialog } from './WeekActionDialog';
+import { useBackClose } from '../hooks/useBackClose';
 import { MenuItem, ProductField, ProductValues, ProductVariant, VariantField } from '../types';
 import { valuesOf, sameValue, withSourceAllergens, FIELD_LABELS, PRODUCT_FIELDS } from '../lib/productValues';
 import { Button } from '@/components/ui/button';
@@ -193,6 +195,30 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     ? servedAt.filter(st => JSON.stringify(st) !== JSON.stringify(initial.servedAt.find(o => o.key === st.key))).length : 0;
   const productChanges = changedFields.filter(f => source || f !== 'dayparts').length + servedChanged + (item && displayName.trim() !== initial.displayName.trim() ? 1 : 0);
   const changeCount = productChanges + Object.keys(variantLocals).length;
+  // Back, Escape and X all close the page, and ask first when something isn't saved
+  const unsaved = item ? changeCount > 0
+    : PRODUCT_FIELDS.some(f => !sameValue(f, current[f] as never, initial.values[f] as never))
+      || !!displayName.trim() || JSON.stringify(servedAt) !== JSON.stringify(initial.servedAt);
+  const [asking, setAsking] = useState(false);
+  const requestClose = () => {
+    if (saving) return false;
+    if (unsaved) { setAsking(true); return false; }
+    onCancel();
+  };
+  // Back with the question open answers "Keep editing"
+  useBackClose(true, () => {
+    if (!asking) return requestClose();
+    setAsking(false);
+    return false;
+  });
+  const onEscape = useRef(requestClose);
+  onEscape.current = requestClose;
+  useEffect(() => {
+    // An open list or window takes Escape first
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onEscape.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const discardChanges = () => {
     const v = initial.values;
     setName(v.name ?? '');
@@ -376,6 +402,19 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
 
   return (
     <>
+    {asking && (
+      <WeekActionDialog
+        action={{
+          title: 'Leave without saving?',
+          text: item ? `Your changes to ${item.name.trim()} aren't saved.` : "This new product isn't saved.",
+          confirm: item ? 'Discard changes' : 'Discard product',
+          cancel: 'Keep editing',
+          danger: true,
+          run: async () => onCancel(),
+        }}
+        onClose={() => setAsking(false)}
+      />
+    )}
     <div
       className="fixed inset-x-0 top-app bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-300"
       role="dialog"
@@ -388,10 +427,10 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
           <Button
             variant="ghost"
             size="icon"
-            onClick={onCancel}
+            onClick={requestClose}
             disabled={saving}
-            aria-label="Cancel"
-            title="Cancel"
+            aria-label="Close"
+            title="Close"
             className="flex-shrink-0 -ml-2 h-9 w-9 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           >
             <X className="h-5 w-5" />

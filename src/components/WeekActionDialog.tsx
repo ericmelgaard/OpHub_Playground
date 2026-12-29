@@ -67,6 +67,8 @@ export interface WeekAction {
   // The button that does it; none when something has to be done first
   confirm?: string;
   danger?: boolean;
+  // The button that closes this and changes nothing (Cancel unless given)
+  cancel?: string;
   run?: () => Promise<void>;
 }
 
@@ -78,7 +80,7 @@ export function WeekActionDialog({ action, onClose }: { action: WeekAction; onCl
         <p className="text-sm text-gray-600 dark:text-gray-300">{action.text}</p>
         {failed && <Failed />}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" className="h-12" onClick={onClose} disabled={busy}>{action.confirm ? 'Cancel' : 'OK'}</Button>
+          <Button variant="outline" className="h-12" onClick={onClose} disabled={busy}>{action.confirm ? action.cancel ?? 'Cancel' : 'OK'}</Button>
           {action.confirm && action.run && (
             <Button variant={action.danger ? 'destructive' : 'default'} className="h-12 gap-1.5" disabled={busy} onClick={() => run(action.run!)}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}

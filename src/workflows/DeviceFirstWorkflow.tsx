@@ -9,7 +9,7 @@ import { DeviceSettingsModal } from '../components/DeviceSettingsModal';
 import { DeviceHeader } from '../components/DeviceHeader';
 import { DeviceConfigPage } from '../components/DeviceConfigPage';
 import type { DisplayToggle } from '../components/DayToggle';
-import { useModalHistory } from '../hooks/useModalHistory';
+import { useBackClose } from '../hooks/useBackClose';
 import { api } from '../services/api';
 import { LocalChange, PendingChange, getDraft, getAppliedLocalState, pendingChangesFor, restorePendingChanges, saveDraft, useHasDraft, usePendingStore } from '../lib/pendingChanges';
 import { DAY_ABBR } from '../lib/availability';
@@ -506,13 +506,10 @@ export function DeviceFirstWorkflow({
     setShowConfigPage(false);
   };
 
-  const settingsModalState = { id: 'device-settings', isOpen: showDeviceSettingsModal };
-  const configPageState = { id: 'device-config', isOpen: showConfigPage };
-
   // The device page is the entry point (labels are picked on the Smart Labels
-  // grid or the label picker), so Back closes it.
-  useModalHistory(settingsModalState, handleCloseModals, true);
-  useModalHistory(configPageState, handleCloseConfig);
+  // grid or the label picker), so Back closes it, and the settings over it first.
+  useBackClose(showDeviceSettingsModal, handleCloseModals);
+  useBackClose(showConfigPage, handleCloseConfig);
 
   return (
     <>
