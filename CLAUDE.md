@@ -326,7 +326,7 @@ Edits on a label page are **pending changes** until applied; nothing is written 
   Labels (or the page) with pending changes asks first: Keep editing / Discard and leave / Save and leave.
   **Changing location from the header asks the same** (2026-12-22, `guardLeave()` in `App.tsx`):
   pending changes belong to this location's labels. Leaving closes the open label, then changes location.
-- **Auto Fill this station (2026-12-26): the station goes on the schedule, not its products.** With a daypart and a
+- **Auto Fill this station (2026-12-26): the station goes on the schedule, not its products.** With a
   station picked, a full-width button puts the **station** on the page for the day(s) being edited. Its products are
   worked out each time a week is shown and are **never saved as schedule rows**. Rules in `src/lib/autoFill.ts`, edits in
   `src/workflows/useAutoFillPage.ts`, card in `AutoFillStation.tsx`, saving in `src/services/autoFillStore.ts`.
@@ -362,7 +362,11 @@ Edits on a label page are **pending changes** until applied; nothing is written 
     its own first daypart, and its row says which ("Follows Breakfast") before you tap
     (`targetOn()`). To choose another, pick that daypart. With a station picked, only dayparts where
     that station serves the item count.
-  - Auto Fill needs one daypart and one station, so it isn't there on All available dayparts.
+  - Auto Fill needs a station; the daypart can be left on All available dayparts (approved 2026-12-28).
+    It then takes the page's own daypart when the station serves it, or the only one the station
+    serves on the days being edited, and the line under the button says which. With several it asks
+    ("Pick a daypart to Auto Fill this station"): a tap picks that daypart in the filter, so what it
+    adds is said before anything is added (`stationDayparts()`, `autoFillFrom()`).
   - The choices are the dayparts in the product data (the source may send ones labels don't, like
     Brunch), plus the page's daypart while custom products are offered there (a Dinner page with no
     Dinner source). No Dinner when nothing is offered at Dinner. "All Day" in the list is a real

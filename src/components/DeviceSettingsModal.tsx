@@ -28,7 +28,7 @@ import type { DisplayToggle } from './DayToggle';
 import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import { AllDaypartsEditor } from './AllDaypartsEditor';
 import { AvailableItemsPanel } from './AvailableItemsPanel';
-import { useAvailableItems, type AvailableItem } from '../lib/availableItems';
+import { autoFillFrom, useAvailableItems, type AvailableItem } from '../lib/availableItems';
 import { AutoFillStation, LastTimeTag, type StationList } from './AutoFillStation';
 import type { AutoFillView } from '../workflows/useAutoFillPage';
 import { LabelAnchor } from './LabelAnchor';
@@ -537,20 +537,27 @@ export function DeviceSettingsModal({
   const pageStations = currentPage && autoFill ? autoFill.stations.filter(s => s.pageId === currentPage.id) : [];
   const stationHere = pageStations.find(s => s.key === stationPicked);
   const stationThere = !!stationHere && stationHere.days.length === (dayNum === null ? 7 : 1);
-  const stationPreview = autoFill && currentPage && browseDp && stationPicked && !stationThere && !available.search.trim()
-    ? autoFill.preview(currentPage.id, browseDp, stationPicked) : null;
+  const canOffer = !!autoFill && !!currentPage && !!stationPicked && !stationThere && !available.search.trim();
+  const previewFrom = (daypart: string) => autoFill!.preview(currentPage!.id, daypart, stationPicked!);
+  // All available dayparts: those the station serves on the days being edited. Several ask for one.
+  const servedIn = canOffer && !browseDp ? available.stationIn.filter(d => previewFrom(d).total > 0) : [];
+  const fillFrom = canOffer ? browseDp ?? autoFillFrom(currentPage!.daypart, servedIn) : null;
+  const pickFrom = fillFrom ? [] : servedIn;
+  const stationPreview = fillFrom ? previewFrom(fillFrom) : null;
   const canAddStation = !!stationPreview && (stationPreview.total > 0 || available.available.length > 0);
   const stationScope = !stationPreview || !currentPage ? '' : (() => {
     const { total, first, shown, off, fresh } = stationPreview;
     const when = autoFill!.when();
-    const where = `Puts ${stationName} on ${currentPage.daypart} ${when.startsWith('every') ? when : `for ${when}`}`;
+    // From where, when no daypart is picked above to say so
+    const from = !browseDp && fillFrom !== currentPage.daypart ? ` from ${fillFrom}` : '';
+    const where = `Puts ${stationName}${from} on ${currentPage.daypart} ${when.startsWith('every') ? when : `for ${when}`}`;
     if (total === 0) return `${where}. It serves nothing ${dayNum === null ? 'this week' : 'that day'} yet.`;
     if (first) return `${where}, starting with the ${total === 1 ? 'product' : `${total} products`} it serves ${dayNum === null || !weekStart ? 'this week' : 'that day'}. New ones after that wait for you to choose.`;
     return `${where}: ${[shown && `${shown} from last time`, off && `${off} left off`, fresh && `${fresh} new to choose`].filter(Boolean).join(', ')}.`;
   })();
   const addStation = () => {
-    if (!autoFill || !currentPage || !browseDp || !stationPicked) return;
-    autoFill.add(currentPage.id, browseDp, stationPicked, stationName);
+    if (!autoFill || !currentPage || !fillFrom || !stationPicked) return;
+    autoFill.add(currentPage.id, fillFrom, stationPicked, stationName);
     setAddedTogether({ count: 0, pageId: currentPage.id, day: selectedDay, station: stationName });
   };
   // Why a product its station serves isn't on the label
@@ -1016,6 +1023,14 @@ export function DeviceSettingsModal({
                         <Sparkles className="h-4 w-4" /> Auto Fill this station <PinLock />
                       </Button>
                       <p id="auto-fill-scope" className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">{stationScope}</p>
+                    </div>
+                  )}
+                  {pickFrom.length > 0 && can.autoFill && (
+                    <div role="group" aria-labelledby="auto-fill-from" className="mt-2">
+                      <p id="auto-fill-from" className="text-xs text-gray-600 dark:text-gray-400">Pick a daypart to Auto Fill this station</p>
+                      <div className="mt-1.5 flex flex-wrap gap-2">
+                        {pickFrom.map(d => <Button key={d} type="button" variant="outline" className="h-12" onClick={() => available.setBrowse(d)}>{d}</Button>)}
+                      </div>
                     </div>
                   )}
                   {!autoFill && can.autoFill && addable.length > 0 && (
