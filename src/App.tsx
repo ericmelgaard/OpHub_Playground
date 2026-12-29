@@ -29,7 +29,7 @@ import { getWeekCoverage, countLabelsDifferingFromDefault } from './lib/schedule
 import { productsInUse, useRetentionChoices, withRetention } from './lib/retention';
 import { keepStation, nameStation, removeStation, takeSamplesOff, useStationChoices, withLeavingStations } from './lib/stationSamples';
 import { initLabelSync, recordLabelChange, sendNow } from './lib/labelSync';
-import { BatchFit, BatchPlacement, canTake, pageMrns } from './lib/batchAdd';
+import { BatchFit, BatchPlacement, canTake, clearStations, daysToAdd, pageMrns, placeOn } from './lib/batchAdd';
 import type { BatchResult } from './components/BatchAdd';
 import { useProductRefresh, ProductRefreshButton, ProductRefreshSheet, RefreshAge } from './components/ProductRefresh';
 import { orderedDayparts } from './components/DaypartSelector';
@@ -39,7 +39,7 @@ import { Sidebar, type NavLevel } from './components/Sidebar';
 import { FilterSidebar } from './components/FilterSidebar';
 import { DeviceFirstWorkflow, LabelNav } from './workflows/DeviceFirstWorkflow';
 import { addPendingChange, forgetDraft, getDraft, hasPendingChanges, setAfterApply, usePendingStore, usePendingSummary, PendingChange, showSaveNotice, type LocalChange } from './lib/pendingChanges';
-import { isOfferedOnDay, isCustomItem, customOfferedOn, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
+import { isOfferedOnDay, isCustomItem, WEEK_DAYS, type ItemDayOverrides } from './lib/labelDisplay';
 import { valuesOf, localDiff } from './lib/productValues';
 import { PendingChangesBar, PendingChangesSheet } from './components/PendingChanges';
 import { LabelPickerSheet } from './components/LabelPickerSheet';
@@ -64,7 +64,7 @@ import { TabletScreens, TabletStrip, TabletTop } from './components/Tablet';
 import { useTablet } from './lib/tablet';
 import { GuideSpotlight, showGuideSpot } from './components/GuideSpotlight';
 import type { GuideShowMe } from './lib/userGuide';
-import { customAddDaypart, findVariant, pickVariant } from './lib/variants';
+import { findVariant } from './lib/variants';
 
 // Each label item replaced by the current product with the same id (or MRN), when there is one
 function withCurrentProducts(devices: Device[], menuItems: MenuItem[]): Device[] {
@@ -1516,7 +1516,7 @@ function App() {
   // Select several in the label picker: the product goes on each chosen label for the picked
   // daypart and days of the Products week, then each label syncs. Saved here, not as pending
   // changes: the picker's check step is the review.
-  const handleSaveToLabels = useCallback(async (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement): Promise<BatchResult> => {
+  const handleSaveToLabels = useCallback(async (labels: Device[], fits: Map<string, BatchFit>, daypart: string, placement: BatchPlacement, station: string | null): Promise<BatchResult> => {
     const item = selectedItem;
     const live = selectedCycleWeek === 0;
     if (!item) return { saved: [], failed: labels, live };
@@ -1537,22 +1537,14 @@ function App() {
           for (const mrn of before) {
             await api.removeScheduleItemOnDays(target, device.id, fit.daypart, mrn, days);
           }
+          await api.savePastChoices(clearStations(shown, fit.daypart, days, weekStart, { data: autoFillData, catalog }).choices);
         }
-        // On another daypart's page (a label's only page), it follows the picked daypart's days
-        const toAdd = { ...item, followsDaypart: fit.daypart !== daypart ? daypart : item.followsDaypart };
-        // A custom product: the section picked in its sheet, else the one adding it on the page uses
-        if (item.servedAt) {
-          const pick = pickVariant(item, customAddDaypart(item, fit.daypart, daypart), item.variant?.section !== undefined ? new Set([item.variant.section]) : undefined);
-          toAdd.variant = pick.kind === 'inferred' ? pick.variant : null;
-        }
-        // A custom product added for Every day starts on the days it's offered
-        const custom = isCustomItem(item);
-        const addDays = custom && labelDay === 'every-day' ? days.filter(d => customOfferedOn(toAdd, d, fit.daypart)) : days;
-        await api.addScheduleItems(target, device.id, fit.daypart, [toAdd], addDays, custom ? addDays : []);
+        const toAdd = placeOn(item, device, fit.daypart, daypart, station);
+        const addDays = daysToAdd(toAdd, fit.daypart, days, labelDay === 'every-day');
+        await api.addScheduleItems(target, device.id, fit.daypart, [toAdd], addDays, isCustomItem(item) ? addDays : []);
         if (placement === 'top') {
-          // The page's whole order (every day), with the new item first
-          const order = pageMrns(shown, fit.daypart, [0, 1, 2, 3, 4, 5, 6]);
-          await api.reorderScheduleItems(target, device.id, fit.daypart, [item.mrn, ...order.filter(m => m !== item.mrn)]);
+          const places = (shown?.items ?? []).filter(i => i.daypart === fit.daypart).map(i => i.sortOrder ?? 0);
+          await api.moveScheduleItemFirst(target, device.id, fit.daypart, item.mrn, Math.min(1, ...places));
         }
         if (live) { recordLabelChange(device.id); sendNow(device.id); }
         saved.push(device);
@@ -1565,7 +1557,11 @@ function App() {
     setLastPickedLabelId(null);
     // The picker shows each label's result; its notice comes when that's closed
     return { saved, failed, live };
-  }, [selectedItem, productWeekContext, labelDay, productWeekSchedules, selectedCycleWeek]);
+  }, [selectedItem, productWeekContext, labelDay, productWeekSchedules, selectedCycleWeek, autoFillData, catalog]);
+  // What stays on a label's page although it's cleared first
+  const staysOnClear = useCallback((device: Device, daypart: string, days: number[]) =>
+    clearStations(productWeekSchedules.find(sc => sc.deviceId === device.id), daypart, days, productWeekContext.weekStart, { data: autoFillData, catalog }).stays,
+  [productWeekSchedules, productWeekContext, autoFillData, catalog]);
 
   // Weeks after next are planned in Schedule, opened on the week after next
   const handlePlanAnotherWeek = useCallback(() => {
@@ -2264,6 +2260,7 @@ function App() {
           lastOpenedId={lastPickedLabelId}
           shownOnDay={shownOnDay}
           onViewModeChange={setLabelViewMode}
+          staysOnClear={staysOnClear}
           onSaveToLabels={labelDay === 'every-day' && !tablet.can.weeks ? undefined : handleSaveToLabels}
         />
 

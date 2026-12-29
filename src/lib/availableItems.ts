@@ -4,7 +4,7 @@ import { customOfferedOn, isBaseOffered, isCustomItem, isOfferedOnDay, WEEK_DAYS
 import { itemDayparts } from './productValues';
 import { plainText } from './richText';
 import { inStations, itemStations, productDayparts, servesDaypart, stationKey, stationOptions } from './stations';
-import { choiceHint, pickVariant, placedVariantOf, variantValues } from './variants';
+import { choiceHint, findVariant, pickVariant, variantsIn, variantValues } from './variants';
 import { sortDayparts } from './weekSchedule';
 
 // Available Items on a label page: one list, with one set of rules, for a single page and for All
@@ -208,7 +208,12 @@ export function useAvailableItems({ device, page, menuItems, day, toggles, stays
   const describe = ({ item, targets, waiting }: AvailableItem) => {
     const added = targets.filter(t => !t.held);
     const dp = daypart ?? targets[0]?.daypart;
-    const v = dp && !waiting.length ? placedVariantOf(asServed(item, dp, stationKeysFor(item, dp))) : undefined;
+    // The station named is the one adding picks; while a choice comes first, the product's own if it's one of them.
+    // The price is that station's
+    const pick = dp && !waiting.length ? pickVariant(item, dp, stationKeysFor(item, dp)) : null;
+    const options = pick?.kind === 'choose' ? variantsIn(item, dp!) : [];
+    const v = pick?.kind === 'inferred' ? findVariant(item, pick.variant)
+      : options.find(o => o.station === item.mealStation) ?? options[0];
     const holds = pages.filter(p => p.assignedItems.some(i => i.id === item.id));
     const copy = (p: DevicePage) => p.assignedItems.find(i => i.id === item.id)!;
     const menu = new Set([

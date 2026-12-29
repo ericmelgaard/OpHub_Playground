@@ -1157,6 +1157,26 @@ export const api = {
     return true;
   },
 
+  // Puts an item above everything on its page, what its stations add included. The rest keeps its order.
+  moveScheduleItemFirst: async (
+    target: ScheduleTarget,
+    deviceId: string,
+    daypart: string,
+    mrn: string,
+    // The lowest place on the page now
+    first: number,
+  ): Promise<void> => {
+    const rowId = await ensureScheduleRow(deviceId, target);
+    if (!rowId) throw new Error("Couldn't find this label's schedule");
+    const { error } = await supabase
+      .from('device_schedule_items')
+      .update({ sort_order: Math.ceil(first) - 1 })
+      .eq('schedule_id', rowId)
+      .eq('daypart', daypart)
+      .eq('menu_item_mrn', mrn);
+    if (error) throw new Error(error.message);
+  },
+
   // Saves the item order of one daypart on a device's schedule (default or a specific week):
   // sort_order follows the given MRNs, across every day the item is on.
   reorderScheduleItems: async (
