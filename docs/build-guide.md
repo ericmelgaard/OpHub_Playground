@@ -158,7 +158,7 @@ color here, each one has one job; one that's not assigned yet isn't used in the 
 | 800 | `#57391F` | `#4A4819` | `#7A3A1F` |
 | 900 | `#45301C` | `#3B3A15` | `#5E2C18` |
 
-Watch-outs: `olive` dots sit fairly close to the lime placement pin, so keep the pin lime and
+Watch-outs: `olive` dots sit fairly close to the lime group pin, so keep the pin lime and
 Brunch on the olive steps above. `terracotta` chips sit close to the amber warning look; check
 them side by side with the warning pills when it's assigned. A new scale needs the
 same: a full 50–900 set, a job, a row in both tables, and a check in light and dark mode
@@ -173,11 +173,11 @@ Color the icon only, never the name or row. Always get colors from `levelIconCol
 | Concept | `Building2` | `gray` | Most passive. Placeholder for a future brand-specific icon (concept ↔ brand is a future topic) |
 | Company | `Building` | `brand` (`#00ADEF` blue) | |
 | Store | `Store` (import as `Store as StoreIcon`) | `wand-magenta-600`, dark `wand-magenta-400` (on the navy bar: 400) | Lowest override level — most prominent. Same shades as Studio |
-| Placement / station | `MapPin` | `lime` | Same thing today (to be reconciled) — one icon, one color |
+| Group | `MapPin` | `lime` | Where a label or screen is in the store. WAND calls it a placement or cluster; say **Group** on screen. A meal station isn't a group, though it uses the same icon and color today |
 
 - A selected row keeps its level icon color; the light sky selected style marks it (no solid fill).
-- Don't use `MapPin` for a store, or `Store` for a placement.
-- `MapPin` means placement / station only. "All locations" (the full location selector button
+- Don't use `MapPin` for a store, or `Store` for a group.
+- `MapPin` means a group or station only. "All locations" (the full location selector button
   in `Navigation.tsx`) and the location change overlay use `Map`, on `brand` with no level color,
   the same as Studio.
 - WAND (the top level) shows the WAND mark (`public/wand-level.webp`), not a Lucide icon.
