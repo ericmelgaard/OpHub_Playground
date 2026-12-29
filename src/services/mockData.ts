@@ -337,6 +337,11 @@ export const mockDevices: Device[] = [
   })),
 ];
 
+// Sample template names, by size: the AIMS templates aren't connected here
+mockDevices.filter(d => d.labelType !== 'retail').forEach(d => {
+  d.template = `Menu ${d.labelSize} · ${d.pages.length} pages`;
+});
+
 export const mockLabelPreviewItems = allMockItems;
 
 // Enhanced mock concepts data

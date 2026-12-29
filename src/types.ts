@@ -79,6 +79,8 @@ export interface Device {
   // Smart labels have pages, dayparts and weeks; retail labels just show their product(s).
   // A label setting (set on import, can be changed). Unset = smart.
   labelType?: LabelType;
+  // The AIMS label template it uses: its pages, their hours and how many items fit
+  template?: string;
 }
 
 export type LabelType = 'smart' | 'retail';

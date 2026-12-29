@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Wifi, WifiOff, Clock, MapPin, Monitor, Tv, Users, Tag } from 'lucide-react';
+import { X, Wifi, WifiOff, Clock, MapPin, Monitor, Tv, Users, Tag, LayoutTemplate, Layers } from 'lucide-react';
 import { Device, DeviceGroup, Brand } from '../types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,6 +13,8 @@ import core22Image from '@/assets/images/devices/core2.2_2.png';
 import { levelIconColor } from '@/lib/levelColors';
 import { CopyButton } from './CopyButton';
 import { batteryOf } from '../lib/battery';
+import { SyncStatus } from './SyncStatus';
+import { daypartColor } from '../lib/daypartColors';
 
 interface DeviceConfigPageProps {
   device: Device;
@@ -94,7 +96,8 @@ export function DeviceConfigPage({
   const wifiStrength = device.status.wifiStrength;
 
   return (
-    <div className="fixed inset-x-0 top-app bottom-0 z-40 flex flex-col bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-200">
+    // Over the label page (z-50 in the same layer), under its dialogs (z-[60])
+    <div role="dialog" aria-label="Device Configuration" className="absolute inset-0 z-[55] flex flex-col bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-200">
       {/* Header */}
       <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -102,7 +105,8 @@ export function DeviceConfigPage({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="flex-shrink-0 -ml-2 h-8 w-8 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+            aria-label="Close"
+            className="flex-shrink-0 -ml-3 h-12 w-12 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           >
             <X className="h-5 w-5" />
           </Button>
@@ -141,13 +145,16 @@ export function DeviceConfigPage({
                     </div>
                     <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                       <Monitor className="h-3.5 w-3.5 flex-shrink-0" />
-                      <span>{device.labelSize} display</span>
+                      <span>{device.labelSize} display{device.labelType === 'retail' && ' · Retail label'}</span>
                     </div>
+                    {device.template && (
+                      <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                        <LayoutTemplate className="h-3.5 w-3.5 flex-shrink-0" />
+                        <span className="truncate">Template: {device.template}</span>
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-3 flex items-center gap-2 flex-wrap">
-                    <Badge variant="secondary" className="text-xs">{device.pages.length} pages</Badge>
-                    <Badge variant="secondary" className="text-xs">{device.assignedItems.length} items</Badge>
-                  </div>
+                  <div className="mt-3"><SyncStatus deviceId={device.id} size="md" /></div>
                 </div>
               </div>
             </CardContent>
@@ -188,6 +195,29 @@ export function DeviceConfigPage({
                   </p>
                   {saveError && <p className="text-xs text-red-600 dark:text-red-400">{saveError}</p>}
                 </form>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Pages, from its template */}
+          {device.pages.length > 0 && (
+            <Card className="border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm">
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Layers className="h-4 w-4 text-gray-400" />
+                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">Pages</h4>
+                </div>
+                <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+                  {device.pages.map(page => (
+                    <li key={page.id} className="flex items-center gap-3 py-2 text-sm">
+                      <Badge variant="outline" className={`text-xs border ${daypartColor(page.daypart).chip}`}>{page.daypart}</Badge>
+                      <span className="flex-1 text-gray-600 dark:text-gray-300 tabular-nums">
+                        {page.schedule && `${page.schedule.startTime} – ${page.schedule.endTime}`}
+                      </span>
+                      <span className="text-gray-500 dark:text-gray-400">Fits {page.displayCapacity} {page.displayCapacity === 1 ? 'item' : 'items'}</span>
+                    </li>
+                  ))}
+                </ul>
               </CardContent>
             </Card>
           )}
