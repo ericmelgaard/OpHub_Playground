@@ -25,11 +25,12 @@ import type { ProductInput } from '../services/api';
 import { RichTextEditor } from './RichTextEditor';
 import { productSource, sourceSystem, type ProductSource } from '../lib/sources';
 import { CopyButton } from './CopyButton';
+import { variantValues } from '../lib/variants';
 import { VariantList, money, variantRows } from './ProductVariants';
-import { VariantEditPage } from './VariantEditPage';
+import { OwnValues } from './OwnValues';
 import { CopyFromProduct } from './CopyFromProduct';
 import { STATION } from '../lib/fieldNames';
-import { ServedAtEditor, stationChoices } from './ServedAtEditor';
+import { ServedAtEditor, servedRows, stationChoices } from './ServedAtEditor';
 import { labelChanges, type LabelChanges, type LabelPlacement } from '../lib/sectionLabels';
 import { activeEntries, customServedAt, daypartChoices, type ServedStation } from '../lib/servedAt';
 
@@ -53,7 +54,7 @@ interface ProductEditPageProps {
   loadSchedule?: (mrn: string, weekOffset: number | null) => Promise<ProductScheduleRow[]>;
   // Every label page a custom product is on, from this week on and in the Core Menu. Throws on failure.
   loadPlacements?: (mrn: string) => Promise<LabelPlacement[]>;
-  // The station or section picked when Edit was tapped (its key): the page opens there
+  // The station or section picked when Edit was tapped (its key): the page opens on its values
   servedKey?: string | null;
   onCancel: () => void;
   // Saves a new (item null) or edited product. Throws on failure.
@@ -69,12 +70,18 @@ const chip = (on: boolean) => `inline-flex items-center gap-2 min-h-12 px-3 roun
     : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
 }`;
 
-type SectionId = 'basics' | 'dayparts' | 'images' | 'ingredients' | 'icons' | 'allergens' | 'nutrition' | 'schedule' | 'customizations' | 'source';
+// What one station can have of its own
+const VARIANT_FIELDS = ['name', 'price', 'portion', 'description'] as const;
+const SECTION_FIELDS = ['name', 'price', 'description'] as const;
+
+type SectionId = 'basics' | 'images' | 'ingredients' | 'icons' | 'allergens' | 'nutrition' | 'schedule' | 'customizations' | 'source';
 
 // Editing or creating a product: a full-screen page like an open label, with a section bookmark nav
 export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, loadPlacements, servedKey, onCancel, onSave, onSaveVariant }: ProductEditPageProps) {
-  // A source product's variant being edited (its key), over this page so nothing typed here is lost
-  const [editingVariant, setEditingVariant] = useState<string | null>(null);
+  // Whose values the top card shows: one station's (its key), or all of them (null)
+  const [picked, setPicked] = useState<string | null>(servedKey ?? null);
+  // Goes up with Discard, so a station's fields start again
+  const [discards, setDiscards] = useState(0);
   // Variants changed here, saved with the page
   const [variantLocals, setVariantLocals] = useState<Record<string, Partial<Record<VariantField, string>>>>({});
   const [name, setName] = useState(item?.name.trim() ?? '');
@@ -199,6 +206,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     setNutrition(nutritionText(v.nutrition));
     setServedAt(initial.servedAt);
     setVariantLocals({});
+    setDiscards(n => n + 1);
     setTriedSave(false);
     setError(null);
   };
@@ -221,21 +229,34 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     ...item, name, price: price || '0.00', enticingDescription: description || undefined, description: description || undefined, localFields,
     variants: item.variants?.map(v => (variantLocals[v.key] ? { ...v, local: variantLocals[v.key] } : v)),
   } as MenuItem;
-  const variantToEdit = itemNow?.variants?.find(v => v.key === editingVariant);
   const setVariantLocal = (key: string, local: Partial<Record<VariantField, string>>) => setVariantLocals(prev => {
     const { [key]: _was, ...rest } = prev;
     const saved = item?.variants?.find(v => v.key === key)?.local ?? {};
     const same = (['name', 'price', 'portion', 'description'] as const).every(f => saved[f] === local[f]);
     return same ? rest : { ...rest, [key]: local };
   });
-  // One price everywhere is edited in Basics. Different ones are edited only where they're served
+  // Where it's served, as rows. The top card picks one, or all of them
+  const product = { name, price, description };
+  const rows = source ? (itemNow ? variantRows(itemNow) : []) : servedRows(servedAt, product);
+  const variantAt = (key: string) => itemNow?.variants?.find(v => v.key === key);
+  const stationAt = (key: string) => servedAt.find(s => s.key === key && !s.removed);
+  // The places with a value set only there, which a change to the product doesn't reach
+  const localAt = (f: VariantField) => rows.filter(r => (source ? variantAt(r.key)?.local : stationAt(r.key)?.local as Partial<Record<VariantField, string>> | undefined)?.[f] !== undefined);
+  // The places the source names itself: they follow the product once its name is changed here
+  const namedBySource = source ? rows.filter(r => variantValues(itemNow!, variantAt(r.key)!).name.from === 'station') : [];
+  // One place with nothing of its own (its price is the product's here) has nothing to pick
+  const picker = typeof placements !== 'string' && (!source || !!onSaveVariant)
+    && (rows.length > 1 || (['name', 'portion', 'description'] as const).some(f => localAt(f).length > 0) || namedBySource.length > 0);
+  const at = picker && picked !== null ? rows.find(r => r.key === picked) : undefined;
+  // One price everywhere is edited for all of them. Different ones are edited only where they're served
   const servedPrices = [...new Set((source
-    ? variantRows(itemNow ?? ({ variants: [] } as unknown as MenuItem)).map(row => row.price)
+    ? rows.map(row => row.price)
     : servedAt.filter(s => !s.removed).flatMap(s => s.entries.filter(e => e.on).map(e => e.local.price ?? s.local.price ?? price))
   ).map(money))];
   const pricesDiffer = servedPrices.length > 1;
   const commonPrice = servedPrices.length === 1 && servedPrices[0] !== money(price) ? servedPrices[0].slice(1) : price;
   const byAmount = [...servedPrices].sort((a, b) => parseFloat(a.slice(1)) - parseFloat(b.slice(1)));
+  const priceText = pricesDiffer ? `${byAmount[0]} – ${byAmount[byAmount.length - 1]}` : money(commonPrice);
   const setPriceEverywhere = (value: string) => {
     setPrice(value);
     for (const v of source ? itemNow?.variants ?? [] : []) {
@@ -248,8 +269,12 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
       setServedAt(prev => prev.map(s => ({ ...s, local: strip(s.local), entries: s.entries.map(e => ({ ...e, local: strip(e.local) })) })));
     }
   };
-  // How many stations or sections share the values in Basics
-  const servedCount = source ? new Set((item?.variants ?? []).map(v => v.station)).size : servedAt.filter(s => !s.removed).length;
+  // "2 of 3 have their own name": tapping it goes to the first
+  const exceptions = (found: typeof rows, what: string) => picker && found.length > 0 && (
+    <button type="button" onClick={() => setPicked(found[0].key)} className="block text-left text-xs text-sky-700 dark:text-sky-400 hover:underline">
+      {found.length} of {rows.length} {found.length === 1 ? 'has its' : 'have their'} own {what}
+    </button>
+  );
   // "Local" plus a way back to the source's value, on fields that differ from the source
   const localMark = (field: ProductField) => isLocal(field) ? (
     <span className="inline-flex items-center gap-1.5 ml-2 text-xs font-normal">
@@ -309,7 +334,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
   // Sections, in page order; the nav is built from the same list
   const sections: { id: SectionId; label: string; icon: ElementType }[] = [
     { id: 'basics', label: 'Basics', icon: Package },
-    { id: 'dayparts', label: 'Served at', icon: Layers },
     ...(item ? [
       { id: 'images' as const, label: 'Images', icon: ImageIcon },
     ] : []),
@@ -347,15 +371,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
     if (container.scrollTop + container.clientHeight >= container.scrollHeight - 4) current = sections[sections.length - 1].id;
     setActiveSection(current);
   };
-
-  // Opened for one station or section: start there
-  useEffect(() => {
-    const container = scrollRef.current;
-    const el = servedKey != null && container?.querySelector<HTMLElement>('[data-section="dayparts"]');
-    if (!container || !el) return;
-    container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
-    setActiveSection('dayparts');
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sourceId = item ? linkedSourceId(item) : null;
 
@@ -479,107 +494,143 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
                 )}
               </div>
             )}
+            {/* Where it's served and what it's called and costs there: one card, as in the sheet. Pick a place and
+                its values are beside it. A source product's stations, dayparts and days come from the source's
+                schedule (view only, spec D72); a custom product's are all made here (D129) */}
             <Card id="basics" icon={Package} title="Basics">
-              {servedCount > 1 && (
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {source ? 'Changes here apply to' : 'Used at'} {servedCount === 2 ? 'both' : `all ${servedCount}`} {STATION.many}, {source ? 'unless one has a Local value' : 'unless one has its own'}.
-                </p>
-              )}
-              <div className="space-y-1.5">
-                <div className="flex items-center"><Label htmlFor="product-name">Name</Label>{localMark('name')}</div>
-                <Input
-                  id="product-name"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="e.g. House Lemonade"
-                  autoFocus={!item}
-                  aria-invalid={triedSave && nameMissing}
-                  className={triedSave && nameMissing ? 'border-red-400 focus-visible:ring-red-400' : ''}
-                />
-                {triedSave && nameMissing && <p className="text-xs text-red-600 dark:text-red-400">Add a name to save</p>}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="product-display-name">Display name</Label>
-                <RichTextEditor
-                  id="product-display-name"
-                  value={displayName}
-                  onChange={setDisplayName}
-                  placeholder={name.trim() || 'Same as name'}
-                  ariaLabel="Display name"
-                />
-                <p className="text-xs text-gray-500 dark:text-gray-400">Shown on labels. Leave blank to use the name.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <div className="flex items-center"><Label htmlFor={pricesDiffer ? undefined : 'product-price'}>Price</Label>{!pricesDiffer && localMark('price')}</div>
-                  {pricesDiffer ? (
-                    <>
-                      <p id="product-prices" className="h-9 flex items-center text-sm tabular-nums text-gray-900 dark:text-white">
-                        {byAmount[0]} – {byAmount[byAmount.length - 1]}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Differs by {servedCount > 1 ? STATION.one : 'daypart'}.{' '}
-                        <button type="button" onClick={() => jumpTo('dayparts')} className="text-sky-700 dark:text-sky-400 hover:underline">Change it in Served at</button>
-                      </p>
-                    </>
-                  ) : (
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
-                      <Input id="product-price" value={commonPrice} onChange={e => setPriceEverywhere(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0.00" className="pl-6 tabular-nums" />
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+                <div className="space-y-3 min-w-0">
+                  <h4 className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                    <Layers className="h-4 w-4 text-gray-400" />Served at{rows.length > 1 && ` (${rows.length})`}
+                  </h4>
+                  {!source ? (typeof placements === 'string' ? (
+                    <div className="flex items-center gap-3 min-h-12 text-sm text-gray-500 dark:text-gray-400">
+                      {placements === 'loading' ? 'Checking which labels use it…' : (<>
+                        <span className="flex-1">Couldn't check which labels use it, so {STATION.many} can't be changed yet.</span>
+                        <Button type="button" variant="outline" className="h-12 px-4" onClick={() => setPlacements('loading')}>Try again</Button>
+                      </>)}
                     </div>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center"><Label htmlFor={source ? undefined : 'product-calories'}>Calories</Label>{localMark('calories')}</div>
-                  {source ? (
-                    <>
-                      <p id="product-calories" className="h-9 flex items-center text-sm tabular-nums text-gray-900 dark:text-white">{calories || 'Not known'}</p>
-                      <ViewOnly name={sourceName} />
-                    </>
-                  ) : <Input id="product-calories" value={calories} onChange={e => setCalories(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="0" className="tabular-nums" />}
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex items-center"><Label htmlFor="product-description">Description</Label>{localMark('description')}</div>
-                <RichTextEditor id="product-description" value={description} onChange={setDescription} placeholder="What it is" ariaLabel="Description" />
-              </div>
-            </Card>
-
-            {/* A source product's stations, dayparts and days come from the source's schedule (view only,
-                spec D72); its values there can be changed. A custom product's are all made here (D129) */}
-            <Card id="dayparts" icon={Layers} title="Served at">
-              {!source ? (typeof placements === 'string' ? (
-                <div className="flex items-center gap-3 min-h-12 text-sm text-gray-500 dark:text-gray-400">
-                  {placements === 'loading' ? 'Checking which labels use it…' : (<>
-                    <span className="flex-1">Couldn't check which labels use it, so {STATION.many} can't be changed yet.</span>
-                    <Button type="button" variant="outline" className="h-12 px-4" onClick={() => setPlacements('loading')}>Try again</Button>
+                  ) : (
+                    <ServedAtEditor
+                      stations={servedAt}
+                      onChange={setServedAt}
+                      product={product}
+                      item={item}
+                      opened={initial.servedAt}
+                      labels={placements}
+                      choices={stationOptions}
+                      dayparts={daypartOptions}
+                      picker={picker}
+                      picked={at?.key ?? null}
+                      onPick={setPicked}
+                      price={priceText}
+                    />
+                  )) : (<>
+                    {rows.length > 0 ? (
+                      <VariantList rows={rows} {...(picker ? { value: at?.key ?? null, onChange: setPicked, all: { price: priceText } } : {})} />
+                    ) : (
+                      <p className="text-sm text-gray-700 dark:text-gray-300">
+                        {source.dayparts.length ? sortDayparts(source.dayparts).join(', ') : 'Every daypart'}, on the days {sourceName} offers it
+                      </p>
+                    )}
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{STATION.title}s, dayparts and days are from {sourceName}.</p>
                   </>)}
                 </div>
-              ) : (
-                <ServedAtEditor
-                  stations={servedAt}
-                  onChange={setServedAt}
-                  product={{ name, price, description }}
-                  item={item}
-                  opened={initial.servedAt}
-                  labels={placements}
-                  choices={stationOptions}
-                  dayparts={daypartOptions}
-                  highlight={servedKey}
-                />
-              )) : (<>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  From {sourceName}'s schedule. Each one can have its own name, price, portion and description;
-                  everything else comes from the product. Changes elsewhere on this page apply to all of them.
-                </p>
-                {item?.variants?.length ? (
-                  <VariantList rows={variantRows(itemNow!)} value={servedKey} onEdit={onSaveVariant ? setEditingVariant : undefined} />
-                ) : (
-                  <p className="text-sm text-gray-700 dark:text-gray-300">
-                    {source.dayparts.length ? sortDayparts(source.dayparts).join(', ') : 'Every daypart'}, on the days {sourceName} offers it
-                  </p>
-                )}
-              </>)}
+                <div className="space-y-4 min-w-0 self-start lg:sticky lg:top-4">
+                  {picker && (
+                    <div>
+                      <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
+                        {at ? [at.station, source && at.dayparts[0]].filter(Boolean).join(' · ') : `All ${STATION.many}`}
+                      </h4>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                        {at ? 'Changes here are only for this one.' : `Used at every ${STATION.one}, unless one has its own.`}
+                      </p>
+                    </div>
+                  )}
+                  {at && source ? (
+                    <OwnValues
+                      key={`${at.key}|${discards}`}
+                      fields={VARIANT_FIELDS}
+                      local={variantAt(at.key)!.local ?? {}}
+                      onChange={local => setVariantLocal(at.key, local)}
+                      inherited={f => {
+                        const v = variantValues(itemNow!, { ...variantAt(at.key)!, local: {} })[f];
+                        return { value: v.value, from: v.from === 'station' ? sourceName : 'the product' };
+                      }}
+                    />
+                  ) : at ? (
+                    <OwnValues
+                      key={`${at.key}|${discards}`}
+                      fields={SECTION_FIELDS}
+                      local={stationAt(at.key)!.local}
+                      onChange={local => setServedAt(prev => prev.map(s => (s.key === at.key ? { ...s, local } : s)))}
+                      inherited={f => ({ value: product[f as keyof typeof product], from: 'the product' })}
+                    />
+                  ) : (<>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center"><Label htmlFor="product-name">Name</Label>{localMark('name')}</div>
+                    <Input
+                      id="product-name"
+                      value={name}
+                      onChange={e => setName(e.target.value)}
+                      placeholder="e.g. House Lemonade"
+                      autoFocus={!item}
+                      aria-invalid={triedSave && nameMissing}
+                      className={triedSave && nameMissing ? 'border-red-400 focus-visible:ring-red-400' : ''}
+                    />
+                    {triedSave && nameMissing && <p className="text-xs text-red-600 dark:text-red-400">Add a name to save</p>}
+                    {exceptions(localAt('name'), 'name')}
+                    {picker && namedBySource.length > 0 && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {sourceName} names {namedBySource.length} of {rows.length} itself. Changing the name here changes {namedBySource.length === 1 ? 'that one' : 'those'} too.
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="product-display-name">Display name</Label>
+                    <RichTextEditor
+                      id="product-display-name"
+                      value={displayName}
+                      onChange={setDisplayName}
+                      placeholder={name.trim() || 'Same as name'}
+                      ariaLabel="Display name"
+                    />
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Shown on labels. Leave blank to use the name.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center"><Label htmlFor={pricesDiffer ? undefined : 'product-price'}>Price</Label>{!pricesDiffer && localMark('price')}</div>
+                      {pricesDiffer ? (
+                        <>
+                          <p id="product-prices" className="h-9 flex items-center text-sm tabular-nums text-gray-900 dark:text-white">{priceText}</p>
+                          {exceptions(rows.filter(r => r.ownPrice), 'price')}
+                          <p className="text-xs text-gray-500 dark:text-gray-400">{picker ? `Pick a ${STATION.one} to change its price.` : 'Differs by daypart. Change it with the pencil.'}</p>
+                        </>
+                      ) : (
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
+                          <Input id="product-price" value={commonPrice} onChange={e => setPriceEverywhere(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0.00" className="pl-6 tabular-nums" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center"><Label htmlFor={source ? undefined : 'product-calories'}>Calories</Label>{localMark('calories')}</div>
+                      {source ? (
+                        <>
+                          <p id="product-calories" className="h-9 flex items-center text-sm tabular-nums text-gray-900 dark:text-white">{calories || 'Not known'}</p>
+                          <ViewOnly name={sourceName} />
+                        </>
+                      ) : <Input id="product-calories" value={calories} onChange={e => setCalories(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="0" className="tabular-nums" />}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center"><Label htmlFor="product-description">Description</Label>{localMark('description')}</div>
+                    <RichTextEditor id="product-description" value={description} onChange={setDescription} placeholder="What it is" ariaLabel="Description" />
+                    {exceptions(localAt('description'), 'description')}
+                  </div>
+                  </>)}
+                </div>
+              </div>
             </Card>
 
             {item && (
@@ -649,7 +700,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
 
             <Card id="nutrition" icon={Activity} title="Nutrition" aside={localMark('nutrition')}>
               {source && <ViewOnly name={sourceName} />}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {NUTRIENTS.map(n => source ? (
                   <div key={n.key}>
                     <p className="text-sm text-gray-500 dark:text-gray-400">{n.label}</p>
@@ -657,7 +708,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
                   </div>
                 ) : (
                   <div key={n.key} className="space-y-1.5">
-                    <Label htmlFor={`product-${n.key}`}>{n.label} ({n.unit})</Label>
+                    <Label htmlFor={`product-${n.key}`}>{n.label}{n.unit && ` (${n.unit})`}</Label>
                     <Input
                       id={`product-${n.key}`}
                       value={nutrition[n.key]}
@@ -708,15 +759,6 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
         </div>
       </div>
     </div>
-    {itemNow && variantToEdit && (
-      <VariantEditPage
-        key={variantToEdit.key}
-        item={itemNow}
-        variant={variantToEdit}
-        onCancel={() => setEditingVariant(null)}
-        onDone={local => { setVariantLocal(variantToEdit.key, local); setEditingVariant(null); }}
-      />
-    )}
     </>
   );
 }

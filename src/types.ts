@@ -103,6 +103,7 @@ export interface MenuItem {
     fat: { value: string; dailyValue: string | null; displayValue: string };
     sugar: { value: string; dailyValue: string | null; displayValue: string };
     sodium: { value: string; dailyValue: string | null; displayValue: string };
+    kcalPer100g?: { value: string; dailyValue: string | null; displayValue: string };
   };
   allergens: string;
   portion: string;

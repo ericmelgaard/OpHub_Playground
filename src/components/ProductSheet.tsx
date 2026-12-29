@@ -169,7 +169,7 @@ function ProductDetails({ item, servedAt, weekOffset, labelDays, labelUse, devic
   readOnly?: boolean;
   // The variant being viewed (its key); null opens on the one the card stands for
   viewing: string | null;
-  onView: (key: string) => void;
+  onView: (key: string | null) => void;
   onAddToLabel: (item: MenuItem) => void;
   onOpenLabel: (device: Device, daypart: string) => void;
   onSaveDisplayName: (item: MenuItem, displayName: string) => Promise<void>;

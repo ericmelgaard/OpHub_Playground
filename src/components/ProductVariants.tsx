@@ -4,6 +4,7 @@ import { daypartColor } from '../lib/daypartColors';
 import { variantDays, variantValues, type ValueFrom } from '../lib/variants';
 import { DAY_ABBR } from '../lib/availability';
 import { WEEK_ORDER } from '../lib/weekSchedule';
+import { STATION } from '../lib/fieldNames';
 import { RichText } from './RichText';
 
 // A source product (MRN + portion) and its variants: each meal station + daypart it's served at, with
@@ -68,13 +69,15 @@ export const variantRows = (item: MenuItem, weekStart?: string): ServedRow[] => 
 });
 
 // Served at, the same for source and custom products. With onChange it's the sheet's picker: the picked
-// row in the sky selected style (the sheet always shows one; the card's is picked when it opens). With
-// onEdit (the edit page) a row opens its edit.
-export function VariantList({ rows, value, onChange, onEdit }: {
+// row in the sky selected style (the sheet always shows one; the card's is picked when it opens). The edit
+// page's picker starts with all of them. With onEdit a row opens its edit.
+export function VariantList({ rows, value, onChange, onEdit, all }: {
   rows: ServedRow[];
-  // The picked row's key (on the edit page, the one it was opened for)
+  // The picked row's key; null = all of them
   value?: string | null;
-  onChange?: (key: string) => void;
+  onChange?: (key: string | null) => void;
+  // The edit page's first choice: every station at once, and the price there
+  all?: { price: string };
   onEdit?: (key: string) => void;
 }) {
   if (rows.length === 0) {
@@ -92,6 +95,16 @@ export function VariantList({ rows, value, onChange, onEdit }: {
 
   return (
     <div className="space-y-3" role={picker ? 'radiogroup' : undefined} aria-label={picker ? 'Variant' : undefined} data-guide="variant-tabs">
+      {picker && all && (
+        <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange!(null)} className={rowClass(value === null)}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-gray-900 dark:text-white">All {STATION.many}</span>
+            <span className="block text-xs text-gray-500 dark:text-gray-400">The product's own values</span>
+          </span>
+          <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200 flex-shrink-0">{all.price}</span>
+          {value === null ? <Check className="h-4 w-4 text-sky-700 dark:text-sky-400 flex-shrink-0" /> : <span className="w-4 flex-shrink-0" />}
+        </button>
+      )}
       {[...new Set(rows.map(heading))].map(h => (
       <div key={h}>
         {/* Each daypart (or set of them) once, its serving stations under it */}
