@@ -745,7 +745,8 @@ export function DeviceSettingsModal({
                                 const item = resolved.item;
                                 const isDisplayed = shownIds.has(originalId);
                                 const isTapped = actionSheetState.isOpen && actionSheetState.resolvedItem?.originalItemId === originalId;
-                                const isRecentlyAdded = recentlyAddedIds?.has(originalId) || recentlyAddedItemIds?.has(originalId);
+                                // Turned On in its station: it was here already
+                                const isRecentlyAdded = !(group && !station) && (recentlyAddedIds?.has(originalId) || recentlyAddedItemIds?.has(originalId));
                                 const itemOverrides = pageOverrides?.[originalId];
                                 const baseItem = currentPage.assignedItems.find(i => i.id === originalId) ?? item;
                                 // No days to follow on this page (not linked to a source, or from another
@@ -863,7 +864,7 @@ export function DeviceSettingsModal({
                                                   }
                                                   // Any section is only worth saying when it could be another
                                                   // Under its station's heading there's no need to repeat it
-                                                  if (!vs.variant || station || (vs.variant.section === '' && variantsIn(baseItem, vs.variant.daypart).length < 2)) return null;
+                                                  if (!vs.variant || groupStation || (vs.variant.section === '' && variantsIn(baseItem, vs.variant.daypart).length < 2)) return null;
                                                   // Shown only; it's changed from the item's menu (Change meal station)
                                                   return (
                                                     <span
