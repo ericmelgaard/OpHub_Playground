@@ -735,10 +735,12 @@ export function DeviceSettingsModal({
                             <div className={`space-y-2 ${cover ? 'opacity-60' : ''}`}>
                               {resolvedItems.map((resolved, index) => {
                                 const byStation = autoFill?.stationOf(currentPage.id, resolved.originalItemId);
+                                const group = autoFill?.groupOf(currentPage.id, resolved.originalItemId);
+                                const groupStation = group ? pageStations.find(s => s.key === group) : undefined;
                                 const station = byStation ? pageStations.find(s => s.key === byStation) : undefined;
                                 const filledProduct = station?.shown.find(p => p.item.id === resolved.originalItemId);
-                                // Its station goes above the first product it adds
-                                const heads = station && !resolvedItems.slice(0, index).some(r => autoFill!.stationOf(currentPage.id, r.originalItemId) === byStation);
+                                // Its station goes above the first of its products
+                                const heads = groupStation && !resolvedItems.slice(0, index).some(r => autoFill!.groupOf(currentPage.id, r.originalItemId) === group);
                                 const originalId = resolved.originalItemId;
                                 const item = resolved.item;
                                 const isDisplayed = shownIds.has(originalId);
@@ -749,7 +751,9 @@ export function DeviceSettingsModal({
                                 // No days to follow on this page (not linked to a source, or from another
                                 // daypart without a link): Off / On only
                                 const linked = followsSource(baseItem, currentPage.daypart);
-                                const toggleState = toggleFor(itemOverrides, dayNum, linked);
+                                // One its station adds follows the station, like Auto
+                                const toggleState = station ? 'auto' : toggleFor(itemOverrides, dayNum, linked);
+                                const canAuto = linked || !!autoFill?.canFollow(currentPage.id, originalId);
                                 // In Every day, items on some days only aren't in the everyday preview
                                 const someDays = dayNum === null && toggleState !== 'off'
                                   && !isOfferedEveryDay(baseItem, currentPage.daypart, itemOverrides);
@@ -757,7 +761,7 @@ export function DeviceSettingsModal({
 
                                 return (
                                   <React.Fragment key={`slot-${originalId}`}>
-                                  {heads && stationCard(station)}
+                                  {heads && stationCard(groupStation)}
                                   <Draggable draggableId={`${originalId}`} index={index} isDragDisabled={!can.weeks}>
                                     {(prov, snap) => (
                                       <div
@@ -795,7 +799,7 @@ export function DeviceSettingsModal({
                                               <div className="ml-auto flex-shrink-0">
                                                 <ThreeStageToggle
                                                   state={toggleState}
-                                                  allowAuto={linked}
+                                                  allowAuto={canAuto}
                                                   disabledReason={dayOverridesLocked}
                                                   onChange={(newState) => setDay(originalId, newState)}
                                                 />
@@ -875,13 +879,12 @@ export function DeviceSettingsModal({
                                                 </div>
                                               </div>
                                             </div>
-                                            {onToggleItemDisplay && canSwitch && (!station || station.usePast) && (
+                                            {onToggleItemDisplay && canSwitch && (
                                               <div className="ml-auto flex-shrink-0">
                                                 <ThreeStageToggle
-                                                  // From its station: on the label, or left off
-                                                  state={station ? 'on' : toggleState}
-                                                  allowAuto={linked && !station}
-                                                  note={station && `Off leaves it off when ${station.name} serves it again`}
+                                                  state={toggleState}
+                                                  allowAuto={canAuto}
+                                                  note={station && `Auto shows it when ${station.name} serves it. On shows it anyway. Off leaves it off next time too.`}
                                                   disabledReason={dayOverridesLocked}
                                                   onChange={(newState) => setDay(item.id, newState)}
                                                 />
@@ -896,7 +899,7 @@ export function DeviceSettingsModal({
                                 );
                               })}
                               {/* Stations with nothing on the label that day */}
-                              {pageStations.filter(s => !resolvedItems.some(r => autoFill!.stationOf(currentPage.id, r.originalItemId) === s.key)).map(stationCard)}
+                              {pageStations.filter(s => !resolvedItems.some(r => autoFill!.groupOf(currentPage.id, r.originalItemId) === s.key)).map(stationCard)}
                             </div>
                             {provided.placeholder}
                             {currentPage.assignedItems.length === 0 && pageStations.length === 0 && !cover && (
@@ -1055,6 +1058,7 @@ export function DeviceSettingsModal({
             substitutionMap={substitutionMap}
             dayOverridesLocked={dayOverridesLocked}
             openNotAvailable={!!initialItemSearch}
+            autoFill={autoFill}
             onAdd={onInlineAddItems && canEdit ? addAvailable : undefined}
             onRemove={can.weeks ? (itemId, pageId) => {
               if (onInlineRemoveItems) onInlineRemoveItems(device, [itemId], pageId);

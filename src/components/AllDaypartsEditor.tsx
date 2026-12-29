@@ -15,6 +15,7 @@ import { ThreeStageToggle, SomeDaysTag } from './DayToggle';
 import type { DisplayToggle } from './DayToggle';
 import { STATION } from '../lib/fieldNames';
 import { imageOn } from '../lib/pageImages';
+import type { AutoFillView } from '../workflows/useAutoFillPage';
 
 interface AllDaypartsEditorProps {
   device: Device;
@@ -31,6 +32,8 @@ interface AllDaypartsEditorProps {
   onAdd?: (entry: AvailableItem) => void;
   onRemove?: (itemId: number, pageId: string) => void;
   onToggle?: (pageId: string, itemId: number, toggle: DisplayToggle) => void;
+  // One a station adds on a page follows the station there, like Auto
+  autoFill?: Pick<AutoFillView, 'stationOf' | 'canFollow'>;
   onEditDaypart: (daypart: string) => void;
 }
 
@@ -52,7 +55,7 @@ interface Row {
 // to one page's list, so those stay inside a single page.
 export function AllDaypartsEditor({
   device, selectedDay, available, toggles, substitutionMap, dayOverridesLocked, openNotAvailable,
-  onAdd, onRemove, onToggle, onEditDaypart,
+  onAdd, onRemove, onToggle, onEditDaypart, autoFill,
 }: AllDaypartsEditorProps) {
   const dayNum = selectedDay === 'every-day' ? null : selectedDay;
   useEffect(() => { setJustTurnedOff(new Set()); }, [dayNum, device.id]);
@@ -108,8 +111,8 @@ export function AllDaypartsEditor({
     const follows = (p: DevicePage) => followsSource(onPage(p, r.item), p.daypart);
     // Auto is there while any page it's on can follow the source (the toggle reaches every page,
     // Not available ones included); only an item no page can follow has Off / On alone
-    const linked = r.allPages.some(follows);
-    const states = new Set(r.pages.map(p => toggleFor(toggles[p.id]?.[r.item.id], dayNum, follows(p))));
+    const linked = r.allPages.some(p => follows(p) || !!autoFill?.canFollow(p.id, r.item.id));
+    const states = new Set(r.pages.map(p => autoFill?.stationOf(p.id, r.item.id) ? 'auto' : toggleFor(toggles[p.id]?.[r.item.id], dayNum, follows(p))));
     const toggle: DisplayToggle | 'mixed' = states.size === 1 ? [...states][0] : 'mixed';
     const showingIn = r.pages.filter(p => shownByPage.get(p.id)?.has(r.item.id));
     const behindIn = r.pages.filter(p => imageOn(p, dayNum));
