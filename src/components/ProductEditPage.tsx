@@ -3,6 +3,7 @@ import {
   X, Plus, Leaf, Link2, Unlink, PenLine, Loader2, Check, ListChecks, Package, Image as ImageIcon,
   Layers, CalendarDays, Building2, ChevronLeft, ChevronRight, LayoutTemplate, Lock, MapPin, Plug, Activity, ShieldAlert,
 } from 'lucide-react';
+import { CloseButton } from './CloseButton';
 import { SaveButton } from './SaveButton';
 import { WeekActionDialog } from './WeekActionDialog';
 import { useBackClose } from '../hooks/useBackClose';
@@ -422,19 +423,9 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
       aria-label={item ? `Edit ${item.name.trim()}` : 'New product'}
     >
       {/* Header: like the label page header */}
-      <div className="flex-shrink-0 flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+      <div className="flex-shrink-0 flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={requestClose}
-            disabled={saving}
-            aria-label="Close"
-            title="Close"
-            className="flex-shrink-0 -ml-2 h-9 w-9 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <X className="h-5 w-5" />
-          </Button>
+          <CloseButton onClick={requestClose} disabled={saving} title="Close" />
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white truncate">
               {item ? (name.trim() || item.name.trim()) : (name.trim() || 'New product')}

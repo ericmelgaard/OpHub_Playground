@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, X, Search, Sparkles, Crosshair, Tag, ListPlus, CalendarDays, Layers, CalendarRange, Send, Package, RefreshCw,
+  BookOpen, Search, Sparkles, Crosshair, Tag, ListPlus, CalendarDays, Layers, CalendarRange, Send, Package, RefreshCw,
 } from 'lucide-react';
+import { CloseButton } from './CloseButton';
 import { Input } from '@/components/ui/input';
 import { GuideFigure } from './UserGuideFigures';
 import { GUIDE_SECTIONS, GUIDE_UPDATES, GuideSection, GuideShowMe } from '../lib/userGuide';
@@ -84,14 +85,7 @@ export function UserGuideSheet({ open, newIds, onClose, onShowMe }: UserGuideShe
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">How to set up and update your labels</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="p-2 -mr-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <CloseButton side="end" onClick={onClose} />
         </div>
 
         <div className="px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700">
