@@ -13,6 +13,8 @@ OpHub is used by touch, on a tablet, in a store. Studio and admin tools aren't, 
 - Main buttons are 48 px high (`h-12`).
 - A control drawn smaller gets the `tap` class (`index.css`), which takes taps across 48 px. `Button`
   already has it.
+- Close is `CloseButton` in page headers and sheets, never a copy of it. `npm run close:check` fails
+  when a close button is under 48px; the deploy runs it.
 - Leave room between targets, most of all beside Remove and other actions that lose work.
 - Nothing needs hover, a right-click or a keyboard shortcut.
 

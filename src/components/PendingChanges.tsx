@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Save, Trash2, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Save, Trash2, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { CloseButton } from './CloseButton';
 import { Device } from '../types';
 import { Button } from '@/components/ui/button';
 import { daypartColor } from '../lib/daypartColors';
@@ -154,13 +155,7 @@ export function PendingChangesSheet({ devices, leaving }: PendingChangesSheetPro
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>
           </div>
-          <button
-            onClick={close}
-            aria-label="Close"
-            className="h-9 w-9 -mr-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <CloseButton side="end" onClick={close} />
         </div>
 
         <div className="modal-body flex-1 overflow-y-auto px-4 sm:px-5 py-3 space-y-4">

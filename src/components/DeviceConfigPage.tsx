@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { X, Wifi, WifiOff, Clock, MapPin, Monitor, Tv, Users, Tag, LayoutTemplate, Layers } from 'lucide-react';
+import { Wifi, WifiOff, Clock, MapPin, Monitor, Tv, Users, Tag, LayoutTemplate, Layers } from 'lucide-react';
+import { CloseButton } from './CloseButton';
 import { Device, DeviceGroup, Brand } from '../types';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -99,17 +99,9 @@ export function DeviceConfigPage({
     // Over the label page (z-50 in the same layer), under its dialogs (z-[60])
     <div role="dialog" aria-label="Label settings" className="absolute inset-0 z-[55] flex flex-col bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-200">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex-shrink-0">
+      <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex-shrink-0 -ml-3 h-12 w-12 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <X className="h-5 w-5" />
-          </Button>
+          <CloseButton onClick={onClose} />
           <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white truncate">
             Label settings
           </h2>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Wifi, WifiOff, Clock, X, Settings } from 'lucide-react';
+import { Wifi, WifiOff, Clock, Settings } from 'lucide-react';
+import { CloseButton } from './CloseButton';
 import { Device } from '../types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -36,15 +37,7 @@ export function DeviceHeader({ device, onClose, onOpenConfig }: DeviceHeaderProp
     <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 px-4 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
       {/* Left: X close + name + status meta */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 w-full sm:w-auto">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label="Close"
-          className="flex-shrink-0 -ml-3 h-12 w-12 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-        >
-          <X className="h-5 w-5" />
-        </Button>
+        <CloseButton onClick={onClose} />
 
         <div className="min-w-0">
           <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white truncate">

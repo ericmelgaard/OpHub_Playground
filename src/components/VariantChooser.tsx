@@ -1,6 +1,7 @@
 import { STATION } from '../lib/fieldNames';
 import { useEffect, useMemo, useState } from 'react';
-import { X, Utensils, Check, Clock } from 'lucide-react';
+import { Utensils, Check, Clock } from 'lucide-react';
+import { CloseButton } from './CloseButton';
 import { Button } from '@/components/ui/button';
 import { MenuItem, PlacedVariant } from '../types';
 import { daypartColor } from '../lib/daypartColors';
@@ -69,9 +70,7 @@ export function VariantChooser({ item, daypart: startDaypart, pageDaypart, mode,
               {mode === 'add' ? `Pick the ${STATION.one} it’s served at, so the label shows the right ${custom ? 'name and price' : 'item'}.` : `Which ${STATION.one} this item stands for on the label.`}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="h-9 w-9 -mr-2 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
-            <X className="h-5 w-5" />
-          </button>
+          <CloseButton side="end" onClick={onClose} />
         </div>
 
         <div className="modal-body flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
