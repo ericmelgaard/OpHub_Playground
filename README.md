@@ -57,3 +57,4 @@ new. Staff-facing changes also get an entry in the in-app user guide (`src/lib/u
 ## Deploys
 
 Pushing to `main` deploys to GitHub Pages (`.github/workflows/deploy.yml`).
+A changed menu loader is sent to Supabase too (`functions.yml`); database changes still go by hand.
