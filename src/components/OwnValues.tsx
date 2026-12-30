@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { VariantField } from '../types';
-import { plainText } from '../lib/richText';
+import { plainText, sameText } from '../lib/richText';
 import { RichTextEditor } from './RichTextEditor';
 import { money } from './ProductVariants';
 
@@ -24,7 +24,7 @@ export const fill = (fields: readonly OwnField[], local: OwnText, inherited: Inh
 export const localOf = (fields: readonly OwnField[], values: OwnText, inherited: Inherited): OwnText =>
   Object.fromEntries(fields
     .map(f => [f, norm(f, values[f] ?? '')] as const)
-    .filter(([f, v]) => v !== '' && v !== norm(f, inherited(f).value)));
+    .filter(([f, v]) => v !== '' && !(f === 'description' ? sameText(v, inherited(f).value) : v === norm(f, inherited(f).value))));
 
 export function ValueFields({ fields, values, onChange, inherited }: {
   fields: readonly OwnField[];
