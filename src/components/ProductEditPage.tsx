@@ -16,7 +16,7 @@ import { daypartColor } from '../lib/daypartColors';
 import { levelIconColor } from '../lib/levelColors';
 import { isCustomItem, wandId, linkedSourceId, isBaseOffered } from '../lib/labelDisplay';
 import { ALLERGENS, allergenEntries, labelAllergens, otherEntries, unrecognizedAllergens } from '../lib/allergens';
-import { parseIngredients, plainText } from '../lib/richText';
+import { parseIngredients, plainText, sameText } from '../lib/richText';
 import { NUTRIENTS, nutritionFrom, nutritionText, showNutrient } from '../lib/nutrition';
 import {
   menuDaysInWeek, getWeekStartDate, getWeekStartString, formatWeekRange, sortDayparts, WEEK_ORDER, type WeekState,
@@ -194,12 +194,13 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
   // One change per station touched
   const servedChanged = item && !source
     ? servedAt.filter(st => JSON.stringify(st) !== JSON.stringify(initial.servedAt.find(o => o.key === st.key))).length : 0;
-  const productChanges = changedFields.filter(f => source || f !== 'dayparts').length + servedChanged + (item && displayName.trim() !== initial.displayName.trim() ? 1 : 0);
+  const displayNameChanged = !sameText(displayName, initial.displayName);
+  const productChanges = changedFields.filter(f => source || f !== 'dayparts').length + servedChanged + (item && displayNameChanged ? 1 : 0);
   const changeCount = productChanges + Object.keys(variantLocals).length;
   // Back, Escape and X all close the page, and ask first when something isn't saved
   const unsaved = item ? changeCount > 0
     : PRODUCT_FIELDS.some(f => !sameValue(f, current[f] as never, initial.values[f] as never))
-      || !!displayName.trim() || JSON.stringify(servedAt) !== JSON.stringify(initial.servedAt);
+      || displayNameChanged || JSON.stringify(servedAt) !== JSON.stringify(initial.servedAt);
   const [asking, setAsking] = useState(false);
   const requestClose = () => {
     if (saving) return false;
@@ -259,7 +260,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
   const setVariantLocal = (key: string, local: Partial<Record<VariantField, string>>) => setVariantLocals(prev => {
     const { [key]: _was, ...rest } = prev;
     const saved = item?.variants?.find(v => v.key === key)?.local ?? {};
-    const same = (['name', 'price', 'portion', 'description'] as const).every(f => saved[f] === local[f]);
+    const same = (['name', 'price', 'portion', 'description'] as const).every(f => (f === 'description' ? sameText(saved[f], local[f]) : saved[f] === local[f]));
     return same ? rest : { ...rest, [key]: local };
   });
   // Where it's served, as rows. The top card picks one, or all of them
@@ -316,6 +317,20 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
       </button>
     </span>
   ) : null;
+
+  // "Description isn't saved." Names what changed, so nobody has to go and look
+  const notSaved = () => {
+    const what = [
+      ...changedFields.map(f => FIELD_LABELS[f]),
+      ...(displayNameChanged ? ['Display name'] : []),
+      ...(source ? [...new Set(rows.filter(r => variantLocals[r.key]).map(r => r.station))]
+        : servedAt.filter(st => JSON.stringify(st) !== JSON.stringify(initial.servedAt.find(o => o.key === st.key))).map(st => st.name)
+      ).map(name => `${STATION.title} “${name}”`),
+    ];
+    const shown = what.length > 3 ? [...what.slice(0, 2), `${what.length - 2} more changes`] : what;
+    const list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+    return `${list} ${what.length > 1 || /^(Calories|Ingredients|Allergens|Icons)$/.test(what[0]) ? "aren't" : "isn't"} saved.`;
+  };
 
   const handleSave = async () => {
     setTriedSave(true);
@@ -407,7 +422,7 @@ export function ProductEditPage({ item, menuItems, weekStateOf, loadSchedule, lo
       <WeekActionDialog
         action={{
           title: 'Leave without saving?',
-          text: item ? `Your changes to ${item.name.trim()} aren't saved.` : "This new product isn't saved.",
+          text: item ? notSaved() : "This new product isn't saved.",
           confirm: item ? 'Discard changes' : 'Discard product',
           cancel: 'Keep editing',
           danger: true,

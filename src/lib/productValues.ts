@@ -1,6 +1,6 @@
 import { MenuItem, ProductField, ProductValues } from '../types';
 import { productDayparts } from './stations';
-import { parseIngredients } from './richText';
+import { parseIngredients, sameText } from './richText';
 import { NUTRIENTS, nutritionText } from './nutrition';
 
 // Every product is a WAND item. One linked to a source takes its values from the source, except
@@ -53,7 +53,6 @@ const split = (s: string) => s.split(',').map(a => a.trim().toLowerCase()).filte
 function norm<F extends ProductField>(field: F, v: ProductValues[F] | undefined): string {
   switch (field) {
     case 'name': return String(v ?? '').trim();
-    case 'description': return String(v ?? '').trim();
     case 'price': return parseFloat(String(v || '0')).toFixed(2);
     case 'calories': return String(parseFloat(String(v || '0')) || 0);
     case 'ingredients': return parseIngredients(String(v ?? '')).map(s => s.toLowerCase()).join('|');
@@ -69,6 +68,7 @@ function norm<F extends ProductField>(field: F, v: ProductValues[F] | undefined)
 }
 
 export function sameValue<F extends ProductField>(field: F, a: ProductValues[F] | undefined, b: ProductValues[F] | undefined): boolean {
+  if (field === 'description') return sameText(a as string | null, b as string | null);
   return norm(field, a) === norm(field, b);
 }
 

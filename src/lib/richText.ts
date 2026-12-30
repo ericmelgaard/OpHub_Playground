@@ -14,6 +14,23 @@ export function plainText(s: string | null | undefined): string {
     : (doc.body.textContent ?? '').trim();
 }
 
+// The same words with the same bold, italic and lines. The editor rewrites plain text as HTML once it's
+// touched, so an edit that's undone would otherwise count as a change.
+export function sameText(a: string | null | undefined, b: string | null | undefined): boolean {
+  return textKey(a) === textKey(b);
+}
+
+function textKey(s: string | null | undefined): string {
+  let html = s ?? '';
+  if (!isRichText(html)) html = html.replace(/&(?!#?\w+;)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  html = html
+    .replace(/<(\/?)b>/gi, '<$1strong>').replace(/<(\/?)i>/gi, '<$1em>').replace(/<br\s*\/?>/gi, '<br>')
+    .replace(/&nbsp;|\s+/g, ' ').replace(/ {2,}/g, ' ')
+    .replace(/ ?(<\/?p>) ?/gi, '$1').trim();
+  // One paragraph is the same as none
+  return html.replace(/^<p>((?:(?!<p>).)*)<\/p>$/i, '$1');
+}
+
 // Ingredients arrive as one comma-separated string ("Chicken Breast^, Black Beans (in Water)").
 // Split on commas outside parentheses, drop Webtrition's trailing ^ (it marks a sub-recipe;
 // deliberately not shown), and remove repeats.
