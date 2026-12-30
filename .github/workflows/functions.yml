@@ -1,0 +1,31 @@
+name: Deploy menu loader
+
+# Sends supabase/functions/populate-menu-data to Supabase when it changes on main, or by hand
+# (Actions → Deploy menu loader). It never touches the database: migrations are applied in the SQL editor.
+# Needs repo secrets: SUPABASE_ACCESS_TOKEN (Edge Functions, read and write) and SUPABASE_PROJECT_REF.
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/functions/**', 'supabase/config.toml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase functions deploy populate-menu-data --remote="$PROJECT_REF" --use-api --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
