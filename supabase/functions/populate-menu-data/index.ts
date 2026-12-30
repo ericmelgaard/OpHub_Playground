@@ -85,6 +85,58 @@ function withKcalPer100g(item: MenuItem): Nutrition {
   return { ...item.nutrition, kcalPer100g: { value, dailyValue: null, displayValue: value } };
 }
 
+// WAND answers this from its cache. 204 means the week isn't in it yet and is being prepared, so ask again.
+async function fetchMenu(url: string): Promise<Response> {
+  const get = () => fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Accept": "application/json, text/plain, */*",
+      "Accept-Language": "en-US,en;q=0.9",
+      "Accept-Encoding": "gzip, deflate, br",
+      "Connection": "keep-alive",
+      "Cache-Control": "no-cache",
+    },
+  });
+  let response = await get();
+  for (let tries = 0; response.status === 204 && tries < 4; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 6000));
+    response = await get();
+  }
+  return response;
+}
+
+const kcalKey = (item: { id: number; date: string }) => `${item.id}-${item.date.split("T")[0]}`;
+
+// The menu above comes without kcal per 100g. WAND's newer call has it, but not the nutrition, or the
+// allergens of combos, so only this number is taken from it. The menu loads without it when that fails.
+async function kcalPer100gOf(sapCode: string, venue: string, weekDate: string): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  const limit = 1000;
+  try {
+    for (let page = 1, pages = 1; page <= pages && page <= 10; page++) {
+      const response = await fetch("https://api.wanddigital.com/services/webtrition/client/wds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+          sapCode, venue, menuDate: `${weekDate}T00:00:00`, days: 7, includeNutrients: true,
+          channel: "stable", allergenMenu: "all", offset: page, limit,
+        }),
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      pages = Math.ceil((data.totalItems ?? 0) / limit);
+      for (const item of data.menuItems ?? []) {
+        // With several parts it's the whole combo's number, and the menu lists a part
+        if (item.kCalPer100g && !(item.comboItems?.length > 1)) found.set(kcalKey(item), item.kCalPer100g);
+      }
+    }
+  } catch (error) {
+    console.error(`No kcal per 100g for ${weekDate}:`, error);
+  }
+  return found;
+}
+
 async function upsertItems(supabase: any, items: MenuItem[]) {
   const mealPeriodsMap = new Map<number, string>();
   const stationsMap = new Map<number, string>();
@@ -270,16 +322,8 @@ Deno.serve(async (req: Request) => {
       console.log(`Fetching week ${week + 1}/${weeks}: ${weekDate}`);
 
       try {
-        const response = await fetch(apiUrl, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept": "application/json, text/plain, */*",
-            "Accept-Language": "en-US,en;q=0.9",
-            "Accept-Encoding": "gzip, deflate, br",
-            "Connection": "keep-alive",
-            "Cache-Control": "no-cache",
-          },
-        });
+        const kcal = kcalPer100gOf(sapCode, venue, weekDate);
+        const response = await fetchMenu(apiUrl);
 
         if (response.status === 204 || !response.ok) {
           results.push({ week: week + 1, date: weekDate, items: 0, error: `HTTP ${response.status}` });
@@ -300,7 +344,9 @@ Deno.serve(async (req: Request) => {
           continue;
         }
 
-        const result = await upsertItems(supabase, data.menuItems);
+        const known = await kcal;
+        const menuItems = data.menuItems.map((i) => ({ ...i, kCalPer100g: known.get(kcalKey(i)) ?? null }));
+        const result = await upsertItems(supabase, menuItems);
         totalInserted += result.inserted;
         results.push({ week: week + 1, date: weekDate, items: result.inserted });
       } catch (weekErr) {
